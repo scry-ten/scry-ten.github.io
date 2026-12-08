@@ -49,7 +49,7 @@ body.ingame .mi.danger{margin-bottom:4px;border-bottom:1px solid var(--line);bor
    <label class="mi"><input type="checkbox" id="soundChk" checked> Sound effects</label>
    <button class="mi" id="logBtn">Game log</button>
    <button class="mi" id="realBtn" title="Switch between real card scans and the text frame">Card style: Real</button>
-   <button class="mi" id="fs">Full screen</button>
+   <button class="mi" id="layoutBtn" title="Switch between the desktop and mobile layouts">Layout: Auto</button><button class="mi" id="fs">Full screen</button>
    <button class="mi" id="newGame">Leave to deck select</button>
   </div></div></header>
 
@@ -90,6 +90,9 @@ input[type=text]{width:100%;min-height:44px;background:#080d15;color:var(--ink);
 #start{min-height:56px;padding:10px 40px;font-size:18px;border-radius:999px;box-shadow:0 0 28px rgba(255,157,46,.35);letter-spacing:.02em}
 .playbar span{color:var(--mute);font-size:14px}
 @media(max-width:900px){.sx{grid-template-columns:1fr}.panel{position:static}}
+@media(max-width:640px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.deck{height:96px}.deck b{font-size:13px}.deck small{font-size:10px}
+ .playbar{position:sticky;bottom:0;z-index:5;margin:16px -16px 0;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(180deg,transparent,rgba(6,10,16,.95) 30%)}#start{flex:1}.playbar span{display:none}
+ .top{gap:8px;padding:8px 12px}.brand{font-size:19px}#turnInfo{display:none}.mi{min-height:34px;padding:4px 10px;font-size:13px}}
 </style>
 <section id="setup"><div class="sx">
  <div>
@@ -154,8 +157,8 @@ input[type=text]{width:100%;min-height:44px;background:#080d15;color:var(--ink);
 .p-RG{background:linear-gradient(135deg,#f4a585 50%,#9fd3a7 50%)}.pip.r{outline:2px dashed #e2b354}
 </style>
 <style>
-body.ingame{height:100vh;overflow:hidden;overflow:clip}
-#game{position:relative;height:100vh}
+body.ingame{height:100vh;height:100dvh;overflow:hidden;overflow:clip}
+#game{position:relative;height:100vh;height:100dvh}
 #table{position:relative;height:100%;overflow:hidden;overflow:clip;isolation:isolate;display:grid;
  --hud:clamp(62px,9vh,92px);--hcw:clamp(112px,19vh,200px);--peek:calc(var(--hcw)*1.4*.56);--side:clamp(130px,15vw,250px);--bw:clamp(44px,7vh,70px);--cw:clamp(58px,10vh,136px);
  grid-template-rows:var(--hud) minmax(0,1fr) 50px minmax(0,1fr) var(--hud) var(--peek)}
@@ -202,7 +205,7 @@ body.ingame{height:100vh;overflow:hidden;overflow:clip}
 .row.back{--cw:clamp(48px,8vh,112px);gap:clamp(14px,2vw,32px);align-items:flex-end}
 .grp{display:flex;flex-wrap:wrap;gap:6px;align-items:flex-end;justify-content:center}.grp:empty{display:none}
 .slot.stk{margin-left:calc(var(--cw)*-.72)}.slot.tapped.stk{margin-left:calc(var(--cw)*-1.1)}
-.bf .slot{transition:transform .18s}.bf .slot:hover{transform:translateY(-3px)}
+.bf .slot{transition:transform .18s}@media(hover:hover){.bf .slot:hover{transform:translateY(-3px)}}
 .row.cr:empty{display:none}
 
 /* seam: turn + phase rail */
@@ -375,7 +378,7 @@ body.hasstack .ticker{visibility:hidden}
 /* hand */
 .hand.me{grid-row:6;position:relative;z-index:15;display:flex;justify-content:center;align-items:flex-start;--cw:var(--hcw);padding:0 var(--side)}
 .hand.me .slot{margin-inline:calc(var(--cw)*var(--ov,-.04));transform:translateY(var(--y,0)) rotate(var(--r,0));transform-origin:50% 100%;transition:transform .16s ease,margin .16s;z-index:var(--z)}
-.hand.me .slot:hover{transform:translateY(-56%) scale(1.6);z-index:60}
+@media(hover:hover){.hand.me .slot:hover{transform:translateY(-56%) scale(1.6);z-index:60}}
 .hand.me .mc{box-shadow:0 6px 18px rgba(0,0,0,.6)}
 .hand.me .mc.glow{box-shadow:0 0 0 2px var(--blue),0 0 18px 3px rgba(87,180,255,.6),0 6px 18px rgba(0,0,0,.6)}
 
@@ -451,18 +454,103 @@ body.logopen #side{transform:none}
 .cancel{margin-top:12px}
 #toast{position:fixed;left:50%;top:76px;transform:translate(-50%,-8px);background:var(--glass);backdrop-filter:blur(8px);border:1px solid rgba(242,184,75,.6);padding:10px 18px;border-radius:999px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:60;font-weight:600}
 #toast.on{opacity:1;transform:translate(-50%,0)}
-@media(max-width:820px),(max-height:520px){
- body.ingame{height:auto;overflow:auto}#game{height:auto}
- #table{height:auto;min-height:100vh;grid-template-rows:auto auto auto auto auto auto;--side:10px;--cw:58px;--hcw:84px}
- .bf{min-height:140px;overflow:visible}#seam{padding:6px 10px;flex-wrap:wrap;gap:6px}.tleft{position:static;transform:none}#seam{flex-direction:column}
- .phases{overflow-x:auto;max-width:100%}
- #stackView{position:static;transform:none;width:auto;margin:6px 10px;grid-row:auto}#stackView .scards{flex-direction:row;gap:6px}.sitem{width:96px}.sitem+.sitem{margin-top:0}
- #dock{position:static;align-items:stretch;max-width:none;margin:8px 10px}#dock .btns{align-items:stretch}
- .hand.me{padding:12px 6px 20px;flex-wrap:wrap;gap:4px}.hand.me .slot{margin:0;transform:none}.hand.me .slot:hover{transform:translateY(-4px)}
- .hand.opp{position:static;transform:none;justify-content:center;padding-top:6px;--bw:26px}.hand.opp .cback{transform:none}
- .mcard{display:none}#preview{width:200px}
- .pcol{position:static;flex-direction:row;justify-content:center;gap:30px;margin:10px 0 22px}#dock{right:auto}
-}
+
+/* ---------- touch: zoom sheet ---------- */
+#zoom{position:fixed;inset:0;z-index:58;background:rgba(4,7,11,.82);backdrop-filter:blur(3px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px;padding-bottom:max(16px,env(safe-area-inset-bottom))}
+#zoom[hidden]{display:none}
+.zcard{width:min(72vw,calc((100dvh - 220px)*.714),330px)}.zcard .bigwrap{animation:mb .16s ease-out}.zcard .big{width:100%;aspect-ratio:63/88;border-radius:14px;padding:10px;display:flex;flex-direction:column;border:3px solid #0b0b0b;position:relative;color:#fff}
+.zcard .state{justify-content:center}
+.zacts{display:flex;flex-direction:column;gap:8px;width:min(92vw,380px)}
+.zacts .btn{min-height:48px;font-size:16px;border-radius:14px}.zacts .btn.prim{border-radius:999px}.zacts p{margin:0;text-align:center;color:#ffd99a;font-size:14px}
+body.touch .slot,body.touch .sitem,body.touch .gyp{-webkit-tap-highlight-color:transparent}
+body.touch{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+body.touch #preview{display:none}
+
+/* ---------- phones held upright ---------- */
+body.mob-port #table{--hud:46px;--cw:clamp(44px,13vw,64px);--hcw:clamp(60px,17.5vw,78px);--bw:28px;--side:8px;--handH:calc(var(--hcw)*1.4 + 10px);
+  grid-template-rows:var(--hud) minmax(0,1fr) 34px minmax(0,1fr) var(--hud) var(--handH)}
+body.mob-port .hud{padding:0 8px;gap:6px;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
+body.mob-port #oppHud{padding-top:0;padding-right:84px}
+body.mob-port .avatar{width:36px;height:36px;border-width:2px}
+body.mob-port .life{font-size:15px;min-width:32px;padding:2px 6px;bottom:-8px}
+body.mob-port .who .pname{font-size:12px}
+body.mob-port .who .sub{font-size:10px;max-width:110px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.mob-port .pritag{font-size:9px;margin-top:0}
+body.mob-port .pool{padding:3px 5px}
+body.mob-port .pool .pip{width:13px;height:13px;font-size:8px}
+body.mob-port .hand.opp{--bw:22px;right:auto;left:8px;transform:translateY(-55%)}
+body.mob-port .bf{padding:2px 8px;gap:6px;justify-content:center}
+body.mob-port .row{gap:5px}
+body.mob-port .row.back{--cw:clamp(38px,11vw,54px);gap:10px}
+body.mob-port .grp{gap:3px}
+body.mob-port #seam{padding:0 6px;justify-content:flex-end}
+body.mob-port #seam::before{left:2%;right:2%}
+body.mob-port .tleft{left:6px;max-width:64px}
+body.mob-port .ticker{display:none}
+body.mob-port .tchip{font-size:10px;padding:4px 7px}
+body.mob-port .phases{gap:1px;padding:3px 4px;margin-left:66px}
+body.mob-port .phl{font-size:9px;padding:4px 5px}
+body.mob-port .dot{display:none}
+body.mob-port .phl .full{display:none}body:not(.mob-port) .phl .short{display:none}
+body.mob-port .pcol{gap:20px}
+body.mob-port .pcol.opp{top:calc(var(--hud) + 6px);right:6px}
+body.mob-port .pcol.me{left:6px;right:auto;bottom:calc(var(--handH) + var(--hud) + 6px)}
+body.mob-port .pcol .pl{display:none}
+body.mob-port .lib .cnt,body.mob-port .gyp .cnt{min-width:20px;height:18px;font-size:10px;line-height:16px;right:-6px;top:-8px}
+body.mob-port .exb{margin-top:2px;font-size:10px;padding:1px 6px;min-height:20px}
+body.mob-port #stackView{left:6px;top:calc(var(--hud) + 4px);width:clamp(70px,22vw,96px)}
+body.mob-port .sh{font-size:9px;margin-bottom:4px}
+body.mob-port .scap{font-size:10px;padding:5px 6px}
+body.mob-port .scap b{font-size:11px}
+body.mob-port .sitem+.sitem{margin-top:-112%}
+body.mob-port #dock{right:6px;bottom:calc(var(--handH) + 4px);max-width:56vw;gap:4px}
+body.mob-port .prompt{display:none}
+body.mob-port #dock .btn.prim{min-width:118px;min-height:44px;padding:4px 16px;font-size:15px}
+body.mob-port #dock .btn.prim small{font-size:9px}
+body.mob-port #dock .btn.sec{min-height:30px;font-size:11px;padding:2px 10px}
+body.mob-port .fc{display:none}
+body.mob-port .hand.me{padding:4px 6px 0;align-items:flex-start}
+body.mob-port .hand.me .slot{transform:translateY(var(--y,0)) rotate(calc(var(--r,0) * .5))}
+body.mob-port.ingame .top{top:6px;right:6px}
+body.mob-port.ingame #menuBtn{min-height:32px;padding:2px 10px;font-size:13px}
+body.mob-port .motes{display:none}
+body.mob-port .ptb,body.mob-port .loyb{font-size:calc(var(--cw)*.24)}
+body.mob-port .zz{font-size:calc(var(--cw)*.2)}
+body.mob-port .bds .bd{font-size:8px;padding:1px 3px}
+body.mob-port #banner{font-size:30px;padding:12px 0}
+body.mob-port .grid{--cw:clamp(78px,26vw,110px);gap:8px}
+body.mob-port .mbox{padding:14px;border-radius:16px}
+body.mob-port .mh h2{font-size:18px}
+body.mob-port .mcard{display:none}
+body.mob-port .opts .opt{min-height:48px}
+body.mob-port .pin{padding:16px}
+body.mob-port .pin h2{font-size:20px}
+
+/* ---------- phones held sideways (short screens) ---------- */
+body.mob-land #table{--hud:40px;--cw:clamp(34px,11vh,58px);--hcw:clamp(64px,22vh,104px);--peek:calc(var(--hcw)*1.4*.5);--bw:26px;--side:clamp(70px,12vw,140px);
+  grid-template-rows:var(--hud) minmax(0,1fr) 30px minmax(0,1fr) var(--hud) var(--peek)}
+body.mob-land .row.back{--cw:clamp(30px,9vh,50px)}
+body.mob-land .avatar{width:32px;height:32px}
+body.mob-land .life{font-size:14px;bottom:-7px;min-width:30px;padding:2px 6px}
+body.mob-land .who .pname{font-size:12px}
+body.mob-land .who .sub{font-size:10px}
+body.mob-land .phl{font-size:10px;padding:3px 6px}
+body.mob-land .dot{height:4px}
+body.mob-land .ticker{max-width:18vw}
+body.mob-land .pcol{gap:14px}
+body.mob-land .pcol .pl{display:none}
+body.mob-land .pcol.opp{top:calc(var(--hud) + 26px)}
+body.mob-land .pcol.me{bottom:calc(var(--peek) + 8px)}
+body.mob-land #dock{right:calc(var(--bw)*1.4 + 22px);bottom:calc(var(--peek) + 4px)}
+body.mob-land .prompt{font-size:11px;padding:4px 8px}
+body.mob-land #dock .btn.prim{min-height:42px;min-width:120px;font-size:15px;padding:4px 16px}
+body.mob-land #dock .btn.sec{min-height:28px;font-size:11px}
+body.mob-land #stackView{width:clamp(70px,20vh,110px);top:calc(var(--hud) + 4px)}
+body.mob-land.touch .hand.me .slot.picked{transform:translateY(-35%) scale(1.15);z-index:60}
+body.mob-land .grid{--cw:clamp(70px,22vh,110px)}
+body.mob-land .mcard{display:none}
+body.mob-land #banner{font-size:34px}
+
 </style>
 <div id="game" hidden>
  <main id="table">
@@ -480,7 +568,7 @@ body.logopen #side{transform:none}
  </main>
  <aside id="side" aria-label="Game log"><div class="dh"><b>Game log</b><button class="btn ghost" data-log>Close</button></div><div id="log" aria-live="polite"></div></aside>
 </div>
-<div id="fly" aria-hidden="true"></div><div id="vig" aria-hidden="true"></div><div id="post" hidden role="dialog" aria-label="Game result"></div><div id="sbView" hidden role="dialog" aria-label="Sideboarding"></div><div id="preview" aria-hidden="true"></div><div id="banner" aria-live="polite"></div>
+<div id="fly" aria-hidden="true"></div><div id="zoom" hidden role="dialog" aria-label="Card"></div><div id="vig" aria-hidden="true"></div><div id="post" hidden role="dialog" aria-label="Game result"></div><div id="sbView" hidden role="dialog" aria-label="Sideboarding"></div><div id="preview" aria-hidden="true"></div><div id="banner" aria-live="polite"></div>
 <div id="modal"></div><div id="toast" role="status"></div>
 <script>
 {
@@ -1975,11 +2063,12 @@ function stackHTML(){const items=G.stack.slice();if(!items.length)return '';
       <div class="simg">${artImg(nm,'normal')}<span class="sfb">${esc(nm2)}</span></div>
       <div class="scap"><b>${esc(nm2)}</b><span>${kind}${it.kind!=='spell'?': '+esc(it.label||''):''}${it.uncounterable?' · can\'t be countered':''}</span>${tl}</div></div>`;}).join('')}</div>`;}
 function nextStepLabel(){const i=STEPS.indexOf(G.step);for(let k=i+1;k<STEPS.length;k++){const s=STEPS[k];if(s==='cleanup')break;if(['blockers','damage','combat_end'].includes(s)&&G.skipCombat)continue;return STEP_LABEL[s];}return 'Next turn';}
+const PH_TINY={upkeep:'Up',draw:'Draw',main1:'M1',combat_begin:'Cmb',attackers:'Atk',blockers:'Blk',damage:'Dmg',combat_end:'EoC',main2:'M2',end:'End'};
 const PH_SHORT={upkeep:'Upkeep',draw:'Draw',main1:'Main 1',combat_begin:'Combat',attackers:'Attack',blockers:'Block',damage:'Damage',combat_end:'End combat',main2:'Main 2',end:'End'};
 function phaseHTML(){const steps=STEPS.filter(s=>s!=='untap'&&s!=='cleanup');
   return `<div class="phases" role="list">${steps.map(s=>`<div class="ph${G.step===s?' on':''}${['combat_begin','attackers','blockers','damage','combat_end'].includes(s)?' cmb':''}" role="listitem">
     <button class="dot op${G.stops.op.has(s)?' set':''}" data-stop="op:${s}" title="Stop at ${STEP_LABEL[s]} on the opponent's turn" aria-label="Opponent-turn stop: ${STEP_LABEL[s]}"></button>
-    <span class="phl">${PH_SHORT[s]||STEP_LABEL[s]}</span>
+    <span class="phl"><span class="full">${PH_SHORT[s]||STEP_LABEL[s]}</span><span class="short">${PH_TINY[s]}</span></span>
     <button class="dot me${G.stops.me.has(s)?' set':''}" data-stop="me:${s}" title="Stop at ${STEP_LABEL[s]} on your turn" aria-label="Your-turn stop: ${STEP_LABEL[s]}"></button></div>`).join('')}</div>`;}
 function prompt(){if(G.over)return G.winner===0?'You win!':G.winner===1?'You lose.':'Draw.';const u=G.ui;
   if(u&&u.mode==='attack')return 'Declare attackers: click your creatures to attack, then confirm.';
@@ -2106,23 +2195,58 @@ function permActions(q){if(!G||q.ctl!==0||!G.wait)return[];const out=[];
   manaAbs(q).forEach((ab,i)=>{if(ab.tap&&(q.tapped||(isCreature(q)&&!canTapCreature(q))))return;ab.opts.forEach(o=>out.push({k:'mana',i,units:o,label:`${ab.tapElves?`Tap ${ab.tapElves} untapped Elves: `:''}${ab.discardHand?'Discard your hand, sacrifice: ':''}Add ${o.map(s=>`{${s}}`).join('')}${ab.restrict?` (${ab.restrict==='temple'?'colorless Eldrazi only':ab.restrict==='creature'?'creature spells only':`${q.chosenType} creature spells only`})`:''}${ab.pain?` — deals ${ab.pain} damage to you`:''}${ab.sac?' — sacrifice it':''}`}));});
   (DEF(q).abilities||[]).forEach((ab,i)=>{if(abilityOK(0,q,ab)){const co=ab.cost||{};out.push({k:'ab',i,label:`${co.mana?pips(co.mana)+' ':''}${co.tap?'{T} ':''}${ab.label}`});}});
   return out;}
-async function onPermClick(q){const u=G.ui;
+async function onPermClick(q,pick){const u=G.ui;
   if(u&&u.mode==='attack'){if(u.cands.has(q.id)){u.sel.has(q.id)?u.sel.delete(q.id):u.sel.add(q.id);render();}return;}
   if(u&&u.mode==='block'){if(u.cands.has(q.id)){if(u.pairs.has(q.id)){u.pairs.delete(q.id);u.pick=null;}else u.pick=u.pick===q.id?null:q.id;render();return;}
     if(u.atk.has(q.id)&&u.pick){const b=byId(u.pick);if(!canBlock(b,q)){toast(`${NM(b)} can't block ${NM(q)} (flying)`);return;}u.pairs.set(u.pick,q.id);u.pick=null;render();}return;}
   if(!G.wait||G.busy)return;const acts=permActions(q);if(!acts.length)return;
-  let a=acts[0];if(acts.length>1){const v=await ui.choose({title:NM(q),card:q.card,options:acts.map((x,k)=>({label:x.label,value:k,html:true})),cancel:true});if(v==null)return;a=acts[v];}
+  let a=acts[0];if(pick!=null)a=acts[pick];else if(acts.length>1){const v=await ui.choose({title:NM(q),card:q.card,options:acts.map((x,k)=>({label:x.label,value:k,html:true})),cancel:true});if(v==null)return;a=acts[v];}
   if(a.k==='mana'){const ab=manaAbs(q)[a.i];let extra=null;
     if(ab.tapElves){const el=G.bf.filter(c=>c.ctl===0&&isElf(c)&&!c.tapped);const r=await ui.cards({title:NM(q),text:`Tap ${ab.tapElves} untapped Elves you control.`,cards:el,min:ab.tapElves,max:ab.tapElves,cancel:true});if(!r)return;extra={tapList:r};}
     activateMana(q,a.i,a.units.map(s=>({sym:s,restrict:ab.restrict||null,ctype:q.chosenType})),extra);await settle();render();}
   else humanAct(()=>activateAbility(0,q,a.i,null));}
-async function onHandClick(id){if(!G.wait||G.busy)return;const c=[...P(0).hand,...P(0).exile,...P(0).gy,...P(1).exile].find(x=>x.id===id);if(!c)return;
-  const opts=[];if(canPlayLand(0,c))opts.push({label:`Play ${c.name}`,value:'land'});else if(castable(0,c))opts.push({label:`Cast ${DEF(c).name}`,value:'cast'});
-  for(const h of handActions(0,c))opts.push({label:h.label,value:h.k});
-  if(!opts.length){if(DEF(c).types.includes('Land'))toast(P(0).landsPlayed?'You already played a land this turn':'You can only play lands in your main phase with an empty stack');
-    else if(!timingOK(0,c))toast(`${DEF(c).name} can only be cast at sorcery speed`);else toast(`You can't cast ${DEF(c).name} right now`);return;}
+function handCard(id){return [...P(0).hand,...P(0).exile,...P(0).gy,...P(1).exile].find(x=>x.id===id);}
+function handOpts(c){const opts=[];if(canPlayLand(0,c))opts.push({label:`Play ${c.name}`,value:'land'});else if(castable(0,c))opts.push({label:`Cast ${DEF(c).name}`,value:'cast'});
+  for(const h of handActions(0,c))opts.push({label:h.label,value:h.k});return opts;}
+function handWhyNot(c){if(!G.wait)return G.priority===1?'The opponent is acting. Wait for your priority.':'You do not have priority right now.';
+  if(DEF(c).types.includes('Land'))return P(0).landsPlayed?'You already played a land this turn.':'You can only play lands in your main phase with an empty stack.';
+  if(!timingOK(0,c))return `${DEF(c).name} can only be cast at sorcery speed.`;return `You can't cast ${DEF(c).name} right now.`;}
+function doHand(c,v){if(v==='land')humanAct(()=>playLand(0,c));else if(v==='cast')humanAct(()=>castSpell(0,c,null));else humanAct(()=>handAction(0,c,v,null));}
+async function onHandClick(id){if(!G.wait||G.busy)return;const c=handCard(id);if(!c)return;
+  const opts=handOpts(c);if(!opts.length){toast(handWhyNot(c));return;}
   let v=opts[0].value;if(opts.length>1){v=await ui.choose({title:c.name,card:c,options:opts,cancel:true});if(v==null)return;}
-  if(v==='land')humanAct(()=>playLand(0,c));else if(v==='cast')humanAct(()=>castSpell(0,c,null));else humanAct(()=>handAction(0,c,v,null));}
+  doHand(c,v);}
+// ---------- touch: tap a card to see it large, with what you can do with it ----------
+const COARSE=matchMedia('(hover: none), (pointer: coarse)').matches;let TOUCH=COARSE;
+let LAYOUT='auto';try{LAYOUT=localStorage.getItem('ld_layout')||'auto';}catch(e){}
+function applyLayout(){const port=innerHeight>=innerWidth;
+  const mob=LAYOUT==='mobile'||(LAYOUT==='auto'&&((port&&innerWidth<=640)||(!port&&innerHeight<=500)));
+  document.body.classList.toggle('mob-port',mob&&port);document.body.classList.toggle('mob-land',mob&&!port);
+  TOUCH=LAYOUT==='mobile'||(LAYOUT==='auto'&&COARSE);document.body.classList.toggle('touch',TOUCH);
+  const b=$('#layoutBtn');if(b)b.textContent='Layout: '+{auto:'Auto',desktop:'Desktop',mobile:'Mobile'}[LAYOUT];if(G)render();}
+addEventListener('resize',()=>{clearTimeout(applyLayout.t);applyLayout.t=setTimeout(applyLayout,120);});
+document.addEventListener('click',e=>{if(e.target.closest('#layoutBtn')){LAYOUT={auto:'desktop',desktop:'mobile',mobile:'auto'}[LAYOUT];try{localStorage.setItem('ld_layout',LAYOUT);}catch(x){}applyLayout();
+  toast(LAYOUT==='auto'?'Layout follows your screen size':LAYOUT==='desktop'?'Desktop layout: hover to read cards, click to play':'Mobile layout: tap a card to see it and play it');}});
+applyLayout();
+let ZOOM=null;
+function openZoom(z){ZOOM=z;const el=$('#zoom');let acts='';
+  if(z.kind==='hand'){const c=handCard(z.id);if(!c){closeZoom();return;}const opts=G.wait&&!G.busy?handOpts(c):[];
+    acts=opts.length?opts.map((o,k)=>`<button class="btn${k===0?' prim':''}" data-z="${k}">${esc(o.label)}</button>`).join(''):`<p>${esc(handWhyNot(c))}</p>`;z.opts=opts;z.c=c;}
+  else if(z.kind==='perm'){const q=byId(z.pid);if(!q){closeZoom();return;}const pa=G.wait&&!G.busy?permActions(q):[];z.opts=pa;z.q=q;
+    acts=pa.map((o,k)=>`<button class="btn${k===0?' prim':''}" data-z="${k}">${o.label}</button>`).join('');}
+  el.innerHTML=`<div class="zcard">${bigCard(z.name,z.pid&&G?byId(z.pid):null)}</div><div class="zacts">${acts}<button class="btn ghost" data-z="close">Close</button></div>`;el.hidden=false;}
+function closeZoom(){ZOOM=null;const el=$('#zoom');el.hidden=true;el.innerHTML='';}
+document.addEventListener('click',e=>{if(!ZOOM)return;const b=e.target.closest('[data-z]');
+  if(!b){if(e.target.id==='zoom'||!e.target.closest('.zacts'))closeZoom();e.stopPropagation();return;}
+  e.stopPropagation();const z=ZOOM;const v=b.dataset.z;closeZoom();if(v==='close')return;SFX.click();
+  if(z.kind==='hand'){const o=z.opts[+v];if(o)doHand(z.c,o.value);}else if(z.kind==='perm'){if(z.opts[+v])onPermClick(z.q,+v);}},true);
+// long press anywhere on a card (hand, board, stack, choice windows) shows it large
+let LP=null,LPfired=false;
+document.addEventListener('touchstart',e=>{const n=e.target.closest('[data-name]');if(!n||n.closest('#zoom'))return;LPfired=false;clearTimeout(LP);
+  LP=setTimeout(()=>{LPfired=true;openZoom({kind:'view',name:n.dataset.name,pid:n.dataset.pid?+n.dataset.pid:null});if(navigator.vibrate)navigator.vibrate(12);},430);},{passive:true});
+['touchend','touchmove','touchcancel'].forEach(t=>document.addEventListener(t,()=>clearTimeout(LP),{passive:true}));
+document.addEventListener('click',e=>{if(LPfired){LPfired=false;e.stopPropagation();e.preventDefault();}},true);
+document.addEventListener('contextmenu',e=>{if(TOUCH&&e.target.closest('[data-name]'))e.preventDefault();});
 // ---------- modals ----------
 let M=null;
 const ui={choose:o=>openModal(Object.assign({kind:'choose'},o)),cards:o=>openModal(Object.assign({kind:'cards',sel:[]},o))};
@@ -2147,8 +2271,10 @@ document.addEventListener('click',e=>{const t=e.target;
     return;}
   if(M)return;
   if(t.closest('[data-log]')||t.id==='logBtn'){document.body.classList.toggle('logopen');return;}
-  const h=t.closest('[data-hand]');if(h){hidePreview();onHandClick(+h.dataset.hand);return;}
-  const p=t.closest('[data-pid]');if(p&&t.closest('#table')){const q=byId(+p.dataset.pid);if(q)onPermClick(q);return;}
+  const h=t.closest('[data-hand]');if(h){hidePreview();if(TOUCH){openZoom({kind:'hand',id:+h.dataset.hand,name:h.dataset.name});return;}onHandClick(+h.dataset.hand);return;}
+  const p=t.closest('[data-pid]');if(p&&t.closest('#table')){const q=byId(+p.dataset.pid);if(!q)return;
+    if(TOUCH&&!(G.ui&&(G.ui.mode==='attack'||G.ui.mode==='block'))){openZoom({kind:'perm',pid:q.id,name:p.dataset.name});return;}onPermClick(q);return;}
+  const si=t.closest('#stackView .sitem');if(si&&TOUCH){openZoom({kind:'view',name:si.dataset.name});return;}
   const z=t.closest('[data-zone]');if(z){const [i,zn]=z.dataset.zone.split(':');const cards=P(+i)[zn].slice().reverse();const cnt=new Map();cards.forEach(c=>cnt.set(NM(c),(cnt.get(NM(c))||0)+1));
     ui.cards({title:`${isHuman(+i)?'Your':"Opponent's"} ${zn==='gy'?'graveyard':'exile'} · ${cards.length} card${cards.length===1?'':'s'}`,text:`Newest first. ${[...cnt].map(([n,k])=>`${k}× ${n}`).join(' · ')}`,zoneView:1,cards,min:0,max:0,extra:[{label:'Close',value:'close',primary:true}]});return;}
   const s=t.closest('[data-stop]');if(s&&G){const [w,st]=s.dataset.stop.split(':');const set=G.stops[w];set.has(st)?set.delete(st):set.add(st);saveStops();render();return;}
@@ -2159,7 +2285,7 @@ document.addEventListener('click',e=>{const t=e.target;
   if(t.id==='again'){startMatch();return;}
 });
 document.addEventListener('change',e=>{if(e.target.id==='fullctl'&&G){G.fullControl=e.target.checked;}});
-document.addEventListener('mouseover',e=>{const n=e.target.closest('[data-name]');if(n&&!n.closest('#preview')){if(n.closest('.mcard'))return;if(n.closest('#myHand')){hidePreview();return;}showPreview(n.dataset.name,n.dataset.pid,n);}else hidePreview();});
+document.addEventListener('mouseover',e=>{if(TOUCH)return;const n=e.target.closest('[data-name]');if(n&&!n.closest('#preview')){if(n.closest('.mcard'))return;if(n.closest('#myHand')){hidePreview();return;}showPreview(n.dataset.name,n.dataset.pid,n);}else hidePreview();});
 document.addEventListener('scroll',hidePreview,true);
 document.addEventListener('keydown',e=>{if(e.target.tagName==='TEXTAREA'||e.target.tagName==='INPUT')return;
   if(M){if(e.key==='Escape'&&M.cancel)closeModal(null);if(e.key==='Enter'){const b=$('#modal [data-m="ok"]:not([disabled])')||$('#modal .btn.prim');if(b)b.click();}return;}
