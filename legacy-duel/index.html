@@ -354,6 +354,24 @@ body.hasstack .ticker{visibility:hidden}
 .slot.hit .mc{animation:hit .45s ease}@keyframes hit{20%{transform:translateX(-5px);filter:brightness(1.6) sepia(1) hue-rotate(-40deg) saturate(4)}40%{transform:translateX(5px)}60%{transform:translateX(-3px)}80%{transform:translateX(2px)}}
 #dock .btn.sec.on{border-color:rgba(242,184,75,.6);color:#ffe3ad}
 
+
+/* battlefield cards: art only, with power/toughness on top */
+.mc.artmode{padding:0;border:2px solid #0b0b0b;background:#121a26;overflow:hidden}
+.mc.artmode .afb{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:6px;text-align:center;font:700 calc(var(--cw)*.12)/1.1 Cinzel,serif}
+.mc.artmode .afb .gl{width:36%;height:auto;aspect-ratio:1}
+.mc.artmode .bfa{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 40%;z-index:1;transform:scale(1.06)}
+.mc.artmode::after{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;border-radius:inherit;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18),inset 0 -26px 24px -14px rgba(0,0,0,.75)}
+.mc.artmode.f-W{border-color:#e9dfbd}.mc.artmode.f-U{border-color:#3d86d1}.mc.artmode.f-B{border-color:#5d5466}.mc.artmode.f-R{border-color:#d65a3c}.mc.artmode.f-G{border-color:#3f9a5c}.mc.artmode.f-m{border-color:#e3be62}.mc.artmode.f-c{border-color:#a6a39c}.mc.artmode.f-land{border-color:#8f7656}
+.ptb,.loyb{position:absolute;z-index:4;right:5%;bottom:4%;display:flex;align-items:baseline;gap:1px;padding:.14em .42em .1em;border-radius:.4em;font:800 calc(var(--cw)*.2)/1 Inter;letter-spacing:-.02em;
+ background:linear-gradient(180deg,#fbf7ec,#d9cfb6);color:#14110b;border:1px solid rgba(0,0,0,.65);box-shadow:0 2px 8px rgba(0,0,0,.7),inset 0 1px 0 #fff}
+.ptb i{font-style:normal;opacity:.55;margin:0 1px}.ptb .up{color:#11803a}.ptb .down{color:#c0291b}
+.loyb{right:50%;transform:translateX(50%);background:linear-gradient(180deg,#3b3f4a,#15171c);color:#fff;border-color:#c9cbd2;clip-path:polygon(0 0,100% 0,100% 70%,50% 100%,0 70%);padding:.14em .5em .32em}
+.mc.artmode .bds{z-index:4;top:5%;left:5%}
+.mc.artmode.sick .bfa{filter:saturate(.75) brightness(.85)}
+.zz{position:absolute;z-index:4;top:5%;right:6%;font:800 calc(var(--cw)*.16)/1 Inter;font-style:normal;color:#cfe6ff;text-shadow:0 0 6px rgba(87,180,255,.9),0 1px 3px #000}
+.zz sup{font-size:.7em}
+.slot.tapped .mc.artmode .bfa{filter:brightness(.72)}.slot.tapped .mc.artmode .ptb{transform:rotate(-90deg)}
+
 /* hand */
 .hand.me{grid-row:6;position:relative;z-index:15;display:flex;justify-content:center;align-items:flex-start;--cw:var(--hcw);padding:0 var(--side)}
 .hand.me .slot{margin-inline:calc(var(--cw)*var(--ov,-.04));transform:translateY(var(--y,0)) rotate(var(--r,0));transform-origin:50% 100%;transition:transform .16s ease,margin .16s;z-index:var(--z)}
@@ -1875,7 +1893,18 @@ function cardHTML(x,o={}){const q=x.card?x:null;const c=q?q.card:x;const d=DEF(q
   const badges=[];if(q){if(q.dmg)badges.push(`<i class="bd dmg">${q.dmg}</i>`);if(q.counters.charge!==undefined)badges.push(`<i class="bd ctr">${q.counters.charge}</i>`);
     if(isCreature(q)&&!q.sts&&!hasKw(q,'haste')&&q.ctl===G.active)badges.push('<i class="bd sick">sick</i>');if(q.imprint)badges.push(`<i class="bd ctr">${esc(q.imprint.name.split(' ')[0])}</i>`);if(q.chosenType)badges.push(`<i class="bd ctr">${esc(q.chosenType)}</i>`);}
   const attr=q?`data-pid="${q.id}"`:(o.hand?`data-hand="${c.id}"`:`data-cid="${c.id}"`);
-  const cid=c&&c.id;return `<div class="slot${q&&q.tapped?' tapped':''}${o.num?' numd':''}${o.slotCls?' '+o.slotCls:''}${o.live&&FLY.hide.has(cid)?' arriving':''}" ${attr}${o.live&&cid?` data-c="${cid}"`:''} data-name="${esc(d.name)}"${o.style?` style="${o.style}"`:''}>${o.num?`<i class="ord">${o.num}</i>`:''}${o.tag?`<i class="ztag">${o.tag}</i>`:''}<div class="${cl.join(' ')}">
+  const cid=c&&c.id;
+  if(q&&o.live){// battlefield: zoomed card art only, with power/toughness (or loyalty) on top; hover shows the full card
+    let stat='';if(d.types.includes('Creature')){const p=power(q),t=tough(q),left=t-(q.dmg||0);
+      const pc=p>d.pt[0]?' up':p<d.pt[0]?' down':'',tc=left<t||t<d.pt[1]?' down':t>d.pt[1]?' up':'';
+      stat=`<b class="ptb"><span class="${pc}">${p}</span><i>/</i><span class="${tc}">${left}</span></b>`;}
+    else if(d.types.includes('Planeswalker'))stat=`<b class="loyb">${q.counters.loyalty||0}</b>`;
+    const sick=isCreature(q)&&!q.sts&&!hasKw(q,'haste')&&q.ctl===G.active;
+    const bd=badges.filter(x=>!/bd (dmg|sick)/.test(x));
+    const art=(d.name in TOK)||ARTFAIL.has(d.name+'art_crop')?'':artImg(d.name,'art_crop').replace('class="ai"','class="bfa"');
+    return `<div class="slot${q.tapped?' tapped':''}${o.slotCls?' '+o.slotCls:''}${FLY.hide.has(cid)?' arriving':''}" ${attr}${cid?` data-c="${cid}"`:''} data-name="${esc(d.name)}"${o.style?` style="${o.style}"`:''}><div class="${cl.join(' ')} artmode${sick?' sick':''}">
+      <span class="afb">${glyph(d)}<span>${esc(d.name)}</span></span>${art}${stat}${bd.length?`<div class="bds">${bd.join('')}</div>`:''}${sick?'<i class="zz" title="Summoning sick">z<sup>z</sup></i>':''}</div></div>`;}
+  return `<div class="slot${q&&q.tapped?' tapped':''}${o.num?' numd':''}${o.slotCls?' '+o.slotCls:''}${o.live&&FLY.hide.has(cid)?' arriving':''}" ${attr}${o.live&&cid?` data-c="${cid}"`:''} data-name="${esc(d.name)}"${o.style?` style="${o.style}"`:''}>${o.num?`<i class="ord">${o.num}</i>`:''}${o.tag?`<i class="ztag">${o.tag}</i>`:''}<div class="${cl.join(' ')}">
     <div class="hd"><span class="nm">${esc(d.name)}</span><span class="cost">${pips(d.cost)}</span></div>
     <div class="art">${glyph(d)}${REAL?'':artImg(d.name,'art_crop')}</div><div class="tl">${esc(typeLine(d))}</div>${d.supers.includes('Basic')?'':`<div class="tx">${miniText(d)}</div>`}${REAL?artImg(d.name,'normal').replace('class="ai"','class="full"'):''}${pt}${badges.length?`<div class="bds">${badges.join('')}</div>`:''}</div></div>`;}
 let REAL=true;try{REAL=localStorage.getItem('ld_real')!=='0';}catch(e){}
