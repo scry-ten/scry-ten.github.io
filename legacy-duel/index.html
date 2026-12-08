@@ -28,7 +28,7 @@ button{font:inherit;color:inherit}
 #turnInfo{color:var(--mute);font-size:14px;flex:1}
 .top label{display:flex;gap:6px;align-items:center;color:var(--mute);font-size:14px;cursor:pointer}
 </style>
-<header class="top"><span class="brand">Legacy Duel</span><span id="turnInfo">Choose your deck</span><label><input type="checkbox" id="speed"> Fast opponent</label><button class="btn" id="fs">Full screen</button><button class="btn" id="newGame">Decks</button></header>
+<header class="top"><span class="brand">Legacy Duel</span><span id="turnInfo">Choose your deck</span><label><input type="checkbox" id="speed"> Fast opponent</label><button class="btn" id="realBtn" title="Switch between real card scans and the text frame">Card style: Real</button><button class="btn" id="fs">Full screen</button><button class="btn" id="newGame">Decks</button></header>
 
 <style>
 #setup{max-width:1100px;margin:0 auto;padding:clamp(20px,4vw,48px) max(4vw,16px);display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:32px}
@@ -111,6 +111,8 @@ body.ingame{height:100vh;overflow:hidden}body.ingame .top{padding:4px 14px}body.
 .mc .cost{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:1px;flex:none;max-width:50%}
 .mc .cost .pip{width:calc(var(--cw)*.13);height:calc(var(--cw)*.13);font-size:calc(var(--cw)*.09)}
 .mc{container-type:inline-size}
+.mc .full{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit;z-index:1}
+.mc .pt,.mc .bds{z-index:2}.mc:has(.full) .pt:not(.mod){display:none}
 .mc .art{flex:0 0 34%;margin:3px 0;border-radius:3px;display:grid;place-items:center;background:radial-gradient(circle at 50% 35%,rgba(255,255,255,.28),rgba(0,0,0,.35));min-height:0;position:relative;overflow:hidden}
 .art .gl{grid-area:1/1}.ai{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .mc .tx{flex:1;min-height:0;overflow:hidden;margin-top:2px;padding:2px 3px;border-radius:3px;background:rgba(246,241,226,.92);color:#16130d;font:calc(var(--cw)*.074)/1.15 'Crimson Pro',Georgia,serif}
@@ -1557,11 +1559,14 @@ function cardHTML(x,o={}){const q=x.card?x:null;const c=q?q.card:x;const d=DEF(q
   const attr=q?`data-pid="${q.id}"`:(o.hand?`data-hand="${c.id}"`:`data-cid="${c.id}"`);
   return `<div class="slot${q&&q.tapped?' tapped':''}${o.num?' numd':''}" ${attr} data-name="${esc(d.name)}">${o.num?`<i class="ord">${o.num}</i>`:''}${o.tag?`<i class="ztag">${o.tag}</i>`:''}<div class="${cl.join(' ')}">
     <div class="hd"><span class="nm">${esc(d.name)}</span><span class="cost">${pips(d.cost)}</span></div>
-    <div class="art">${glyph(d)}${artImg(d.name,'art_crop')}</div><div class="tl">${esc(typeLine(d))}</div>${d.supers.includes('Basic')?'':`<div class="tx">${miniText(d)}</div>`}${pt}${badges.length?`<div class="bds">${badges.join('')}</div>`:''}</div></div>`;}
+    <div class="art">${glyph(d)}${REAL?'':artImg(d.name,'art_crop')}</div><div class="tl">${esc(typeLine(d))}</div>${d.supers.includes('Basic')?'':`<div class="tx">${miniText(d)}</div>`}${REAL?artImg(d.name,'normal').replace('class="ai"','class="full"'):''}${pt}${badges.length?`<div class="bds">${badges.join('')}</div>`:''}</div></div>`;}
+let REAL=true;try{REAL=localStorage.getItem('ld_real')!=='0';}catch(e){}
 const ARTFAIL=new Set();
 function artURL(name,v){return `https://api.scryfall.com/cards/named?exact=${encodeURIComponent(name)}&format=image&version=${v}`;}
 function artImg(name,v){if(name in TOK||ARTFAIL.has(name+v))return'';return `<img class="ai" alt="" loading="lazy" decoding="async" data-art="${esc(name+v)}" src="${artURL(name,v)}">`;}
-document.addEventListener('error',e=>{const t=e.target;if(t&&t.tagName==='IMG'&&t.dataset.art){ARTFAIL.add(t.dataset.art);t.remove();}},true);
+document.addEventListener('error',e=>{const t=e.target;if(!(t&&t.tagName==='IMG'&&t.dataset.art))return;const n=+(t.dataset.try||0);
+  if(n<3){t.dataset.try=n+1;const s=t.src.replace(/&r=\d+$/,'');setTimeout(()=>{if(t.isConnected)t.src=s+'&r='+(n+1);},800*(n+1)+Math.random()*700);return;}
+  ARTFAIL.add(t.dataset.art);t.remove();},true);
 function miniText(d){return d.text.split('\n').map(l=>`<p>${pips(l.replace(/\s*\([^)]*\)/g,''))}</p>`).join('');}
 function bigCard(name,q){const d=DB[name]||TOK[name];if(!d)return'';
   const st=[];if(q){if(q.tapped)st.push('Tapped');if(q.dmg)st.push(`${q.dmg} damage`);if(q.counters.charge!==undefined)st.push(`${q.counters.charge} charge counter${q.counters.charge===1?'':'s'}`);
@@ -1730,6 +1735,8 @@ function initSetup(){renderSetup();
   $('#start').addEventListener('click',startMatch);
   $('#newGame').addEventListener('click',()=>{if(M)return;$('#game').hidden=true;$('#setup').hidden=false;document.body.classList.remove('ingame');G=null;renderSetup();});
   const sp=$('#speed');sp.checked=!!store().fast;sp.addEventListener('change',()=>{save({fast:sp.checked});if(G)G.fast=sp.checked;});
+  const rb=$('#realBtn');const setRB=()=>{rb.textContent='Card style: '+(REAL?'Real':'Frame');};setRB();
+  rb.addEventListener('click',()=>{REAL=!REAL;try{localStorage.setItem('ld_real',REAL?'1':'0');}catch(e){}setRB();if(G)render();});
   $('#fs').addEventListener('click',()=>{const el=document.documentElement;if(document.fullscreenElement){document.exitFullscreen().catch(()=>{});return;}
     (el.requestFullscreen?el.requestFullscreen():Promise.reject()).catch(()=>toast('Full screen is blocked in this view. Press F11, or open the downloaded file.'));});
   showPreview('Force of Will');}
