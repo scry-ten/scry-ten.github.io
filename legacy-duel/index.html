@@ -1,104 +1,96 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Legacy Duel</title>
-<meta name="claude:search" content="A browser game for playing Magic: The Gathering Legacy against a computer opponent, with a full turn structure, priority passing, the stack and automatic stops when you can respond. Dark game-table layout in the style of a digital card client, with drawn card frames, a phase bar, a stack panel and a game log. Includes a Sneak and Show deck, an Eldrazi Aggro AI opponent, and decklist import that checks every card is supported.">
+<meta name="claude:search" content="A browser game for playing Magic: The Gathering Legacy against a computer opponent, with a full turn structure, priority passing, the stack and automatic stops when you can respond. Full-screen game table in the style of a digital card client: fanned hand, card-art avatars with life totals, a phase rail across the middle, a card stack on the right and a large action button. Includes eleven meta decks, AI opponents and decklist import that checks every card is supported.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Crimson+Pro:ital,wght@0,400;0,600;1,400&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Crimson+Pro:ital,wght@0,400;0,600;1,400&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-/* VOICE: a game client at night — focused, calm chrome, the cards and the stack carry the colour.
-   IDEA: the felt table of a digital card client: two halves facing each other, the stack and phase rail across the middle seam.
-   PICTURE: the live board itself; drawn card frames in the five colour identities, a big inspect card on the left.
-   COLOUR and TYPE: deep blue-black felt, warm gold for "your move", blue glow for playable; Cinzel names, Crimson Pro rules text, Inter UI.
-   LAYOUT: inspect + log column left, table right; stacks to one column under 900px. */
-:root{color-scheme:dark;--bg:#0c1118;--felt:#121b26;--felt2:#0f1620;--line:#263345;--ink:#e8edf3;--mute:#8d9bb0;--gold:#e2b354;--blue:#4fa6ff;--red:#ff5d4d;--cw:78px}
+/* VOICE: an arena at night: the board is lit, the chrome recedes, your move glows.
+   IDEA: a digital card table: two halves meeting at a lit seam, hand fanned off the bottom edge, opponent's hand peeking from the top.
+   PICTURE: the cards themselves: real scans in hand and on the board, deck signature art in the avatars and deck tiles.
+   COLOUR and TYPE: blue-black playmat with a cold blue glow on your half and a faint ember on theirs; amber for "your move", ice blue for playable; Cinzel display, Inter UI.
+   LAYOUT: full-bleed table; HUDs top and bottom, phase rail on the seam, stack on the right, action button bottom right. */
+:root{color-scheme:dark;--bg:#060a10;--line:rgba(140,170,210,.16);--ink:#eef2f7;--mute:#93a2b8;--gold:#f2b84b;--amber:#ff9d2e;--blue:#57b4ff;--red:#ff5a4a;--glass:rgba(12,18,28,.72);--cw:78px}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
 button{font:inherit;color:inherit}
-.btn{min-height:40px;padding:8px 16px;border-radius:10px;border:1px solid var(--line);background:#1a2533;cursor:pointer;font-weight:600}
-.btn:hover:not([disabled]){border-color:#3c5170}.btn[disabled]{opacity:.45;cursor:default}
-.btn.prim{background:linear-gradient(180deg,#f0c66a,#c9922f);color:#1d1406;border-color:#f3cf7e}
-.btn.prim.atk{background:linear-gradient(180deg,#ff7a5c,#d23c2a);color:#fff;border-color:#ff9a80}
+.btn{min-height:40px;padding:8px 16px;border-radius:10px;border:1px solid var(--line);background:rgba(28,40,58,.9);cursor:pointer;font-weight:600;transition:background .15s,border-color .15s,transform .1s}
+.btn:hover:not([disabled]){border-color:rgba(160,195,240,.45);background:rgba(38,54,78,.95)}.btn:active:not([disabled]){transform:translateY(1px)}.btn[disabled]{opacity:.45;cursor:default}
+.btn.prim{background:linear-gradient(180deg,#ffc35c,#e0801c);color:#2a1503;border-color:#ffd38a;font-weight:800}
+.btn.prim.atk{background:linear-gradient(180deg,#ff7a5c,#c8301f);color:#fff;border-color:#ff9a80}
 .btn.ghost{background:transparent}
-.btn:focus-visible,.opt:focus-visible,.zone:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.btn:focus-visible,.opt:focus-visible,.zone:focus-visible,.pile:focus-visible,.dot:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style></head><body>
 <style>
-.top{display:flex;align-items:center;gap:16px;padding:10px max(2vw,14px);border-bottom:1px solid var(--line);background:#0a0e14;flex-wrap:wrap}
-.brand{font:700 22px/1 Cinzel,serif;letter-spacing:.5px;color:var(--gold)}
+.top{display:flex;align-items:center;gap:14px;padding:10px max(2vw,14px);border-bottom:1px solid var(--line);background:rgba(6,10,16,.9);flex-wrap:wrap;position:relative;z-index:30}
+.brand{font:800 22px/1 Cinzel,serif;letter-spacing:1px;color:var(--gold);text-shadow:0 0 18px rgba(242,184,75,.35)}
 #turnInfo{color:var(--mute);font-size:14px;flex:1}
 .top label{display:flex;gap:6px;align-items:center;color:var(--mute);font-size:14px;cursor:pointer}
+#logBtn{display:none}
+body.ingame .top{position:fixed;top:10px;right:12px;left:auto;padding:4px;gap:4px;border:1px solid var(--line);border-radius:14px;background:var(--glass);backdrop-filter:blur(10px)}
+body.ingame .brand,body.ingame #turnInfo{display:none}body.ingame #logBtn{display:inline-flex}
+body.ingame .top .btn{min-height:32px;padding:4px 11px;font-size:13px;border-radius:9px;background:transparent;border-color:transparent}
+body.ingame .top .btn:hover{background:rgba(255,255,255,.07)}body.ingame .top label{font-size:13px;padding:0 8px}
 </style>
-<header class="top"><span class="brand">Legacy Duel</span><span id="turnInfo">Choose your deck</span><label><input type="checkbox" id="speed"> Fast opponent</label><button class="btn" id="realBtn" title="Switch between real card scans and the text frame">Card style: Real</button><button class="btn" id="fs">Full screen</button><button class="btn" id="newGame">Decks</button></header>
+<header class="top"><span class="brand">Legacy Duel</span><span id="turnInfo">Choose your deck</span><label><input type="checkbox" id="speed"> Fast opponent</label><button class="btn" id="logBtn">Log</button><button class="btn" id="realBtn" title="Switch between real card scans and the text frame">Card style: Real</button><button class="btn" id="fs">Full screen</button><button class="btn" id="newGame">Decks</button></header>
 
 <style>
-#setup{max-width:1100px;margin:0 auto;padding:clamp(20px,4vw,48px) max(4vw,16px);display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:32px}
-#setup h1{font:700 clamp(30px,4vw,44px)/1.05 Cinzel,serif;margin:0 0 10px;text-wrap:balance}
-#setup .lede{color:var(--mute);max-width:60ch;margin:0 0 22px}
-#setup h2{font:600 17px/1.3 Inter;margin:24px 0 10px}
-.deck{display:flex;gap:12px;align-items:center;padding:12px 14px;border:1px solid var(--line);border-radius:12px;margin-bottom:10px;cursor:pointer;background:var(--felt2)}
-.deck.on{border-color:var(--gold);background:#1a1a12}.deck span{flex:1;display:flex;flex-direction:column}.deck small{color:var(--mute)}
-.vs{padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--felt2)}.vs small{color:var(--mute);display:block}
-textarea{width:100%;min-height:220px;background:#0a0f16;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:12px;font:14px/1.4 ui-monospace,Menlo,monospace}
-input[type=text]{width:100%;min-height:44px;background:#0a0f16;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:16px;margin-bottom:8px}
+#setup{position:relative;isolation:isolate;min-height:calc(100vh - 61px)}
+#setup::before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(70% 60% at 20% 0%,rgba(87,180,255,.16),transparent 60%),radial-gradient(60% 50% at 90% 10%,rgba(255,157,46,.12),transparent 60%),linear-gradient(180deg,#0a111c,#060a10 60%)}
+.sx{max-width:1240px;margin:0 auto;padding:clamp(22px,4vw,52px) max(4vw,16px) 48px;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr);gap:clamp(20px,3vw,40px)}
+#setup h1{font:800 clamp(32px,4.4vw,56px)/1.02 Cinzel,serif;margin:0 0 12px;text-wrap:balance;letter-spacing:.5px}
+#setup h1 em{font-style:normal;color:var(--gold)}
+#setup .lede{color:var(--mute);max-width:62ch;margin:0 0 26px;font-size:16px}
+#setup h2{font:700 13px/1.3 Inter;margin:26px 0 12px;text-transform:uppercase;letter-spacing:.14em;color:#b9c6d8}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.deck{position:relative;display:block;height:122px;border-radius:14px;overflow:hidden;cursor:pointer;border:1px solid var(--line);background:#101826;transition:transform .15s,box-shadow .15s,border-color .15s;isolation:isolate}
+.deck:hover{transform:translateY(-2px);border-color:rgba(160,195,240,.4);box-shadow:0 10px 26px rgba(0,0,0,.45)}
+.deck input{position:absolute;opacity:0;pointer-events:none}
+.deck .dart{position:absolute;inset:0;z-index:-2}.deck .dart img{width:100%;height:100%;object-fit:cover;transition:transform .4s}
+.deck:hover .dart img{transform:scale(1.05)}
+.deck::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(6,10,16,.05) 20%,rgba(6,10,16,.92) 92%)}
+.deck .dtx{position:absolute;left:12px;right:12px;bottom:10px;display:flex;flex-direction:column}
+.deck b{font:700 16px/1.2 Cinzel,serif;text-shadow:0 1px 6px rgba(0,0,0,.8)}.deck small{color:#c3cede;font-size:12px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.deck.on{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold),0 0 24px rgba(242,184,75,.35)}
+.deck.on::before{content:"✓";position:absolute;top:8px;right:8px;width:24px;height:24px;border-radius:50%;background:var(--gold);color:#2a1503;font:800 14px/24px Inter;text-align:center}
+.deck:has(input:focus-visible){outline:2px solid var(--blue);outline-offset:2px}
+.deck .del{position:absolute;top:6px;left:6px;min-height:28px;padding:2px 10px;font-size:12px;background:rgba(6,10,16,.7)}
+.panel{background:rgba(14,21,32,.82);border:1px solid var(--line);border-radius:18px;padding:20px;backdrop-filter:blur(8px);align-self:start;position:sticky;top:16px}
+.panel h2:first-child{margin-top:0}
+textarea{width:100%;min-height:220px;background:#080d15;color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:12px;font:14px/1.4 ui-monospace,Menlo,monospace}
+input[type=text]{width:100%;min-height:44px;background:#080d15;color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:16px;margin-bottom:8px}
 .bad{color:#ff9a8a;margin:8px 0}.good{color:#8fe0a0;margin:8px 0}
 #supported{margin-top:18px;color:var(--mute);font-size:14px}#supported summary{cursor:pointer;color:var(--ink)}
-.howto{color:var(--mute);font-size:14px;padding-left:18px}.howto li{margin:4px 0}
-#start{margin-top:18px;width:100%;min-height:52px;font-size:17px}
-@media(max-width:800px){#setup{grid-template-columns:1fr}}
+.howto{color:var(--mute);font-size:14px;padding-left:18px}.howto li{margin:5px 0}
+.playbar{display:flex;gap:16px;align-items:center;margin-top:22px;flex-wrap:wrap}
+#start{min-height:56px;padding:10px 40px;font-size:18px;border-radius:999px;box-shadow:0 0 28px rgba(255,157,46,.35);letter-spacing:.02em}
+.playbar span{color:var(--mute);font-size:14px}
+@media(max-width:900px){.sx{grid-template-columns:1fr}.panel{position:static}}
 </style>
-<section id="setup">
+<section id="setup"><div class="sx">
  <div>
-  <h1>Play Legacy against the computer</h1>
-  <p class="lede">A real rules engine: full turn structure, priority, the stack, and automatic stops whenever you can respond. Every supported card was implemented by hand from its Oracle text.</p>
-  <h2>Your deck</h2><div id="deckList"></div>
-  <h2>Opponent</h2><div id="aiList"></div>
-  <button class="btn prim" id="start">Start game</button>
+  <h1>Legacy, <em>head to head</em></h1>
+  <p class="lede">Pick a deck and an opponent. A real rules engine runs the game: full turn structure, priority, the stack, and automatic stops whenever you can respond.</p>
+  <h2>Your deck</h2><div id="deckList" class="tiles"></div>
+  <h2>Opponent</h2><div id="aiList" class="tiles"></div>
+  <div class="playbar"><button class="btn prim" id="start">Play</button><span>Space passes priority during the game.</span></div>
   <h2>How to play</h2>
-  <ul class="howto"><li>Click a glowing card in your hand to play it. Click a land to tap it for mana manually, or just cast: mana is paid automatically, avoiding Ancient Tomb when it can.</li>
-   <li>When the opponent casts something and you can respond, the game stops and the stack shows it. <b>Space</b> passes priority.</li>
-   <li>The O/Y dots on the phase bar set stops for the opponent's turn and yours. Tick Full control to stop at every priority.</li>
-   <li>Hover any card to read it on the left. In any choice window, “See board” lets you look at the table first.</li></ul>
+  <ul class="howto"><li>Glowing cards are playable. Click one in your hand to play it, or click a land to tap it for mana yourself. Mana is otherwise paid for you, avoiding Ancient Tomb when it can.</li>
+   <li>When the opponent casts something you can answer, the game stops and the spell appears on the stack at the right.</li>
+   <li>The dots above and below each phase set stops: the top dot for the opponent's turn, the bottom dot for yours. Tick Full control to stop at every priority.</li>
+   <li>Hover any card to see it large. In any choice window, “See board” lets you look at the table first. The Log button shows everything that happened.</li></ul>
  </div>
- <div>
+ <div class="panel">
   <h2>Import a deck</h2>
-  <p class="lede" style="margin:0 0 10px">Paste a list like “4 Force of Will” (MTGO, Arena or mtgtop8 format; sideboard ignored). Every card is checked before you can play it.</p>
+  <p class="lede" style="margin:0 0 10px;font-size:14px">Paste a list like “4 Force of Will” (MTGO, Arena or mtgtop8 format; sideboard ignored). Every card is checked before you can play it.</p>
   <input type="text" id="importName" placeholder="Deck name" aria-label="Deck name">
   <textarea id="importText" placeholder="4 Brainstorm&#10;4 Force of Will&#10;..." aria-label="Decklist"></textarea>
   <div id="importResult"></div>
   <button class="btn" id="saveDeck" disabled>Save deck</button>
   <details id="supported"></details>
  </div>
-</section>
-
-<style>
-#game{display:grid;grid-template-columns:clamp(250px,19vw,340px) minmax(0,1fr);height:calc(100vh - 49px)}
-body.ingame{height:100vh;overflow:hidden}body.ingame .top{padding:4px 14px}body.ingame .top .btn{min-height:34px;padding:4px 12px}body.ingame .brand{font-size:18px}
-#side{border-right:1px solid var(--line);background:#0a0e14;display:flex;flex-direction:column;padding:10px;gap:10px;min-height:0;overflow:hidden}
-#log{flex:1;overflow:auto;font-size:13px;line-height:1.45;color:#c4cfdc;padding-right:4px;min-height:120px}
-#log p{margin:0 0 4px}#log .turn{color:var(--gold);font-weight:600;margin-top:8px}#log .me{color:#cfe6ff}#log .op{color:#ffd6cf}#log .trig{color:#c9b8ff}#log .counter{color:#ff9a8a;font-weight:600}#log .combat{color:#ffcf99}
-.ln{color:inherit;font-weight:600;cursor:help}
-#table{background:radial-gradient(120% 60% at 50% 50%,#17263a 0%,var(--felt) 45%,var(--felt2) 100%);display:grid;grid-template-rows:auto auto minmax(0,1fr) auto minmax(0,1fr) auto auto;padding:6px max(1vw,8px);gap:4px;min-height:0;overflow:hidden;
- --cw:clamp(60px,9.5vh,130px)}
-.pbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
-.who{display:flex;align-items:center;gap:10px}
-.av{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,#2b3b52,#121a26);border:2px solid #34465f}
-.av.act{border-color:#6b84a6}.av.pri{border-color:var(--gold);box-shadow:0 0 0 4px rgba(226,179,84,.18)}
-.life{font:700 22px/1 Inter}.pname{font-weight:600}.pname small{color:var(--mute);font-weight:400;margin-left:6px}.sub{color:var(--mute);font-size:13px}
-.zones{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
-.zone{display:flex;gap:6px;align-items:center;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:#101823;font-size:13px;cursor:pointer;min-height:36px}
-.zone[disabled]{cursor:default;opacity:.8}.zone b{font-weight:700}
-.pool{display:flex;gap:3px;padding:4px 8px;border-radius:8px;background:#1c2a1c;border:1px solid #3d6a3d}
-.hand.opp{display:flex;gap:4px;justify-content:center;min-height:30px}
-.back{width:22px;height:30px;border-radius:3px;background:linear-gradient(135deg,#5b3a1e,#2c1a0c);border:1px solid #8a6136}
-.bf{display:grid;grid-template-columns:minmax(0,30%) minmax(0,1fr);gap:14px;min-height:0;overflow:auto;padding:6px;border-radius:14px;background:rgba(255,255,255,.015)}
-.lz{border-right:1px dashed rgba(255,255,255,.08);padding-right:10px}.mz{display:flex;flex-wrap:wrap;gap:14px;align-content:flex-start}
-.bf.me .lz,.bf.me .mz{align-self:end}.bf.opp .lz,.bf.opp .mz{align-self:start}
-.lz .row{--cw:clamp(44px,5.4vh,80px);gap:5px}
-.row{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;flex:none}.row.back2{gap:24px;align-items:flex-end}.row.back2>.row{flex:0 1 auto}.row.cr:empty{display:none}
-
-.hand.me{display:flex;justify-content:center;gap:6px;padding:4px 0 6px;--cw:clamp(96px,12.5vh,170px);flex-wrap:nowrap;overflow-x:auto;overflow-y:visible}
-.hand.me .slot{transition:transform .12s}.hand.me .slot:hover{transform:translateY(-6px)}.hand.me{padding-top:10px}
-</style>
+</div></section>
 <style>
 .slot{position:relative;width:var(--cw);height:calc(var(--cw)*1.4);flex:none;cursor:pointer}
 .slot.tapped{width:calc(var(--cw)*1.4);height:var(--cw)}
@@ -138,63 +130,200 @@ body.ingame{height:100vh;overflow:hidden}body.ingame .top{padding:4px 14px}body.
 .p-RG{background:linear-gradient(135deg,#f4a585 50%,#9fd3a7 50%)}.pip.r{outline:2px dashed #e2b354}
 </style>
 <style>
-.mid{display:flex;flex-direction:column;gap:6px;padding:6px 0;border-top:1px solid rgba(255,255,255,.06);border-bottom:1px solid rgba(255,255,255,.06)}
-.phases{display:flex;gap:4px;overflow-x:auto;padding-bottom:2px}
-.ph{flex:1 0 74px;text-align:center;padding:4px 2px;border-radius:8px;background:#0e151f;border:1px solid var(--line);font-size:12px;color:var(--mute);display:flex;flex-direction:column;align-items:center;gap:3px}
-.ph.on{background:#2a2412;border-color:var(--gold);color:var(--ink)}
-.dots{display:flex;gap:4px}.dot{width:22px;height:20px;border-radius:5px;border:1px solid #33455e;background:#0b1118;font-size:10px;font-weight:700;cursor:pointer;color:#56657a;padding:0}
-.dot.set.op{background:#5a2a26;color:#ffcfc8;border-color:#a14a40}.dot.set.me{background:#24476b;color:#d8ecff;border-color:#4f86bf}
-.midrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:12px;align-items:stretch}.mid{padding:3px 0}
-.stack{background:#0b1119;border:1px solid var(--line);border-radius:12px;padding:6px;display:flex;flex-direction:column;gap:4px;max-height:16vh;overflow:auto}
-.stack.empty{color:#53627a;font-size:13px;align-items:center;justify-content:center;min-height:56px}
-.sh{font-size:12px;color:var(--mute);font-weight:600}.sh small{font-weight:400;margin-left:6px}
-.si{padding:7px 10px;border-radius:8px;background:#141e2b;border-left:4px solid #4f86bf;display:flex;flex-direction:column;font-size:13px}
-.si.theirs{border-left-color:var(--red)}.si.top{background:#1d2a3b}.si b{font-weight:600}.si span{color:var(--mute);font-size:12px}.st-t{font-size:12px;color:#ffd99a}
-.si.res{animation:pulse .5s ease}@keyframes pulse{from{background:#3b3420}to{background:#141e2b}}
-.ctrl{display:flex;flex-direction:column;gap:8px;justify-content:center}
-.prompt{margin:0;font-weight:600;font-size:15px;min-height:22px}body.mypri .prompt{color:var(--gold)}
-.btns{display:flex;gap:8px;flex-wrap:wrap}.btns .prim{min-width:180px;min-height:48px;font-size:16px}.btns small{font-weight:500;opacity:.8}
-.fc{font-size:13px;color:var(--mute);display:flex;gap:6px;align-items:center;cursor:pointer}
-#preview{flex:none}.bigwrap{position:relative}.bigwrap .real{position:absolute;inset:0;width:100%;height:100%;border-radius:4.5%;z-index:2;object-fit:cover;box-shadow:0 8px 24px rgba(0,0,0,.5)}
-#preview .big{width:100%;aspect-ratio:63/88;border-radius:14px;padding:10px;display:flex;flex-direction:column;border:3px solid #0b0b0b;box-shadow:0 8px 24px rgba(0,0,0,.5);position:relative;color:#fff}
+body.ingame{height:100vh;overflow:hidden;overflow:clip}
+#game{position:relative;height:100vh}
+#table{position:relative;height:100%;overflow:hidden;overflow:clip;isolation:isolate;display:grid;
+ --hud:clamp(62px,9vh,92px);--hcw:clamp(92px,15vh,182px);--peek:calc(var(--hcw)*1.4*.5);--side:clamp(130px,15vw,250px);--cw:clamp(58px,10vh,136px);
+ grid-template-rows:var(--hud) minmax(0,1fr) 50px minmax(0,1fr) var(--hud) var(--peek)}
+#table::before{content:"";position:absolute;inset:0;z-index:-2;
+ background:radial-gradient(60% 34% at 50% 50%,rgba(242,184,75,.10),transparent 70%),
+  radial-gradient(90% 60% at 50% 100%,rgba(40,110,200,.30),transparent 70%),
+  radial-gradient(90% 55% at 50% 0%,rgba(150,50,60,.22),transparent 70%),
+  linear-gradient(180deg,#0c0f18 0%,#0b1522 48%,#0a1726 52%,#08111c 100%)}
+#table::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+ background:repeating-linear-gradient(115deg,rgba(255,255,255,.012) 0 2px,transparent 2px 7px),radial-gradient(120% 100% at 50% 50%,transparent 55%,rgba(0,0,0,.6) 100%)}
+
+/* HUDs */
+.hud{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:12px;padding:0 18px;position:relative;z-index:6}
+.hl{display:flex;gap:8px;align-items:flex-end}.hc{display:flex;align-items:center;gap:12px}.hr{display:flex;justify-content:flex-end}
+#oppHud{grid-row:1;padding-top:8px}#myHud{grid-row:5}
+.avatar{position:relative;width:calc(var(--hud)*.8);height:calc(var(--hud)*.8);border-radius:50%;flex:none;background:radial-gradient(circle at 35% 30%,#2b3b52,#121a26);border:3px solid #3a4c66;box-shadow:0 4px 18px rgba(0,0,0,.6);transition:border-color .2s,box-shadow .2s}
+.avimg{position:absolute;inset:0;border-radius:50%;overflow:hidden}.avimg img{width:100%;height:100%;object-fit:cover;transform:scale(1.3)}
+.avatar.act{border-color:#8aa3c4}
+.avatar.pri{border-color:var(--gold);animation:pri 1.8s ease-in-out infinite}
+@keyframes pri{0%,100%{box-shadow:0 0 0 3px rgba(242,184,75,.25),0 0 18px rgba(242,184,75,.35)}50%{box-shadow:0 0 0 6px rgba(242,184,75,.12),0 0 30px rgba(242,184,75,.55)}}
+.life{position:absolute;left:50%;bottom:-10px;transform:translateX(-50%);min-width:44px;text-align:center;padding:3px 9px;border-radius:999px;background:linear-gradient(180deg,#1d2a3e,#0d1420);border:1px solid rgba(255,255,255,.22);font:800 20px/1 Inter;box-shadow:0 2px 8px rgba(0,0,0,.6)}
+.who .pname{font:700 15px/1.2 Cinzel,serif;letter-spacing:.3px}.who .sub{color:var(--mute);font-size:12px;line-height:1.3}
+.pritag{display:inline-block;margin-top:3px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--gold)}
+.pool{display:flex;gap:3px;padding:5px 8px;border-radius:999px;background:rgba(20,40,24,.85);border:1px solid #3d7a4a;box-shadow:0 0 14px rgba(80,200,120,.25)}
+.piles{display:flex;gap:10px;align-items:flex-end}
+.pile{position:relative;--cw:clamp(32px,4.4vh,46px);--bw:var(--cw);width:var(--cw);height:calc(var(--cw)*1.4);cursor:pointer;flex:none}
+.pile.lib{cursor:default}.pile .slot{pointer-events:none}.pile .mc{box-shadow:0 2px 8px rgba(0,0,0,.6)}
+.pile.empty{border:1px dashed rgba(255,255,255,.16);border-radius:4px;cursor:default}
+.pile .cnt{position:absolute;right:-7px;top:-7px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:#0d1420;border:1px solid rgba(255,255,255,.28);font:700 11px/18px Inter;text-align:center;z-index:3}
+.pile .pl{position:absolute;left:50%;top:100%;transform:translateX(-50%);font-size:10px;color:var(--mute);white-space:nowrap;margin-top:2px}
+.pile:not(.lib):not(.empty):hover{transform:translateY(-2px)}
+.cback{display:block;width:var(--bw);height:calc(var(--bw)*1.4);border-radius:calc(var(--bw)*.07);border:2px solid #0b0704;
+ background:radial-gradient(ellipse 34% 42% at 50% 50%,#e0a453 0 22%,#7a4519 24% 46%,transparent 48%),radial-gradient(ellipse 44% 52% at 50% 50%,#3d2412 0 60%,transparent 62%),linear-gradient(135deg,#4a2c14,#1c0f06);
+ box-shadow:inset 0 0 0 2px rgba(214,160,90,.35),0 2px 6px rgba(0,0,0,.55)}
+.hand.opp{position:absolute;top:0;right:calc(50% + clamp(150px,13vw,230px));display:flex;--bw:clamp(36px,5.4vh,58px);transform:translateY(-42%);z-index:4;pointer-events:none}
+.hand.opp .cback{margin-inline:calc(var(--bw)*-.2);transform:translateY(calc(var(--y)*-1)) rotate(calc(var(--r)*-1));transform-origin:50% -60%}
+
+/* battlefields */
+.bf{position:relative;z-index:2;display:flex;flex-direction:column;justify-content:center;gap:clamp(6px,1.4vh,16px);padding:4px var(--side);min-height:0;overflow:auto;scrollbar-width:none}
+.bf::-webkit-scrollbar{display:none}
+#oppBf{grid-row:2}#myBf{grid-row:4}
+.row{display:flex;flex-wrap:wrap;justify-content:center;gap:clamp(6px,.9vw,14px);align-items:center;min-height:0}
+.row.front:empty{display:none}
+.row.back{--cw:clamp(48px,8vh,112px);gap:clamp(14px,2vw,32px);align-items:flex-end}
+.grp{display:flex;flex-wrap:wrap;gap:6px;align-items:flex-end;justify-content:center}.grp:empty{display:none}
+.slot.stk{margin-left:calc(var(--cw)*-.72)}.slot.tapped.stk{margin-left:calc(var(--cw)*-1.1)}
+.bf .slot{transition:transform .18s}.bf .slot:hover{transform:translateY(-3px)}
+.row.cr:empty{display:none}
+
+/* seam: turn + phase rail */
+#seam{grid-row:3;position:relative;z-index:8;display:flex;align-items:center;justify-content:center;padding:0 var(--side)}
+#seam::before{content:"";position:absolute;left:4%;right:4%;top:50%;height:1px;background:linear-gradient(90deg,transparent,rgba(242,184,75,.45),transparent);z-index:-1}
+.tleft{position:absolute;left:18px;top:50%;transform:translateY(-50%);display:flex;align-items:center;gap:10px;max-width:calc(var(--side) + 6vw)}
+.tchip{flex:none;font:700 12px/1 Inter;letter-spacing:.08em;text-transform:uppercase;padding:6px 10px;border-radius:999px;border:1px solid rgba(87,180,255,.5);background:rgba(20,50,90,.6);color:#d6ecff}
+.tchip.op{border-color:rgba(255,110,90,.5);background:rgba(90,24,20,.6);color:#ffd8d0}
+.ticker{font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}.ticker:hover{color:var(--ink)}
+.ticker .ln{font-weight:600;color:#cdd7e4}
+.phases{display:flex;gap:3px;align-items:center;padding:4px 6px;border-radius:999px;background:rgba(8,12,20,.78);border:1px solid var(--line);backdrop-filter:blur(6px);box-shadow:0 6px 22px rgba(0,0,0,.45)}
+.ph{display:flex;flex-direction:column;align-items:center;gap:2px}
+.phl{font:600 11px/1 Inter;padding:5px 9px;border-radius:999px;color:#7f8ea4;white-space:nowrap;transition:background .2s,color .2s}
+.ph.cmb .phl{color:#a08a8a}
+.ph.on .phl{background:linear-gradient(180deg,#ffc35c,#e0801c);color:#2a1503;box-shadow:0 0 14px rgba(255,157,46,.55)}
+body.opturn .ph.on .phl{background:linear-gradient(180deg,#ff8b74,#c73a2a);color:#fff;box-shadow:0 0 14px rgba(255,90,74,.5)}
+.dot{width:18px;height:6px;border-radius:3px;border:0;padding:0;background:rgba(255,255,255,.1);cursor:pointer;position:relative}
+.dot::after{content:"";position:absolute;inset:-5px -2px}
+.dot:hover{background:rgba(255,255,255,.28)}.dot.op.set{background:var(--red);box-shadow:0 0 6px rgba(255,90,74,.7)}.dot.me.set{background:var(--blue);box-shadow:0 0 6px rgba(87,180,255,.7)}
+
+/* stack */
+#stackView{position:absolute;right:clamp(10px,1.4vw,22px);top:50%;transform:translateY(-50%);z-index:12;width:clamp(132px,11vw,190px);--sw:100%;display:none}
+#stackView.on{display:block}
+.sh{font:700 11px/1 Inter;letter-spacing:.14em;text-transform:uppercase;color:#c9d6e6;margin-bottom:8px;display:flex;justify-content:space-between}
+.sh small{background:rgba(255,255,255,.12);border-radius:8px;padding:2px 6px;letter-spacing:0}
+.scards{display:flex;flex-direction:column}
+.sitem{position:relative}.sitem.new{animation:sin .28s ease-out}
+.sitem+.sitem{margin-top:-108%}
+@keyframes sin{from{transform:translateX(50px) scale(.92);opacity:0}}
+.simg{position:relative;aspect-ratio:63/88;border-radius:6%;overflow:hidden;background:linear-gradient(160deg,#2a3a52,#111a28);border:2px solid #0b0b0b;box-shadow:0 8px 24px rgba(0,0,0,.6);display:grid;place-items:center;text-align:center;padding:8px}
+.simg img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1}
+.sfb{font:700 13px/1.2 Cinzel,serif}
+.sitem.theirs .simg{box-shadow:0 0 0 2px rgba(255,90,74,.75),0 8px 24px rgba(0,0,0,.6)}
+.sitem.mine .simg{box-shadow:0 0 0 2px rgba(87,180,255,.75),0 8px 24px rgba(0,0,0,.6)}
+.sitem.abil .simg::after{content:"Ability";position:absolute;z-index:2;left:0;right:0;top:44%;padding:4px 0;background:rgba(90,75,176,.92);font:700 11px/1 Inter;letter-spacing:.1em;text-transform:uppercase}
+.sitem.res .simg{animation:resv .5s ease}@keyframes resv{50%{filter:brightness(1.6)}}
+.scap{display:none;margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--glass);border:1px solid var(--line);font-size:12px;line-height:1.35;flex-direction:column;gap:2px}
+.sitem.top .scap{display:flex}.scap b{font-size:13px}.scap span{color:var(--mute)}.scap .tg{color:#ffd99a}
+
+/* hand */
+.hand.me{grid-row:6;position:relative;z-index:15;display:flex;justify-content:center;align-items:flex-start;--cw:var(--hcw);padding:0 var(--side)}
+.hand.me .slot{margin-inline:calc(var(--cw)*var(--ov,-.04));transform:translateY(var(--y,0)) rotate(var(--r,0));transform-origin:50% 100%;transition:transform .16s ease,margin .16s;z-index:var(--z)}
+.hand.me .slot:hover{transform:translateY(-58%) scale(1.42);z-index:60}
+.hand.me .mc{box-shadow:0 6px 18px rgba(0,0,0,.6)}
+.hand.me .mc.glow{box-shadow:0 0 0 2px var(--blue),0 0 18px 3px rgba(87,180,255,.6),0 6px 18px rgba(0,0,0,.6)}
+
+/* dock */
+#dock{position:absolute;right:clamp(12px,1.6vw,26px);bottom:calc(var(--peek) + 12px);z-index:20;display:flex;flex-direction:column;align-items:flex-end;gap:8px;max-width:min(320px,30vw)}
+.prompt{margin:0;padding:7px 12px;border-radius:12px;background:var(--glass);border:1px solid var(--line);font-size:13px;line-height:1.35;text-align:right;backdrop-filter:blur(6px)}
+body.mypri .prompt{border-color:rgba(242,184,75,.5);color:#ffe3ad}
+.btns{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+#dock .btn.prim{min-width:min(200px,26vw);min-height:56px;padding:8px 26px;border-radius:999px;font-size:18px;line-height:1.1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+#dock .btn.prim small{font-size:11px;font-weight:600;opacity:.75;letter-spacing:.04em}
+#dock .btn.prim[disabled]{background:rgba(28,40,58,.9);color:var(--mute);border-color:var(--line);opacity:1}
+body.mypri #dock .btn.prim:not([disabled]){animation:go 1.6s ease-in-out infinite}
+@keyframes go{0%,100%{box-shadow:0 0 0 0 rgba(255,157,46,.5),0 6px 18px rgba(0,0,0,.5)}50%{box-shadow:0 0 0 8px rgba(255,157,46,0),0 0 28px rgba(255,157,46,.55)}}
+#dock .btn.sec{min-height:34px;padding:4px 16px;border-radius:999px;font-size:13px;background:var(--glass);backdrop-filter:blur(6px)}
+.fc{font-size:12px;color:var(--mute);display:flex;gap:6px;align-items:center;cursor:pointer}
+
+/* floating preview */
+#preview{position:fixed;left:0;top:0;z-index:80;width:clamp(220px,40vh,330px);pointer-events:none;opacity:0;transform:scale(.96);transition:opacity .12s,transform .12s}
+#preview.on{opacity:1;transform:none}
+.bigwrap{position:relative}.bigwrap .real{position:absolute;inset:0;width:100%;height:100%;border-radius:4.5%;z-index:2;object-fit:cover}
+#preview .big{width:100%;aspect-ratio:63/88;border-radius:14px;padding:10px;display:flex;flex-direction:column;border:3px solid #0b0b0b;box-shadow:0 18px 50px rgba(0,0,0,.75);position:relative;color:#fff}
 .big .hd{display:flex;justify-content:space-between;gap:6px}.big .nm{font:700 16px/1.15 Cinzel,serif}.big .cost{flex:none}
 .big .art{height:30%;margin:8px 0;border-radius:6px;display:grid;place-items:center;position:relative;overflow:hidden;background:radial-gradient(circle at 50% 35%,rgba(255,255,255,.3),rgba(0,0,0,.4))}
 .big .tl{font-size:13px;font-weight:600;padding:3px 0;border-bottom:1px solid rgba(255,255,255,.25)}
 .big .ot{flex:1;margin-top:6px;padding:8px;border-radius:6px;background:rgba(246,241,226,.94);color:#16130d;font:15px/1.3 'Crimson Pro',Georgia,serif;overflow:auto}
 .big .ot p{margin:0 0 6px}.big .ot .pip{width:15px;height:15px;font-size:9px}
 .bpt{position:absolute;right:12px;bottom:12px;background:#f3efe4;color:#111;padding:3px 8px;border-radius:6px;font:700 16px/1 Inter}
-.state{margin:8px 0 0;padding-left:18px;font-size:13px;color:var(--mute)}
-#modal{display:none}#modal.on{display:grid;position:fixed;inset:0;background:rgba(4,7,11,.78);place-items:center;z-index:50;padding:16px}
-#modal.peek{background:transparent;place-items:end center;pointer-events:none}#modal.peek .mbox{pointer-events:auto;max-height:110px;overflow:hidden}
-.mbox{background:#111925;border:1px solid #33465f;border-radius:16px;padding:18px;width:min(920px,100%);max-height:calc(100vh - 32px);overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.6)}
-.mh{display:flex;justify-content:space-between;align-items:center;gap:10px}.mh h2{margin:0;font:700 21px/1.2 Cinzel,serif}
+.state{display:flex;flex-wrap:wrap;gap:4px;list-style:none;margin:8px 0 0;padding:0}
+.state li{font-size:12px;padding:3px 8px;border-radius:999px;background:var(--glass);border:1px solid var(--line);color:#d4deea}
+
+/* log drawer */
+#side{position:fixed;top:0;right:0;bottom:0;width:min(360px,90vw);z-index:45;background:rgba(8,12,20,.94);backdrop-filter:blur(12px);border-left:1px solid var(--line);display:flex;flex-direction:column;transform:translateX(102%);transition:transform .22s ease;box-shadow:-20px 0 50px rgba(0,0,0,.5)}
+body.logopen #side{transform:none}
+.dh{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line)}.dh b{font:700 16px/1 Cinzel,serif}
+.dh .btn{min-height:32px;padding:2px 12px}
+#log{flex:1;overflow:auto;font-size:13px;line-height:1.45;color:#c4cfdc;padding:12px 16px}
+#log p{margin:0 0 4px}#log .turn{color:var(--gold);font-weight:600;margin-top:8px}#log .me{color:#cfe6ff}#log .op{color:#ffd6cf}#log .trig{color:#c9b8ff}#log .counter{color:#ff9a8a;font-weight:600}#log .combat{color:#ffcf99}
+.ln{color:inherit;font-weight:600;cursor:help}
+
+/* fx */
+#banner{position:fixed;left:0;right:0;top:50%;z-index:70;transform:translateY(-50%);text-align:center;pointer-events:none;opacity:0;font:800 clamp(34px,6vw,72px)/1 Cinzel,serif;letter-spacing:.08em;padding:18px 0;text-transform:uppercase}
+#banner.on{animation:ban 1.5s ease forwards}
+#banner.me{color:#fff;background:linear-gradient(90deg,transparent,rgba(30,90,170,.75) 25%,rgba(30,90,170,.75) 75%,transparent);text-shadow:0 0 24px rgba(87,180,255,.9)}
+#banner.op{color:#fff;background:linear-gradient(90deg,transparent,rgba(150,30,30,.72) 25%,rgba(150,30,30,.72) 75%,transparent);text-shadow:0 0 24px rgba(255,90,74,.9)}
+#banner.end{animation:banend .6s ease forwards;font-size:clamp(44px,8vw,96px)}
+@keyframes ban{0%{opacity:0;transform:translateY(-50%) scaleY(.4)}14%{opacity:1;transform:translateY(-50%)}78%{opacity:1}100%{opacity:0}}
+@keyframes banend{from{opacity:0;transform:translateY(-50%) scale(1.3)}to{opacity:1;transform:translateY(-50%)}}
+.lfx{position:fixed;z-index:75;transform:translate(-50%,-50%);font:800 38px/1 Inter;pointer-events:none;animation:lf 1.4s ease-out forwards;text-shadow:0 2px 10px rgba(0,0,0,.8)}
+.lfx.dmg{color:#ff6b5a}.lfx.heal{color:#7ff0a0}
+@keyframes lf{0%{opacity:0;transform:translate(-50%,-30%) scale(.6)}15%{opacity:1;transform:translate(-50%,-60%) scale(1.15)}100%{opacity:0;transform:translate(-50%,-160%)}}
+.lring{position:fixed;z-index:74;border-radius:50%;pointer-events:none;animation:lr .7s ease-out forwards}
+.lring.dmg{box-shadow:0 0 0 0 rgba(255,90,74,.9),inset 0 0 30px rgba(255,60,40,.8)}.lring.heal{box-shadow:0 0 0 0 rgba(110,240,150,.9),inset 0 0 30px rgba(110,240,150,.7)}
+@keyframes lr{to{box-shadow:0 0 0 22px rgba(255,90,74,0),inset 0 0 0 transparent;opacity:0}}
+</style>
+<style>
+#modal{display:none}#modal.on{display:grid;position:fixed;inset:0;background:radial-gradient(ellipse at center,rgba(6,10,16,.6),rgba(4,7,11,.88));backdrop-filter:blur(3px);place-items:center;z-index:50;padding:16px}
+#modal.peek{background:transparent;backdrop-filter:none;place-items:end center;pointer-events:none}#modal.peek .mbox{pointer-events:auto;max-height:110px;overflow:hidden}
+.mbox{background:linear-gradient(180deg,rgba(22,32,48,.96),rgba(12,18,28,.97));border:1px solid rgba(160,195,240,.22);border-radius:20px;padding:20px 22px;width:min(940px,100%);max-height:calc(100vh - 32px);overflow:auto;box-shadow:0 30px 80px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.06);animation:mb .18s ease-out}
+@keyframes mb{from{opacity:0;transform:translateY(10px) scale(.98)}}
+.mh{display:flex;justify-content:space-between;align-items:center;gap:10px}.mh h2{margin:0;font:700 22px/1.2 Cinzel,serif;letter-spacing:.3px}
 .mt{color:#c9d4e2;margin:8px 0 12px}
-.grid{display:flex;flex-wrap:wrap;gap:10px;--cw:clamp(110px,15vh,160px);margin:10px 0}
+.grid{display:flex;flex-wrap:wrap;gap:12px;--cw:clamp(110px,17vh,170px);margin:12px 0;justify-content:center}
+.grid .slot{transition:transform .15s}.grid .slot:hover{transform:translateY(-4px)}
 .grid .slot.tapped{width:var(--cw);height:calc(var(--cw)*1.4)}.grid .slot.tapped .mc{transform:none;left:0}
 .ztag{position:absolute;z-index:3;top:-9px;left:50%;transform:translateX(-50%);background:#5a4bb0;color:#fff;font:600 10px/1 Inter;font-style:normal;padding:3px 6px;border-radius:6px;white-space:nowrap}
-.ord{position:absolute;z-index:2;top:-8px;left:-8px;width:24px;height:24px;border-radius:50%;background:var(--gold);color:#1d1406;font:700 13px/24px Inter;text-align:center;font-style:normal}
-.mbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
-.opts{display:flex;flex-direction:column;gap:8px;margin-top:10px}
-.opt{display:flex;align-items:center;gap:12px;text-align:left;padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:#16212f;cursor:pointer;min-height:44px}
-.opt:hover{border-color:var(--gold)}.thumb{--cw:44px;display:block}.thumb .slot{cursor:pointer}.thumb .slot.tapped{width:var(--cw);height:calc(var(--cw)*1.4)}.thumb .slot.tapped .mc{transform:none;left:0}
-.mcard{float:right;width:200px;margin:0 0 10px 14px}.mcard .state{display:none}
+.ord{position:absolute;z-index:4;top:-8px;left:-8px;width:24px;height:24px;border-radius:50%;background:var(--gold);color:#1d1406;font:700 13px/24px Inter;text-align:center;font-style:normal}
+.mbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;justify-content:flex-end}.mbtns .btn.prim{border-radius:999px;padding:8px 26px}
+.opts{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.opt{display:flex;align-items:center;gap:12px;text-align:left;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:rgba(30,44,64,.7);cursor:pointer;min-height:48px;transition:border-color .15s,background .15s}
+.opt:hover{border-color:var(--gold);background:rgba(50,44,30,.6)}.thumb{--cw:44px;display:block}.thumb .slot{cursor:pointer}.thumb .slot.tapped{width:var(--cw);height:calc(var(--cw)*1.4)}.thumb .slot.tapped .mc{transform:none;left:0}
+.mcard{float:right;width:210px;margin:0 0 10px 16px}.mcard .state{display:none}
 .mcard .big{width:100%;aspect-ratio:63/88;border-radius:12px;padding:8px;display:flex;flex-direction:column;border:3px solid #0b0b0b;position:relative}.mcard .big .ot{font-size:13px}
 .cancel{margin-top:12px}
-#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#2a1f10;border:1px solid var(--gold);padding:10px 16px;border-radius:10px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:60}
-#toast.on{opacity:1}
-@media(max-width:900px){body.ingame{height:auto;overflow:auto}#game{grid-template-columns:1fr;height:auto}#table{grid-template-rows:none}.bf{min-height:120px}#side{position:static;max-height:none;order:2;border-right:0;border-top:1px solid var(--line)}#preview{max-width:260px}
- :root{--cw:62px}.hand.me{--cw:76px}.row.lands{--cw:52px}.midrow{grid-template-columns:1fr}.mcard{display:none}}
+#toast{position:fixed;left:50%;top:76px;transform:translate(-50%,-8px);background:var(--glass);backdrop-filter:blur(8px);border:1px solid rgba(242,184,75,.6);padding:10px 18px;border-radius:999px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:60;font-weight:600}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+@media(max-width:820px),(max-height:520px){
+ body.ingame{height:auto;overflow:auto}#game{height:auto}
+ #table{height:auto;min-height:100vh;grid-template-rows:auto auto auto auto auto auto;--side:10px;--cw:58px;--hcw:84px}
+ .bf{min-height:140px;overflow:visible}#seam{padding:6px 10px;flex-wrap:wrap;gap:6px}.tleft{position:static;transform:none}#seam{flex-direction:column}
+ .phases{overflow-x:auto;max-width:100%}
+ #stackView{position:static;transform:none;width:auto;margin:6px 10px;grid-row:auto}#stackView .scards{flex-direction:row;gap:6px}.sitem{width:96px}.sitem+.sitem{margin-top:0}
+ #dock{position:static;align-items:stretch;max-width:none;margin:8px 10px}#dock .btns{align-items:stretch}
+ .hand.me{padding:12px 6px 20px;flex-wrap:wrap;gap:4px}.hand.me .slot{margin:0;transform:none}.hand.me .slot:hover{transform:translateY(-4px)}
+ .hand.opp{position:static;transform:none;justify-content:center;padding-top:6px;--bw:26px}.hand.opp .cback{transform:none}
+ .mcard{display:none}#preview{width:200px}
+}
 </style>
 <div id="game" hidden>
- <aside id="side"><div id="preview"></div><div id="log" aria-live="polite"></div></aside>
  <main id="table">
-  <section class="pbar" id="oppBar"></section><div class="hand opp" id="oppHand"></div>
-  <section class="bf opp" id="oppBf"></section>
-  <section class="mid" id="mid"></section>
-  <section class="bf me" id="myBf"></section>
-  <section class="pbar" id="myBar"></section><div class="hand me" id="myHand"></div>
+  <section class="hud opp" id="oppHud"></section>
+  <div class="hand opp" id="oppHand" aria-hidden="true"></div>
+  <section class="bf opp" id="oppBf" aria-label="Opponent's battlefield"></section>
+  <section id="seam"></section>
+  <section class="bf me" id="myBf" aria-label="Your battlefield"></section>
+  <section class="hud me" id="myHud"></section>
+  <div class="hand me" id="myHand" aria-label="Your hand"></div>
+  <aside id="stackView" aria-label="The stack"></aside>
+  <div id="dock"></div>
  </main>
+ <aside id="side" aria-label="Game log"><div class="dh"><b>Game log</b><button class="btn ghost" data-log>Close</button></div><div id="log" aria-live="polite"></div></aside>
 </div>
+<div id="preview" aria-hidden="true"></div><div id="banner" aria-live="polite"></div>
 <div id="modal"></div><div id="toast" role="status"></div>
 <script>
 {
@@ -1560,7 +1689,7 @@ function cardHTML(x,o={}){const q=x.card?x:null;const c=q?q.card:x;const d=DEF(q
   const badges=[];if(q){if(q.dmg)badges.push(`<i class="bd dmg">${q.dmg}</i>`);if(q.counters.charge!==undefined)badges.push(`<i class="bd ctr">${q.counters.charge}</i>`);
     if(isCreature(q)&&!q.sts&&!hasKw(q,'haste')&&q.ctl===G.active)badges.push('<i class="bd sick">sick</i>');if(q.imprint)badges.push(`<i class="bd ctr">${esc(q.imprint.name.split(' ')[0])}</i>`);if(q.chosenType)badges.push(`<i class="bd ctr">${esc(q.chosenType)}</i>`);}
   const attr=q?`data-pid="${q.id}"`:(o.hand?`data-hand="${c.id}"`:`data-cid="${c.id}"`);
-  return `<div class="slot${q&&q.tapped?' tapped':''}${o.num?' numd':''}" ${attr} data-name="${esc(d.name)}">${o.num?`<i class="ord">${o.num}</i>`:''}${o.tag?`<i class="ztag">${o.tag}</i>`:''}<div class="${cl.join(' ')}">
+  return `<div class="slot${q&&q.tapped?' tapped':''}${o.num?' numd':''}${o.slotCls?' '+o.slotCls:''}" ${attr} data-name="${esc(d.name)}"${o.style?` style="${o.style}"`:''}>${o.num?`<i class="ord">${o.num}</i>`:''}${o.tag?`<i class="ztag">${o.tag}</i>`:''}<div class="${cl.join(' ')}">
     <div class="hd"><span class="nm">${esc(d.name)}</span><span class="cost">${pips(d.cost)}</span></div>
     <div class="art">${glyph(d)}${REAL?'':artImg(d.name,'art_crop')}</div><div class="tl">${esc(typeLine(d))}</div>${d.supers.includes('Basic')?'':`<div class="tx">${miniText(d)}</div>`}${REAL?artImg(d.name,'normal').replace('class="ai"','class="full"'):''}${pt}${badges.length?`<div class="bds">${badges.join('')}</div>`:''}</div></div>`;}
 let REAL=true;try{REAL=localStorage.getItem('ld_real')!=='0';}catch(e){}
@@ -1579,7 +1708,13 @@ function bigCard(name,q){const d=DB[name]||TOK[name];if(!d)return'';
   return `<div class="bigwrap">${artImg(name,'normal').replace('class="ai"','class="real"')}<div class="big ${frame(d)}"><div class="hd"><span class="nm">${esc(d.name)}</span><span class="cost">${pips(d.cost)}</span></div>
    <div class="art">${glyph(d)}${artImg(name,'art_crop')}</div><div class="tl">${esc(typeLine(d))}</div><div class="ot">${d.text.split('\n').map(l=>`<p>${pips(l)}</p>`).join('')}</div>${pt}</div></div>
    ${st.length?`<ul class="state">${st.map(s=>`<li>${esc(s)}</li>`).join('')}</ul>`:''}`;}
-function showPreview(name,pid){const q=pid?byId(+pid):null;$('#preview').innerHTML=bigCard(name,q);}
+function showPreview(name,pid,anchor){const q=pid&&G?byId(+pid):null;const el=$('#preview');el.innerHTML=bigCard(name,q);
+  if(!anchor){el.classList.remove('on');return;}
+  const r=anchor.getBoundingClientRect(),W=innerWidth,H=innerHeight,pw=el.offsetWidth||280,ph=el.offsetHeight||400;
+  let x=r.left+r.width/2<W/2?r.right+16:r.left-pw-16;x=Math.max(8,Math.min(W-pw-8,x));
+  let y=r.top+r.height/2-ph/2;y=Math.max(8,Math.min(H-ph-8,y));
+  el.style.left=x+'px';el.style.top=y+'px';el.classList.add('on');}
+function hidePreview(){$('#preview').classList.remove('on');}
 // ---------- table render ----------
 let lastLogLen=0;
 function render(){if(!G)return;renderTable();renderLog();}
@@ -1587,24 +1722,43 @@ HOOKS.render=()=>{if(!rq){rq=requestAnimationFrame(()=>{rq=0;render();});}};let 
 HOOKS.logged=()=>{};
 function zoneBtn(i,z,label){const n=P(i)[z].length;return `<button class="zone" data-zone="${i}:${z}" ${n?'':'disabled'}><span>${label}</span><b>${n}</b></button>`;}
 function poolHTML(i){const pl=P(i).pool;if(!pl.length)return'';return `<span class="pool" title="Mana pool">${pl.map(u=>`<i class="pip p-${u.sym}${u.restrict?' r':''}" title="${u.restrict?'Restricted mana from '+esc(u.src||''):'From '+esc(u.src||'')}">${u.sym}</i>`).join('')}</span>`;}
-function barHTML(i){const pl=P(i);const pri=G.priority===i&&!G.over;
-  return `<div class="who"><div class="av${pri?' pri':''}${G.active===i?' act':''}"><b class="life">${pl.life}</b></div><div><div class="pname">${isHuman(i)?'You':'Opponent'} <small>${esc(pl.deckName)}</small></div>
-   <div class="sub">${G.active===i?'Active player':'&nbsp;'}${pri?' · has priority':''}</div></div></div>
-   <div class="zones">${poolHTML(i)}<button class="zone" disabled><span>Library</span><b>${pl.lib.length}</b></button>${zoneBtn(i,'gy','Graveyard')}${zoneBtn(i,'exile','Exile')}${isHuman(i)?'':`<button class="zone" disabled><span>Hand</span><b>${pl.hand.length}</b></button>`}</div>`;}
-function bfHTML(i){const mine=G.bf.filter(q=>q.ctl===i);const lands=mine.filter(q=>isLand(q)&&!isCreature(q));const cr=mine.filter(q=>isCreature(q));const oth=mine.filter(q=>!isLand(q)&&!isCreature(q));
+const SIG={sns:'Emrakul, the Aeons Torn',eldrazi:'Thought-Knot Seer',doomsday:'Doomsday',hogaak:'Hogaak, Arisen Necropolis',reanimator:'Archon of Cruelty',dimir:'Murktide Regent',beans:'Up the Beanstalk',uwc:'Teferi, Time Raveler',elves:'Craterhoof Behemoth',cephalid:'Cephalid Illusionist',hogaak19:'Vengevine'};
+function sigOf(d){if(SIG[d.id])return SIG[d.id];const nl=d.cards.map(c=>c[0]).filter(n=>DB[n]&&!DB[n].types.includes('Land'));
+  const score=n=>{const x=DB[n];return(x.supers.includes('Legendary')?20:0)+(x.types.includes('Creature')||x.types.includes('Planeswalker')?10:0)+((x.cost||'').match(/\{/g)||[]).length;};
+  return nl.sort((a,b)=>score(b)-score(a))[0]||'Force of Will';}
+let SIGS=['Force of Will','Force of Will'];
+function pileHTML(i,z,label){const arr=P(i)[z];if(!arr.length)return z==='gy'?`<div class="pile empty" title="${label}: empty"><span class="pl">${label}</span></div>`:'';
+  const top=arr[arr.length-1];return `<div class="pile" data-zone="${i}:${z}" title="${label}: ${arr.length}" role="button" tabindex="0">${cardHTML(top,{cls:'mini'})}<b class="cnt">${arr.length}</b><span class="pl">${label}</span></div>`;}
+function hudHTML(i){const pl=P(i);const pri=G.priority===i&&!G.over;const me=isHuman(i);
+  const av=`<div class="avatar${pri?' pri':''}${G.active===i?' act':''}" id="av${i}" style="${phase(1800)}" title="${me?'You':'Opponent'}: ${pl.life} life"><span class="avimg">${artImg(SIGS[i],'art_crop')}</span><b class="life">${pl.life}</b></div>`;
+  const who=`<div class="who"><div class="pname">${me?'You':'Opponent'}</div><div class="sub">${esc(pl.deckName)}${me?'':` · ${pl.hand.length} in hand`}</div>${pri?`<div class="pritag">${me?'Your priority':'Thinking…'}</div>`:''}</div>`;
+  const piles=`<div class="piles"><div class="pile lib" title="Library: ${pl.lib.length}"><span class="cback"></span><b class="cnt">${pl.lib.length}</b><span class="pl">Library</span></div>${pileHTML(i,'gy','Graveyard')}${pileHTML(i,'exile','Exile')}</div>`;
+  return `<div class="hl">${piles}</div><div class="hc">${av}${who}${poolHTML(i)}</div><div class="hr"></div>`;}
+function bfHTML(i){const mine=G.bf.filter(q=>q.ctl===i);const lands=mine.filter(q=>isLand(q)&&!isCreature(q)).sort((a,b)=>NM(a).localeCompare(NM(b))||(a.tapped-b.tapped));const cr=mine.filter(q=>isCreature(q));const oth=mine.filter(q=>!isLand(q)&&!isCreature(q));
   const u=G.ui;const glow=q=>{if(u&&u.mode==='attack')return u.cands.has(q.id);if(u&&u.mode==='block')return u.cands.has(q.id)||(u.pick&&u.atk.has(q.id));if(G.wait&&q.ctl===0)return permActions(q).length>0;return false;};
   const sel=q=>{if(u&&u.mode==='attack')return u.sel.has(q.id);if(u&&u.mode==='block')return u.pick===q.id||u.pairs.has(q.id);return false;};
-  const row=(arr,cls)=>`<div class="row ${cls}">${arr.map(q=>cardHTML(q,{glow:glow(q),sel:sel(q)})+(u&&u.mode==='block'&&u.pairs.has(q.id)?`<span class="blabel">blocks ${esc(NM(byId(u.pairs.get(q.id))))}</span>`:'')).join('')}</div>`;
-  return `<div class="lz">${row(lands,'lands')}</div><div class="mz">${row(cr,'cr')}${oth.length?row(oth,'oth'):''}</div>`;}
-function stackHTML(){if(!G.stack.length&&!G.pend.length)return '<div class="stack empty"><span>Stack is empty</span></div>';
-  return `<div class="stack"><div class="sh">Stack <small>top resolves first</small></div>${G.stack.slice().reverse().map((it,k)=>{const c=it.card||it.source?.card||it.source;const nm=NM(c);
-    const desc=it.kind==='spell'?(it.copy?'Copy of spell':'Spell')+(it.x?` · X=${it.x}`:'')+(it.uncounterable?' · can\'t be countered':''):esc(it.label);
-    const tl=(it.targets||[]).flat().length?`<div class="st-t">→ ${(it.targets||[]).flat().map(r=>esc(refLabel(r))).join(', ')}</div>`:'';
-    const nm2=it.adv?it.def.name:nm;return `<div class="si ${isHuman(it.controller)?'mine':'theirs'}${k===0?' top':''}${G.resolving===it?' res':''}" data-name="${esc(nm)}"><b>${esc(nm2)}</b><span>${desc}</span>${tl}</div>`;}).join('')}</div>`;}
+  const one=(q,extra)=>cardHTML(q,Object.assign({glow:glow(q),sel:sel(q)},extra||{}))+(u&&u.mode==='block'&&u.pairs.has(q.id)?`<span class="blabel">blocks ${esc(NM(byId(u.pairs.get(q.id))))}</span>`:'');
+  const landRow=lands.map((q,k)=>one(q,{slotCls:k&&NM(lands[k-1])===NM(q)&&!!lands[k-1].tapped===!!q.tapped?'stk':''})).join('');
+  const front=`<div class="row front">${cr.map(q=>one(q)).join('')}</div>`;
+  const back=`<div class="row back"><div class="grp lands">${landRow}</div>${oth.length?`<div class="grp oth">${oth.map(q=>one(q)).join('')}</div>`:''}</div>`;
+  return i===0?front+back:back+front;}
+const SEEN=new WeakSet();const phase=(ms)=>`animation-delay:-${((performance.now()%ms)/1000).toFixed(2)}s`;
+function stackHTML(){const items=G.stack.slice();if(!items.length)return '';
+  return `<div class="sh">Stack <small>${items.length}</small></div><div class="scards">${items.map((it,k)=>{const c=it.card||it.source?.card||it.source;const nm=NM(c);const top=k===items.length-1;
+    const kind=it.kind==='spell'?(it.copy?'Copy':'Spell')+(it.x?` · X=${it.x}`:''):'Ability';
+    const tl=(it.targets||[]).flat().length?`<span class="tg">→ ${(it.targets||[]).flat().map(r=>esc(refLabel(r))).join(', ')}</span>`:'';
+    const nm2=it.adv?it.def.name:nm;
+    const fresh=!SEEN.has(it);SEEN.add(it);
+    return `<div class="sitem ${isHuman(it.controller)?'mine':'theirs'}${top?' top':''}${fresh?' new':''}${G.resolving===it?' res':''}${it.kind!=='spell'?' abil':''}" data-name="${esc(nm)}" style="--k:${k}">
+      <div class="simg">${artImg(nm,'normal')}<span class="sfb">${esc(nm2)}</span></div>
+      <div class="scap"><b>${esc(nm2)}</b><span>${kind}${it.kind!=='spell'?': '+esc(it.label||''):''}${it.uncounterable?' · can\'t be countered':''}</span>${tl}</div></div>`;}).join('')}</div>`;}
 function nextStepLabel(){const i=STEPS.indexOf(G.step);for(let k=i+1;k<STEPS.length;k++){const s=STEPS[k];if(s==='cleanup')break;if(['blockers','damage','combat_end'].includes(s)&&G.skipCombat)continue;return STEP_LABEL[s];}return 'Next turn';}
+const PH_SHORT={upkeep:'Upkeep',draw:'Draw',main1:'Main 1',combat_begin:'Combat',attackers:'Attack',blockers:'Block',damage:'Damage',combat_end:'End combat',main2:'Main 2',end:'End'};
 function phaseHTML(){const steps=STEPS.filter(s=>s!=='untap'&&s!=='cleanup');
-  return `<div class="phases" role="list">${steps.map(s=>`<div class="ph${G.step===s?' on':''}" role="listitem"><span>${STEP_LABEL[s]}</span>
-    <span class="dots"><button class="dot op${G.stops.op.has(s)?' set':''}" data-stop="op:${s}" title="Stop here on opponent's turn">O</button><button class="dot me${G.stops.me.has(s)?' set':''}" data-stop="me:${s}" title="Stop here on your turn">Y</button></span></div>`).join('')}</div>`;}
+  return `<div class="phases" role="list">${steps.map(s=>`<div class="ph${G.step===s?' on':''}${['combat_begin','attackers','blockers','damage','combat_end'].includes(s)?' cmb':''}" role="listitem">
+    <button class="dot op${G.stops.op.has(s)?' set':''}" data-stop="op:${s}" title="Stop at ${STEP_LABEL[s]} on the opponent's turn" aria-label="Opponent-turn stop: ${STEP_LABEL[s]}"></button>
+    <span class="phl">${PH_SHORT[s]||STEP_LABEL[s]}</span>
+    <button class="dot me${G.stops.me.has(s)?' set':''}" data-stop="me:${s}" title="Stop at ${STEP_LABEL[s]} on your turn" aria-label="Your-turn stop: ${STEP_LABEL[s]}"></button></div>`).join('')}</div>`;}
 function prompt(){if(G.over)return G.winner===0?'You win!':G.winner===1?'You lose.':'Draw.';const u=G.ui;
   if(u&&u.mode==='attack')return 'Declare attackers: click your creatures to attack, then confirm.';
   if(u&&u.mode==='block')return u.pick?'Now click the attacking creature it should block.':'Declare blockers: click one of your creatures, then the attacker it blocks.';
@@ -1614,28 +1768,43 @@ function prompt(){if(G.over)return G.winner===0?'You win!':G.winner===1?'You los
   if(G.priority===1)return 'Opponent is acting…';return `${STEP_LABEL[G.step]}`;}
 function primaryBtn(){const u=G.ui;
   if(G.over)return `<button class="btn prim" id="again">Play again</button>`;
-  if(u&&u.mode==='attack')return `<button class="btn prim atk" data-act="atk-ok">${u.sel.size?`Attack with ${u.sel.size}`:'No attacks'}</button><button class="btn" data-act="atk-all">All attack</button>`;
+  if(u&&u.mode==='attack')return `<button class="btn prim atk" data-act="atk-ok">${u.sel.size?`Attack with ${u.sel.size}`:'No attacks'}</button><button class="btn sec" data-act="atk-all">All attack</button>`;
   if(u&&u.mode==='block')return `<button class="btn prim" data-act="blk-ok">${u.pairs.size?`Confirm ${u.pairs.size} block${u.pairs.size>1?'s':''}`:'No blocks'}</button>`;
-  if(G.wait){const top=G.stack[G.stack.length-1];return `<button class="btn prim" data-act="pass">${top?`Resolve ${esc(NM(top.card||top.source))}`:`Pass <small>→ ${nextStepLabel()}</small>`}</button>${top?'':'<button class="btn" data-act="endturn" title="Pass until something happens">End turn</button>'}`;}
+  if(G.wait){const top=G.stack[G.stack.length-1];return `<button class="btn prim" data-act="pass">${top?(top.controller===0?'Resolve':'Let it resolve'):`<span>Next</span><small>${nextStepLabel()}</small>`}</button>${top?'':'<button class="btn sec" data-act="endturn" title="Pass until something happens">End turn</button>'}`;}
   return `<button class="btn prim" disabled>${G.priority===1?'Opponent…':'…'}</button>`;}
+let FX={life:null,turn:0,active:-1};
 function renderTable(){
-  $('#oppBar').innerHTML=barHTML(1);$('#myBar').innerHTML=barHTML(0);
-  $('#oppHand').innerHTML=P(1).hand.map(()=>'<div class="back"></div>').join('');
+  $('#oppHud').innerHTML=hudHTML(1);$('#myHud').innerHTML=hudHTML(0);
+  const on=P(1).hand.length;$('#oppHand').innerHTML=P(1).hand.map((_,k)=>{const off=k-(on-1)/2;return `<div class="cback" style="--r:${(-off*Math.min(5,30/Math.max(on,1))).toFixed(2)}deg;--y:${(-Math.abs(off)*Math.abs(off)*1.2).toFixed(1)}px"></div>`;}).join('');
   $('#oppBf').innerHTML=bfHTML(1);$('#myBf').innerHTML=bfHTML(0);
   const acts=G.wait?playableActions(0,false):[];const playable=new Set(acts.filter(a=>a.c).map(a=>a.c.id));
   const extra=acts.filter(a=>a.c&&!P(0).hand.includes(a.c)).map(a=>a.c).filter((c,i,arr)=>arr.indexOf(c)===i);
   for(const a of acts)if(a.c&&a.k!=='land'&&a.k!=='cast')playable.add(a.c.id);
-  $('#myHand').innerHTML=P(0).hand.map(c=>cardHTML(c,{hand:1,glow:playable.has(c.id)})).join('')+extra.map(c=>cardHTML(c,{hand:1,glow:1,cls:'ext',tag:zoneOf(c)==='gy'?'Graveyard':'Exile'})).join('');
+  const hand=[...P(0).hand.map(c=>({c,o:{hand:1,glow:playable.has(c.id)}})),...extra.map(c=>({c,o:{hand:1,glow:1,cls:'ext',tag:zoneOf(c)==='gy'?'Graveyard':'Exile'}}))];
+  const n=hand.length,rs=Math.min(3.2,26/Math.max(n,1)),ys=Math.min(5,36/Math.max(n,1));
+  const hm=$('#myHand');hm.style.setProperty('--ov',n<=5?'-0.04':(-0.04-(n-5)*0.045).toFixed(3));
+  hm.innerHTML=hand.map(({c,o},k)=>{const off=k-(n-1)/2;return cardHTML(c,Object.assign(o,{style:`--r:${(off*rs).toFixed(2)}deg;--y:${(off*off*ys/2).toFixed(1)}px;--z:${k+1}`}));}).join('');
   $('#turnInfo').textContent=`Turn ${G.turnNo} · ${G.active===0?'Your':"Opponent's"} turn · ${STEP_LABEL[G.step]}`;
-  $('#mid').innerHTML=`${phaseHTML()}<div class="midrow">${stackHTML()}<div class="ctrl"><p class="prompt">${esc(prompt())}</p><div class="btns">${primaryBtn()}</div>
-    <label class="fc"><input type="checkbox" id="fullctl" ${G.fullControl?'checked':''}> Full control <small>(stop at every priority)</small></label></div></div>`;
-  document.body.classList.toggle('mypri',!!G.wait);}
+  const last=G.log.length?G.log[G.log.length-1]:null;
+  $('#seam').innerHTML=`<div class="tleft"><span class="tchip ${G.active===0?'me':'op'}">Turn ${G.turnNo}</span><span class="ticker" title="Open the game log" data-log>${last?last.msg:''}</span></div>${phaseHTML()}<div class="tright"></div>`;
+  const sv=$('#stackView');const sh=stackHTML();sv.innerHTML=sh;sv.classList.toggle('on',!!sh);
+  $('#dock').innerHTML=`<p class="prompt">${esc(prompt())}</p><div class="btns">${primaryBtn().replace('class="btn prim"',`class="btn prim" style="${phase(1600)}"`)}</div>
+    <label class="fc" title="Stop every time you get priority"><input type="checkbox" id="fullctl" ${G.fullControl?'checked':''}> Full control</label>`;
+  document.body.classList.toggle('mypri',!!G.wait);document.body.classList.toggle('opturn',G.active===1);
+  fx();}
+function fx(){const lives=[P(0).life,P(1).life];
+  if(FX.life){for(const i of [0,1]){const d=lives[i]-FX.life[i];if(d){const av=$('#av'+i);if(av){const r=av.getBoundingClientRect();const f=document.createElement('div');f.className='lfx '+(d<0?'dmg':'heal');f.textContent=(d>0?'+':'')+d;
+      f.style.left=(r.left+r.width/2)+'px';f.style.top=(r.top+r.height/2)+'px';document.body.appendChild(f);setTimeout(()=>f.remove(),1400);
+      const ring=document.createElement('div');ring.className='lring '+(d<0?'dmg':'heal');Object.assign(ring.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'});document.body.appendChild(ring);setTimeout(()=>ring.remove(),700);}}}}
+  FX.life=lives;
+  if(G.turnNo!==FX.turn&&G.turnNo>0&&!G.over){FX.turn=G.turnNo;const b=$('#banner');b.textContent=G.active===0?'Your turn':"Opponent's turn";b.className='on '+(G.active===0?'me':'op');clearTimeout(FX.bt);FX.bt=setTimeout(()=>b.className='',1500);}
+  if(G.over&&!FX.over){FX.over=1;const b=$('#banner');b.textContent=G.winner===0?'Victory':G.winner===1?'Defeat':'Draw';b.className='on end '+(G.winner===0?'me':'op');}}
 function renderLog(){const el=$('#log');if(G.log.length<lastLogLen){el.innerHTML='';lastLogLen=0;}
   const frag=G.log.slice(lastLogLen).map(e=>`<p class="${e.cls||''}">${e.msg}</p>`).join('');if(frag){el.insertAdjacentHTML('beforeend',frag);el.scrollTop=el.scrollHeight;}lastLogLen=G.log.length;}
 // ---------- permanent actions ----------
 function permActions(q){if(!G||q.ctl!==0||!G.wait)return[];const out=[];
   manaAbs(q).forEach((ab,i)=>{if(ab.tap&&(q.tapped||(isCreature(q)&&!canTapCreature(q))))return;ab.opts.forEach(o=>out.push({k:'mana',i,units:o,label:`${ab.tapElves?`Tap ${ab.tapElves} untapped Elves: `:''}${ab.discardHand?'Discard your hand, sacrifice: ':''}Add ${o.map(s=>`{${s}}`).join('')}${ab.restrict?` (${ab.restrict==='temple'?'colorless Eldrazi only':ab.restrict==='creature'?'creature spells only':`${q.chosenType} creature spells only`})`:''}${ab.pain?` — deals ${ab.pain} damage to you`:''}${ab.sac?' — sacrifice it':''}`}));});
-  (DEF(q).abilities||[]).forEach((ab,i)=>{if(abilityOK(0,q,ab))out.push({k:'ab',i,label:`${ab.cost.mana?pips(ab.cost.mana)+' ':''}${ab.cost.tap?'{T} ':''}${ab.label}`});});
+  (DEF(q).abilities||[]).forEach((ab,i)=>{if(abilityOK(0,q,ab)){const co=ab.cost||{};out.push({k:'ab',i,label:`${co.mana?pips(co.mana)+' ':''}${co.tap?'{T} ':''}${ab.label}`});}});
   return out;}
 async function onPermClick(q){const u=G.ui;
   if(u&&u.mode==='attack'){if(u.cands.has(q.id)){u.sel.has(q.id)?u.sel.delete(q.id):u.sel.add(q.id);render();}return;}
@@ -1660,7 +1829,7 @@ const ui={choose:o=>openModal(Object.assign({kind:'choose'},o)),cards:o=>openMod
 HOOKS.ui=ui;HOOKS.toast=m=>toast(m);
 function openModal(o){return new Promise(res=>{M=Object.assign(o,{res});drawModal();});}
 function closeModal(v){const r=M.res;M=null;$('#modal').innerHTML='';$('#modal').className='';r(v);render();}
-function drawModal(){const o=M;const el=$('#modal');el.className='on'+(o.peek?' peek':'');
+function drawModal(){const o=M;const el=$('#modal');hidePreview();el.className='on'+(o.peek?' peek':'');
   let body='';
   if(o.kind==='choose'){body=`${o.card?`<div class="mcard">${bigCard(NM(o.card),o.card.card?o.card:null)}</div>`:''}<div class="opts">${o.options.map((x,k)=>`<button class="opt" data-k="${k}">${x.card?`<span class="thumb">${cardHTML(x.card)}</span>`:''}<span>${x.html?x.label:esc(x.label)}</span></button>`).join('')}</div>`;}
   else{const valid=o.sel.length>=o.min&&o.sel.length<=o.max&&(!o.validate||o.validate(o.sel));
@@ -1674,11 +1843,12 @@ document.addEventListener('click',e=>{const t=e.target;
     if(x){closeModal(M.kind==='cards'?{extra:M.extra[+x.dataset.x].value}:M.extra[+x.dataset.x].value);return;}
     if(k){if(M.kind==='choose'){closeModal(M.options[+k.dataset.k].value);return;}
       const c=M.cards[+k.dataset.k];const i=M.sel.indexOf(c);if(i>=0)M.sel.splice(i,1);else{if(M.max===1)M.sel=[c];else if(M.sel.length<M.max)M.sel.push(c);}drawModal();
-      const p=t.closest('[data-name]');if(p)showPreview(p.dataset.name,p.dataset.pid);return;}
+      return;}
     return;}
   if(M)return;
-  const h=t.closest('[data-hand]');if(h){showPreview(h.dataset.name);onHandClick(+h.dataset.hand);return;}
-  const p=t.closest('[data-pid]');if(p&&t.closest('#table')){showPreview(p.dataset.name,p.dataset.pid);const q=byId(+p.dataset.pid);if(q)onPermClick(q);return;}
+  if(t.closest('[data-log]')||t.id==='logBtn'){document.body.classList.toggle('logopen');return;}
+  const h=t.closest('[data-hand]');if(h){hidePreview();onHandClick(+h.dataset.hand);return;}
+  const p=t.closest('[data-pid]');if(p&&t.closest('#table')){const q=byId(+p.dataset.pid);if(q)onPermClick(q);return;}
   const z=t.closest('[data-zone]');if(z){const [i,zn]=z.dataset.zone.split(':');const cards=P(+i)[zn].slice();ui.cards({title:`${isHuman(+i)?'Your':"Opponent's"} ${zn==='gy'?'graveyard':'exile'}`,cards,min:0,max:0,extra:[{label:'Close',value:'close',primary:true}]});return;}
   const s=t.closest('[data-stop]');if(s&&G){const [w,st]=s.dataset.stop.split(':');const set=G.stops[w];set.has(st)?set.delete(st):set.add(st);saveStops();render();return;}
   const a=t.closest('[data-act]');if(a&&G){const v=a.dataset.act;
@@ -1688,10 +1858,11 @@ document.addEventListener('click',e=>{const t=e.target;
   if(t.id==='again'){startMatch();return;}
 });
 document.addEventListener('change',e=>{if(e.target.id==='fullctl'&&G){G.fullControl=e.target.checked;}});
-document.addEventListener('mouseover',e=>{const n=e.target.closest('[data-name]');if(n)showPreview(n.dataset.name,n.dataset.pid);});
+document.addEventListener('mouseover',e=>{const n=e.target.closest('[data-name]');if(n&&!n.closest('#preview')){if(n.closest('.mcard'))return;if(n.closest('#myHand')){hidePreview();return;}showPreview(n.dataset.name,n.dataset.pid,n);}else hidePreview();});
+document.addEventListener('scroll',hidePreview,true);
 document.addEventListener('keydown',e=>{if(e.target.tagName==='TEXTAREA'||e.target.tagName==='INPUT')return;
   if(M){if(e.key==='Escape'&&M.cancel)closeModal(null);if(e.key==='Enter'){const b=$('#modal [data-m="ok"]:not([disabled])')||$('#modal .btn.prim');if(b)b.click();}return;}
-  if(e.key===' '||e.key==='Enter'){const b=$('#mid .btn.prim:not([disabled])');if(b){e.preventDefault();b.click();}}});
+  if(e.key===' '||e.key==='Enter'){const b=$('#dock .btn.prim:not([disabled])');if(b){e.preventDefault();b.click();}}});
 let tt=0;function toast(m){const el=$('#toast');el.textContent=m;el.className='on';clearTimeout(tt);tt=setTimeout(()=>el.className='',2600);}
 // ---------- decks / setup ----------
 const LS='legacyduel.v1';
@@ -1714,8 +1885,9 @@ function parseList(text){const main=new Map();const unknown=new Map();let side=f
 let chosenDeck='sns';
 function allDecks(){return[...PRESETS,...(store().decks||[])];}
 function renderSetup(){const decks=allDecks();
-  $('#deckList').innerHTML=decks.map(d=>`<label class="deck${chosenDeck===d.id?' on':''}"><input type="radio" name="deck" value="${esc(d.id)}" ${chosenDeck===d.id?'checked':''}><span><b>${esc(d.name)}</b><small>${esc(d.source||'Imported deck')} · ${d.cards.reduce((a,c)=>a+c[1],0)} cards</small></span>${d.custom?`<button class="btn ghost del" data-del="${esc(d.id)}">Delete</button>`:''}</label>`).join('');
-  $('#aiList').innerHTML=AI_DECKS.map(id=>{const d=PRESETS.find(x=>x.id===id);return `<label class="deck${chosenAI===id?' on':''}"><input type="radio" name="aideck" value="${id}" ${chosenAI===id?'checked':''}><span><b>${esc(d.name)}</b><small>AI pilot · ${esc(d.source)}</small></span></label>`;}).join('');
+  const tile=(d,nm,on,sub,del)=>`<label class="deck${on?' on':''}"><input type="radio" name="${nm}" value="${esc(d.id)}" ${on?'checked':''}><span class="dart">${artImg(sigOf(d),'art_crop')}</span><span class="dtx"><b>${esc(d.name)}</b><small>${esc(sub)}</small></span>${del?`<button class="btn ghost del" data-del="${esc(d.id)}" aria-label="Delete ${esc(d.name)}">Delete</button>`:''}</label>`;
+  $('#deckList').innerHTML=decks.map(d=>tile(d,'deck',chosenDeck===d.id,`${d.source||'Imported deck'} · ${d.cards.reduce((a,c)=>a+c[1],0)} cards`,d.custom)).join('');
+  $('#aiList').innerHTML=AI_DECKS.map(id=>{const d=PRESETS.find(x=>x.id===id);return tile(d,'aideck',chosenAI===id,'AI pilot · '+d.source,false);}).join('');
   const names=Object.keys(DB).filter(n=>!DB[n].noImport).sort();$('#supported').innerHTML=`<summary>Supported cards (${names.length})</summary><p>${names.map(esc).join(' · ')}</p>`;}
 document.addEventListener('change',e=>{if(e.target.name==='deck'){chosenDeck=e.target.value;renderSetup();}if(e.target.name==='aideck'){chosenAI=e.target.value;renderSetup();}});
 document.addEventListener('click',e=>{const d=e.target.closest('[data-del]');if(d){e.preventDefault();const s=store();save({decks:(s.decks||[]).filter(x=>x.id!==d.dataset.del)});if(chosenDeck===d.dataset.del)chosenDeck='sns';renderSetup();}});
@@ -1728,6 +1900,7 @@ function checkImport(){const r=parseList($('#importText').value);const out=$('#i
 let chosenAI='eldrazi';
 function startMatch(){const d=allDecks().find(x=>x.id===chosenDeck);const ai=PRESETS.find(x=>x.id===chosenAI);
   $('#setup').hidden=true;$('#game').hidden=false;document.body.classList.add('ingame');$('#log').innerHTML='';lastLogLen=0;
+  SIGS=[sigOf(d),sigOf(ai)];FX={life:null,turn:0,active:-1};$('#banner').className='';document.body.classList.remove('logopen');
   newGame({name:d.name,cards:d.cards,id:d.id},{name:ai.name,cards:ai.cards,id:ai.id});
   const s=store();if(s.stops){G.stops={me:new Set(s.stops.me),op:new Set(s.stops.op)};}G.fast=!!s.fast;
   render();runGame().then(()=>{render();});}
@@ -1742,7 +1915,7 @@ function initSetup(){renderSetup();
   rb.addEventListener('click',()=>{REAL=!REAL;try{localStorage.setItem('ld_real',REAL?'1':'0');}catch(e){}setRB();if(G)render();});
   $('#fs').addEventListener('click',()=>{const el=document.documentElement;if(document.fullscreenElement){document.exitFullscreen().catch(()=>{});return;}
     (el.requestFullscreen?el.requestFullscreen():Promise.reject()).catch(()=>toast('Full screen is blocked in this view. Press F11, or open the downloaded file.'));});
-  showPreview('Force of Will');}
+}
 initSetup();
 
 }
