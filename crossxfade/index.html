@@ -83,8 +83,9 @@ body.playing .logo .disc{animation:spin 1.8s linear infinite}
    <div><h1>CROSS<span class="x">x</span>FADE</h1><p>Drop a playlist. It reads the tracks, builds the set and mixes it.</p></div>
   </div>
   <div class="ctl">
-   <label>Target BPM<span class="bpmbox"><button id="bm" aria-label="Lower BPM">−</button><input id="bpm" type="number" min="60" max="200" step="0.5" inputmode="decimal"><button id="bp" aria-label="Raise BPM">+</button></span></label>
-   <label>Transition<select id="trans"><option value="8">8 bars (4 + 4)</option><option value="16">16 bars (8 + 8)</option><option value="32">32 bars (16 + 16)</option></select></label>
+   <label>Mix style<select id="mode"><option value="club">Club: long blends at one tempo</option><option value="party">Party: any genre, tempo follows each song</option></select></label>
+   <label id="lbpm">Target BPM<span class="bpmbox"><button id="bm" aria-label="Lower BPM">−</button><input id="bpm" type="number" min="60" max="200" step="0.5" inputmode="decimal"><button id="bp" aria-label="Raise BPM">+</button></span></label>
+   <label id="ltrans">Transition<select id="trans"><option value="8">8 bars (4 + 4)</option><option value="16">16 bars (8 + 8)</option><option value="32">32 bars (16 + 16)</option></select></label>
    <label>Energy arc<select id="arc"><option value="peak">Build, peak, cool down</option><option value="build">Steady build</option><option value="none">Keys and BPM only</option></select></label>
    <label class="chk"><input type="checkbox" id="sweep"> Filter sweep on the way out</label>
    <label class="btn addbtn" for="file">+ Add tracks</label>
@@ -108,6 +109,7 @@ body.playing .logo .disc{animation:spin 1.8s linear infinite}
 .meter{height:8px;background:var(--panel2);border-radius:4px;overflow:hidden}.meter i{display:block;height:100%;background:var(--c);width:0}
 .ruler{margin-top:14px;background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden}
 .ruler .fig{min-height:170px}
+#sync{font-weight:700;color:var(--a)}
 .rhead{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 16px;padding:12px 16px 0;align-items:baseline}
 #mixmsg{font-weight:750;font-size:18px}
 .transport{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;align-items:center}
@@ -135,7 +137,7 @@ body.dragging .drop,body.dragging .booth{outline:3px solid var(--a);outline-offs
     <div class="deck idle" id="deckB" style="--c:var(--b)"></div>
    </div>
    <div class="ruler">
-    <div class="rhead"><span id="mixmsg">Ready</span><span class="dim small" id="rulerkey">Next 8 bars · kick drums of deck A on top, deck B below · lines mark beats, bars and 8-bar phrases</span></div>
+    <div class="rhead"><span id="mixmsg">Ready</span><span class="small" id="sync"></span><span class="dim small" id="rulerkey">Next 8 bars · kick drums of deck A on top, deck B below · lines mark beats, bars and 8-bar phrases</span></div>
     <div class="fig"><canvas id="ruler"></canvas></div>
    </div>
    <div class="transport">
@@ -183,7 +185,7 @@ tr.nextup td{background:color-mix(in srgb,var(--b) 12%,transparent)}
  <div class="wrap">
   <div class="cratehd"><div><h2 style="margin:0">Set order</h2><span class="dim small" id="cratesum"></span></div>
    <div style="display:flex;gap:8px;flex-wrap:wrap"><button id="sort">Re-order set</button><button id="copyset">Copy set list</button><button id="clear">Clear all</button></div></div>
-  <div class="scroll"><table class="stack"><thead><tr><th>#</th><th>Track</th><th class="num">BPM</th><th>Key</th><th>Energy</th><th class="num">Length</th><th class="num">Mix out</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+  <div class="scroll"><table class="stack"><thead><tr><th>#</th><th>Track</th><th class="num">BPM</th><th>Key</th><th>Energy</th><th class="num">Length</th><th class="num">Mix out</th><th>Into next</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
  </div>
 </section>
 
@@ -204,8 +206,8 @@ tr.nextup td{background:color-mix(in srgb,var(--b) 12%,transparent)}
 
 <section class="band" style="padding-top:0">
  <div class="wrap notes">
-  <p><b style="color:var(--ink)">How a mix happens:</b> every track is sped up or slowed down to the target BPM. Near the end of the second drop (or at the outro), the next track starts on an 8-bar phrase boundary with its low end high-passed. Halfway through the transition the bass swaps: the new track's lows come in and the old track's lows are cut. The old track then fades out (with an optional rising filter).</p>
-  <p>Tempo changes also shift pitch, as on a turntable without key lock, so a big BPM jump moves the key. The detected BPM, key, energy and phrase grid are estimates. Click <b style="color:var(--ink)">Edit</b> on any track to fix them, or click its waveform to move the mix-out point. Analysis is saved in this browser, so the same files load instantly next time.</p>
+  <p><b style="color:var(--ink)">How a mix happens:</b> in club mode every track plays at the target BPM. Near the end of the second drop (or at the outro), the next track starts on an 8-bar phrase boundary at 25% volume with its low end high-passed, and rises to full volume over the first half of the transition. Then the bass swaps: the new track's lows come in, the old track is high-passed at once and fades from 100% to silence (with an optional rising filter). <b style="color:var(--ink)">Party mode</b> is for mixed genres: each song plays at its own tempo. If the next song is within about 8% (counting half and double time), it blends over its intro (4 to 8 bars) after the outgoing song's second chorus, then glides to its own tempo over 8 bars. Bigger BPM jumps cut on the downbeat with an echo out, and the order keeps those jumps rare. Tempo changes never change the key. Auto-sync is always on: the grid follows each track's kicks as it plays, and during a mix the new track is nudged so its kicks land on the old track's kicks.</p>
+  <p>Key lock is always on: speeding a track up or slowing it down never changes its pitch, so keys stay clean through every blend. The detected BPM, key, energy and phrase grid are estimates. Click <b style="color:var(--ink)">Edit</b> on any track to fix them, or click its waveform to move the mix-out point. Analysis is saved in this browser, so the same files load instantly next time.</p>
  </div>
 </section>
 
@@ -292,6 +294,13 @@ function refineGrid(sig,rate,bpm,beat0,fixB){
  let bp=fixB?bpm:60/b;
  if(!fixB){if(Math.abs(bp-Math.round(bp))<0.03){bp=Math.round(bp);b=60/bp;const P2=detect(a,b,0.025);if(P2.length>=8)a=median(P2.map(([k,t])=>t-b*k))}else bp=Math.round(bp*1000)/1000}
  return{bpm:bp,beat0:((a%b)+b)%b,n:F.n,jit:F.jit}}
+// Find one kick's attack near time p (seconds) in a level signal; null if there's no clear kick there.
+function kickOnset(sig,rate,p,w,g){const n=sig.length,dec=Math.exp(-Math.LN2/(0.012*rate)),s0=Math.floor((p-w-0.03)*rate),s1=Math.ceil((p+w+0.03)*rate);if(s0<0||s1>=n)return null;
+ const E=new Float32Array(s1-s0);let env=0;for(let i=s0;i<s1;i++){const v=Math.abs(sig[i]);env=v>env?v:env*dec;E[i-s0]=env}
+ const ws=Math.max(0,Math.floor((p-w)*rate)-s0),we=Math.min(E.length,Math.ceil((p+w)*rate)-s0+1);let m=0,mi=-1;for(let i=ws;i<we;i++)if(E[i]>m){m=E[i];mi=i}
+ if(mi<=ws)return null;let base=Infinity,bi=ws;for(let i=ws;i<=mi;i++)if(E[i]<base){base=E[i];bi=i}
+ if(m<0.2*g||m<1.6*base)return null;const th=base+0.5*(m-base);let i=bi;while(i<mi&&E[i]<th)i++;
+ const fr=i>0&&E[i]!==E[i-1]?(th-E[i-1])/(E[i]-E[i-1]):1;return(s0+i-1+fr)/rate}
 if(typeof window==='undefined'&&typeof self!=='undefined'){self.onmessage=async e=>{const d=e.data;if(d.ping){self.postMessage({pong:1});return}
  try{const r=await analyzeSignal(d.full,d.low,d.SR,async p=>self.postMessage({id:d.id,p}));self.postMessage({id:d.id,res:r},[r.eL.buffer,r.eF.buffer,r.kE.buffer,r.O.buffer])}catch(err){self.postMessage({id:d.id,err:String(err)})}}}
 //</dsp>
@@ -312,7 +321,7 @@ const kCol=k=>{const c=cam(k);return`hsl(${hue(c.n)} ${c.l==='B'?78:70}% ${c.l==
 const semis=t=>12*Math.log2(S.bpm/t.bpm);
 const toast=m=>{const e=$('#toast');e.textContent=m;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',3200)};
 
-const S={bpm:128,trans:16,arc:'peak',sweep:true};
+const S={bpm:128,trans:16,arc:'peak',sweep:true,mode:'club'};
 try{Object.assign(S,JSON.parse(localStorage.getItem('cxf.settings')||'{}'))}catch(e){}
 const saveS=()=>{try{localStorage.setItem('cxf.settings',JSON.stringify(S))}catch(e){}};
 try{localStorage.removeItem('cxf.cache.v1')}catch(e){}
@@ -353,13 +362,45 @@ function derive(t){
  let m=cap;
  if(nP&&t.drops.length){const ref=t.drops.length>1?t.drops[1]:t.drops[0];let e=ref;while(e+1<nP&&t.high[e+1])e++;m=(e-ref+1>=2?e:e+1)*8;if(m<Math.min(32,cap))m=cap}
  t.autoMix=Math.max(0,Math.min(m,cap));
+ const fh=t.high.indexOf(true);t.intro=fh>0?fh*8:0;
+ if(S.mode==='party'){let E=Math.max(0,nBars-8);if(nP&&t.drops.length){const ref=t.drops.length>1?t.drops[1]:t.drops[0];let e=ref;while(e+1<nP&&t.high[e+1])e++;E=(e+1)*8}
+  t.autoMix=Math.max(Math.min(16,Math.max(0,nBars-4)),Math.min(E,Math.max(0,nBars-4)))}
  t.mixOut=t.mixOutManual!=null?Math.max(0,Math.min(t.mixOutManual,Math.max(0,nBars-1))):t.autoMix;
  t.ver=(t.ver||0)+1}
 
 /* ---------- audio context ---------- */
 let ctx=null,master,limiter;
+/* Key-locked deck player: time-stretches without changing pitch (WSOLA with kick-locked splices) */
+const WD=`class D extends AudioWorkletProcessor{
+constructor(){super();const sr=sampleRate;this.sr=sr;this.L=null;this.R=null;this.n=0;this.segs=[{start:0,off:0,rate:1}];this.st0=-1;this.stop=1e15;this.ons=null;
+this.SEQ=Math.round(0.04*sr);this.OV=Math.round(0.008*sr);this.SK=Math.round(0.004*sr);this.H=this.SEQ-this.OV;
+this.N=16384;this.fL=new Float32Array(this.N);this.fR=new Float32Array(this.N);this.rd=0;this.cnt=0;this.gen=0;this.tL=new Float32Array(this.OV);this.tR=new Float32Array(this.OV);this.first=true;
+this.port.onmessage=e=>{const d=e.data;if(d.L){this.L=d.L;this.R=d.R;this.n=d.L.length}if(d.ons)this.ons=d.ons;if(d.segs)this.segs=d.segs;if(d.start!=null){this.st0=Math.round(d.start*this.sr);this.gen=this.st0;this.first=true;this.cnt=0}if(d.stop!=null)this.stop=Math.round(d.stop*this.sr)}}
+mapX(f){const T=f/this.sr,s=this.segs;let i=s.length-1;while(i>0&&s[i].start>T)i--;const g=s[i];return(g.off+(T-g.start)*g.rate)*this.sr}
+onset(a,b){const o=this.ons;if(!o||!o.length)return-1;let lo=0,hi=o.length;while(lo<hi){const m=(lo+hi)>>1;if(o[m]<a)lo=m+1;else hi=m}return lo<o.length&&o[lo]<b?o[lo]:-1}
+step(){const SEQ=this.SEQ,OV=this.OV,H=this.H,SK=this.SK,L=this.L,R=this.R,n=this.n,tL=this.tL,tR=this.tR;
+ const ip=this.mapX(this.gen),ip2=this.mapX(this.gen+H),rate=(ip2-ip)/H,c=Math.round(ip);let st;
+ const q=this.first?-1:this.onset(ip+OV,ip2+OV);
+ if(this.first)st=c;
+ else if(q>=0){st=Math.round(q-(q-ip)/(rate||1));st=Math.max(c-3*SK,Math.min(c+3*SK,st))}
+ else{let best=-1e30,bo=0;for(let o=-SK;o<=SK;o+=2){const b=c+o;if(b<0||b+OV>=n)continue;let s=0,e=0;for(let i=0;i<OV;i+=2){const x=L[b+i]+R[b+i];s+=(tL[i]+tR[i])*x;e+=x*x}const v=s/Math.sqrt(e+1e-12);if(v>best){best=v;bo=o}}
+  let b2=bo;for(const o of[bo-1,bo+1]){const b=c+o;if(b<0||b+OV>=n)continue;let s=0,e=0;for(let i=0;i<OV;i+=2){const x=L[b+i]+R[b+i];s+=(tL[i]+tR[i])*x;e+=x*x}const v=s/Math.sqrt(e+1e-12);if(v>best){best=v;b2=o}}
+  st=c+b2}
+ const N=this.N;let w=(this.rd+this.cnt)%N;
+ for(let i=0;i<H;i++){const j=st+i,a=j>=0&&j<n?L[j]:0,b=j>=0&&j<n?R[j]:0;let vl=a,vr=b;if(i<OV){const k=i/OV;vl=this.first?a*k:tL[i]*(1-k)+a*k;vr=this.first?b*k:tR[i]*(1-k)+b*k}this.fL[w]=vl;this.fR[w]=vr;w=(w+1)%N}
+ for(let i=0;i<OV;i++){const j=st+H+i;tL[i]=j>=0&&j<n?L[j]:0;tR[i]=j>=0&&j<n?R[j]:0}
+ this.cnt+=H;this.gen+=H;this.first=false}
+process(inputs,outputs){const o=outputs[0],oL=o[0],oR=o[1]||o[0],len=oL.length,F0=currentFrame;
+ if(!this.L||this.st0<0)return true;
+ for(let i=0;i<len;i++){const F=F0+i;if(F<this.st0||F>=this.stop){oL[i]=0;oR[i]=0;continue}
+  if(this.cnt===0){if(this.gen<F){this.gen=F;this.first=true}this.step()}
+  oL[i]=this.fL[this.rd];oR[i]=this.fR[this.rd];this.rd=(this.rd+1)%this.N;this.cnt--}
+ return F0<this.stop+this.sr}}
+registerProcessor('cxf-deck',D);`;
+let deckOK=false;
 function ac(){if(!ctx){try{ctx=new AudioContext({sampleRate:44100,latencyHint:'playback'})}catch(e){ctx=new AudioContext()}
- master=ctx.createGain();limiter=ctx.createDynamicsCompressor();limiter.threshold.value=-1.5;limiter.knee.value=0;limiter.ratio.value=20;limiter.attack.value=0.002;limiter.release.value=0.12;master.connect(limiter);limiter.connect(ctx.destination)}return ctx}
+ master=ctx.createGain();limiter=ctx.createDynamicsCompressor();limiter.threshold.value=-1.5;limiter.knee.value=0;limiter.ratio.value=20;limiter.attack.value=0.002;limiter.release.value=0.12;master.connect(limiter);limiter.connect(ctx.destination);
+ P.deckReady=ctx.audioWorklet?ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WD],{type:'text/javascript'}))).then(()=>{deckOK=true;return true},()=>false):Promise.resolve(false)}return ctx}
 async function renderDown(buf,SR){const oc=new OfflineAudioContext(2,Math.ceil(buf.duration*SR),SR),s=oc.createBufferSource();s.buffer=buf;
  const mono=oc.createGain();mono.channelCount=1;mono.channelCountMode='explicit';mono.channelInterpretation='speakers';
  const m=oc.createChannelMerger(2),l1=oc.createBiquadFilter(),l2=oc.createBiquadFilter();for(const l of[l1,l2]){l.type='lowpass';l.frequency.value=150}
@@ -400,7 +441,8 @@ function sortSet(){
  let beam=R.map((t,j)=>({c:eC(j,0),last:j,u:1n<<BigInt(j),par:null}));
  for(let i=1;i<n;i++){const nx=[];
   for(const s of beam)for(let j=0;j<n;j++){if((s.u>>BigInt(j))&1n)continue;const p=R[s.last],q=R[j],drop=p.energy-q.energy;
-   nx.push({c:s.c+2*keyCost(p.key,q.key)+bpmCost(p.bpm,q.bpm)+eC(j,i)+(drop>2?0.5*(drop-2):0),last:j,u:s.u|(1n<<BigInt(j)),par:s})}
+   const bc=S.mode==='party'?(md=>md<=0.08?md*8:1.2+md*10)(mult(p.bpm,q.bpm).d):bpmCost(p.bpm,q.bpm);
+   nx.push({c:s.c+(S.mode==='party'?1:2)*keyCost(p.key,q.key)+bc+eC(j,i)+(drop>2?0.5*(drop-2):0),last:j,u:s.u|(1n<<BigInt(j)),par:s})}
   nx.sort((a,b)=>a.c-b.c);const seen=new Set();beam=[];
   for(const s of nx){const k=s.last+':'+s.u;if(seen.has(k))continue;seen.add(k);beam.push(s);if(beam.length>=W)break}}
  const path=[];for(let s=beam[0];s;s=s.par)path.unshift(R[s.last]);
@@ -409,46 +451,92 @@ function sortSet(){
 /* ---------- mixer ---------- */
 const P={on:false,sid:0,cur:null,plan:null,bufs:new Map(),loading:new Map(),timer:0,raf:0};
 const barT=t=>240/t.bpm;
-const trackTime=(d,T)=>d.off+(T-d.start)*d.rate;
-const ctxTime=(d,x)=>d.start+(x-d.off)/d.rate;
+/* A deck's speed can change while it plays (sync nudges), so its clock is a list of segments. */
+function segAt(d,T){const s=d.segs;let i=s.length-1;while(i>0&&s[i].start>T)i--;return s[i]}
+const trackTime=(d,T)=>{const g=segAt(d,T);return g.off+(T-g.start)*g.rate};
+const ctxTime=(d,x)=>{const s=d.segs;let i=s.length-1;while(i>0&&s[i].off>x)i--;const g=s[i];return g.start+(x-g.off)/g.rate};
+function setRate(d,T,r){const x=trackTime(d,T),now=ctx.currentTime;d.segs=d.segs.filter(g=>g.start<T);d.segs.push({start:T,off:x,rate:r});while(d.segs.length>2&&d.segs[1].start<now-3)d.segs.shift();
+ if(d.src.w)d.src.node.port.postMessage({segs:d.segs});else try{d.src.node.playbackRate.cancelScheduledValues(T);d.src.node.playbackRate.setValueAtTime(r,T)}catch(e){}}
+const KLAT=0.0055;
+const kG=t=>{if(t._kg==null){const a=t.kE,smp=[];const st=Math.max(1,Math.floor(a.length/20000));for(let i=0;i<a.length;i+=st)smp.push(a[i]);smp.sort((x,y)=>x-y);t._kg=smp[Math.floor(smp.length*0.97)]||1}return t._kg};
+const kOn=(t,x,w)=>{if(!t.kE)return null;const o=kickOnset(t.kE,t.kFps,x+KLAT,w,kG(t));return o==null?null:o-KLAT};
+/* Follow the kicks: fit the deck's grid to the actual kick attacks of the last 12 beats and the next 4. */
+function trackGrid(d,now){if(!d.t.kE)return;const x=trackTime(d,Math.max(now,d.start)),kc=Math.round((x-d.go)/d.gb);if(d.lastK===kc)return;d.lastK=kc;
+ const P=[];for(let k=kc-12;k<kc+4;k++){const p=d.go+k*d.gb;if(p<0)continue;const o=kOn(d.t,p,0.03);if(o!=null)P.push([k,o])}
+ if(P.length<6){d.lock=false;return}
+ let pts=P,a=d.go,b=d.gb;for(let it=0;it<3;it++){let sk=0,st=0,skk=0,skt=0;for(const[k,t]of pts){sk+=k;st+=t;skk+=k*k;skt+=k*t}const N=pts.length,D=N*skk-sk*sk;
+  if(N>=8&&D>0){b=(N*skt-sk*st)/D;a=(st-b*sk)/N}else{b=d.gb;a=median(pts.map(([k,t])=>t-b*k))}
+  const r=pts.map(([k,t])=>Math.abs(t-(a+b*k))),md=median(r);pts=pts.filter((_,i)=>r[i]<=Math.max(0.002,md*2.5));if(pts.length<6)break}
+ if(Math.abs(b/d.gb0-1)>0.01)b=d.gb;d.gErr=median(P.map(([k,t])=>Math.abs(t-(a+b*k))));
+ d.go=a;d.gb=b;d.lock=true}
+/* Auto-sync: during a transition, keep the incoming deck's kicks on the outgoing deck's kicks.
+   Looks 4 beats ahead; any drift is pulled back with a short tempo nudge (inaudible under the high-pass). */
+function autoSync(now){const p=P.plan;if(!p||p.type!=='blend'||now<p.T0-0.05||now>p.Te)return;const out=p.out,inn=p.inn;if(now<(inn.bendTill||0))return;
+ const ob=out.gb/segAt(out,now).rate,ko=Math.ceil((trackTime(out,now+0.08)-out.go)/out.gb),errs=[];
+ for(let j=0;j<4;j++){const C=ctxTime(out,out.go+(ko+j)*out.gb),xi=trackTime(inn,C),ki=Math.round((xi-inn.go)/inn.gb),I=ctxTime(inn,inn.go+ki*inn.gb);errs.push(I-C)}
+ const err=median(errs),slope=(errs[3]-errs[0])/3,r0=segAt(inn,now).rate,rWant=inn.gb/ob;p.err=err;
+ if(Math.abs(err)<0.001&&Math.abs(rWant/r0-1)<0.0004)return;
+ const Tc=now+0.1,bend=Math.max(-0.03,Math.min(0.03,err/ob));setRate(inn,Tc,rWant*(1+bend));setRate(inn,Tc+ob,rWant);inn.bendTill=Tc+ob+0.02;p.fixes=(p.fixes||0)+1}
 function getBuf(t){if(P.bufs.has(t.id))return Promise.resolve(P.bufs.get(t.id));if(P.loading.has(t.id))return P.loading.get(t.id);
  const pr=t.file.arrayBuffer().then(ab=>ctx.decodeAudioData(ab)).then(b=>{P.bufs.set(t.id,b);P.loading.delete(t.id);return b},e=>{P.loading.delete(t.id);throw e});P.loading.set(t.id,pr);return pr}
-function makeDeck(t,buf,side){const src=ctx.createBufferSource();src.buffer=buf;const rate=S.bpm/t.bpm;src.playbackRate.value=rate;
- const h1=ctx.createBiquadFilter(),h2=ctx.createBiquadFilter();for(const h of[h1,h2]){h.type='highpass';h.frequency.value=10;h.Q.value=0.707}
- const g=ctx.createGain();src.connect(h1);h1.connect(h2);h2.connect(g);g.connect(master);return{t,src,h1,h2,g,rate,side,start:0,off:0,mixBar:t.mixOut}}
+function onsets(t){const sr=ctx.sampleRate;if(t._ons&&t._onsr===sr)return t._ons;const o=[];if(t.kE){const bl=60/t.bpm;for(let p=t.beat0;p<t.dur;p+=bl){const x=kOn(t,p,0.03);if(x!=null)o.push(Math.round(x*sr))}}t._ons=Float64Array.from(o);t._onsr=sr;return t._ons}
+function makeDeck(t,buf,side,rate){const h1=ctx.createBiquadFilter(),h2=ctx.createBiquadFilter();for(const h of[h1,h2]){h.type='highpass';h.frequency.value=10;h.Q.value=0.707}
+ const g=ctx.createGain(),d={t,h1,h2,g,side,start:0,segs:[{start:0,off:0,rate}],go:t.origin,gb:60/t.bpm,gb0:60/t.bpm,m:1,mixBar:t.mixOut};
+ if(deckOK){const node=new AudioWorkletNode(ctx,'cxf-deck',{numberOfInputs:0,numberOfOutputs:1,outputChannelCount:[2]}),L=new Float32Array(buf.getChannelData(0)),R=new Float32Array(buf.numberOfChannels>1?buf.getChannelData(1):buf.getChannelData(0)),ons=onsets(t).slice();
+  node.port.postMessage({L,R,ons},[L.buffer,R.buffer,ons.buffer]);d.src={w:true,node,start(T){node.port.postMessage({segs:d.segs,start:T})},stop(T){node.port.postMessage({stop:T})}};P.bufs.delete(t.id)}
+ else{const sn=ctx.createBufferSource();sn.buffer=buf;d.src={w:false,node:sn,start(T,off){sn.playbackRate.value=d.segs[0].rate;sn.start(T,off)},stop(T){try{sn.stop(T)}catch(e){}}}}
+ d.src.node.connect(h1);h1.connect(h2);h2.connect(g);g.connect(master);return d}
+const mult=(a,b)=>{let m=1,dd=9;for(const x of[0.5,1,2]){const v=Math.abs(Math.log(b*x/a));if(v<dd){dd=v;m=x}}return{m,d:dd}};
+function planFor(a,b){if(S.mode!=='party')return{type:'blend',bars:S.trans,m:1,d:0};const{m,d}=mult(a.bpm,b.bpm);
+ if(d<=0.08&&a.kE&&b.kE)return{type:'blend',bars:Math.max(4,Math.min(8,b.intro||4)),m,d};return{type:'cut',m,d}}
+const mBeat=()=>{const d=P.cur;if(!d||!ctx)return 60/S.bpm;return d.gb*(d.m||1)/segAt(d,ctx.currentTime).rate};
 const idxOf=id=>tracks.findIndex(t=>t.id===id);
 function nextIdx(id){const i=idxOf(id);for(let j=i+1;j<tracks.length;j++)if(tracks[j].st==='ready')return j;return-1}
-function curBar(d,T){return(trackTime(d,T)-d.t.origin)/barT(d.t)}
+function curBar(d,T){return(trackTime(d,T)-d.go)/(4*d.gb*(d.m||1))}
 function fixMix(d,T){const cb=curBar(d,T);if(d.mixBar<=cb+0.5)d.mixBar=Math.ceil((cb+1)/8)*8}
-const mixCtx=d=>ctxTime(d,d.t.origin+d.mixBar*barT(d.t));
+const mixCtx=d=>ctxTime(d,d.go+d.mixBar*4*d.gb*(d.m||1));
 function prepNext(){if(!P.cur)return;const n=nextIdx(P.cur.t.id);if(n>=0)getBuf(tracks[n]).catch(()=>{tracks[n].st='error';renderList()})}
 function prune(){const keep=new Set([P.cur?.t.id,P.plan?.inn.t.id,P.plan?.out.t.id]);const n=P.cur?nextIdx(P.cur.t.id):-1;if(n>=0)keep.add(tracks[n].id);for(const k of[...P.bufs.keys()])if(!keep.has(k))P.bufs.delete(k)}
-function kill(d){if(!d)return;try{d.src.onended=null;d.src.stop()}catch(e){}try{d.g.disconnect()}catch(e){}}
+function kill(d){if(!d)return;try{d.src.stop(ctx.currentTime)}catch(e){}try{d.g.disconnect()}catch(e){}}
 function stopAll(msg){P.sid++;clearInterval(P.timer);cancelAnimationFrame(P.raf);kill(P.cur);if(P.plan){kill(P.plan.inn);kill(P.plan.out)}P.cur=null;P.plan=null;P.on=false;
  if(ctx&&ctx.state==='suspended')ctx.resume();document.body.classList.remove('playing');$('#mixmsg').textContent=msg||'Stopped';updTransport();renderDecks();renderList();drawRuler()}
 async function play(i,offset=0){
  if(!tracks[i]||tracks[i].st!=='ready')return;stopAll();ac();try{await ctx.resume()}catch(e){}
  const sid=++P.sid,t=tracks[i];P.on=true;$('#mixmsg').textContent='Loading '+t.name+'…';updTransport();
- let buf;try{buf=await getBuf(t)}catch(e){toast('Could not decode '+t.name);stopAll();return}if(sid!==P.sid)return;
- const d=makeDeck(t,buf,'a');d.start=ctx.currentTime+0.12;d.off=offset;fixMix(d,d.start);d.src.start(d.start,offset);P.cur=d;
+ let buf;try{buf=await getBuf(t)}catch(e){toast('Could not decode '+t.name);stopAll();return}await P.deckReady;if(sid!==P.sid)return;
+ const r0=S.mode==='party'?1:S.bpm/t.bpm,d=makeDeck(t,buf,'a',r0);d.start=ctx.currentTime+0.15;d.segs=[{start:d.start,off:offset,rate:r0}];trackGrid(d,d.start);fixMix(d,d.start);d.src.start(d.start,offset);P.cur=d;
  document.body.classList.add('playing');prepNext();P.timer=setInterval(tick,100);updTransport();renderList();loop()}
 function schedule(out,t,buf,T0){
- const inn=makeDeck(t,buf,out.side==='a'?'b':'a'),bar=240/S.bpm,half=S.trans/2,Ts=T0+half*bar,Te=T0+S.trans*bar,HP=280,top=S.sweep?1400:HP;
- inn.start=T0;inn.off=t.origin;fixMix(inn,T0);
+ const pl=planFor(out.t,t),ob=out.gb*(out.m||1)/segAt(out,T0).rate,bar=4*ob,x0=kOn(t,t.origin,0.04)??t.origin,side=out.side==='a'?'b':'a';
+ if(pl.type==='blend'&&S.mode==='party'){const av=out.t.nBars-out.mixBar;if(av<pl.bars){if(av>=4)pl.bars=av>=8?8:4;else pl.type='cut'}}
+ if(pl.type==='cut'){const inn=makeDeck(t,buf,side,1),Tb=T0-bar,top=1500;inn.start=T0;inn.segs=[{start:T0,off:x0,rate:1}];inn.go=x0;fixMix(inn,T0);
+  for(const h of[out.h1,out.h2]){h.frequency.setValueAtTime(10,Math.max(ctx.currentTime,Tb));h.frequency.exponentialRampToValueAtTime(top,T0)}
+  const dl=ctx.createDelay(2),fb=ctx.createGain(),send=ctx.createGain();dl.delayTime.value=Math.min(1.9,ob*0.75);fb.gain.value=0.42;send.gain.setValueAtTime(0,ctx.currentTime);send.gain.setValueAtTime(0,Math.max(ctx.currentTime,Tb));send.gain.linearRampToValueAtTime(0.75,T0);
+  out.h2.connect(send);send.connect(dl);dl.connect(fb);fb.connect(dl);dl.connect(master);setTimeout(()=>{try{send.disconnect();dl.disconnect();fb.disconnect()}catch(e){}},(T0-ctx.currentTime+7)*1000);
+  out.g.gain.setValueAtTime(1,T0-0.004);out.g.gain.linearRampToValueAtTime(0,T0+0.03);
+  inn.src.start(T0,x0);out.src.stop(T0+0.1);P.plan={type:'cut',out,inn,T0,Ts:T0,Te:T0+0.05,Tb,top,bar,err:0,fixes:0};renderList();return}
+ const half=pl.bars/2,Ts=T0+half*bar,Te=T0+pl.bars*bar,HP=280,top=S.sweep?1400:HP,inn=makeDeck(t,buf,side,1);
+ inn.m=pl.m;inn.gb=(60/t.bpm)/pl.m;inn.gb0=inn.gb;const r=inn.gb/(out.gb/segAt(out,T0).rate);
+ inn.start=T0;inn.segs=[{start:T0,off:x0,rate:r}];inn.go=x0;fixMix(inn,T0);
  for(const h of[inn.h1,inn.h2]){h.frequency.setValueAtTime(HP,ctx.currentTime);h.frequency.setValueAtTime(HP,Ts-0.025);h.frequency.exponentialRampToValueAtTime(10,Ts+0.01)}
- inn.g.gain.setValueAtTime(0,ctx.currentTime);inn.g.gain.setValueAtTime(0,T0);inn.g.gain.linearRampToValueAtTime(1,T0+Math.min(2,half/2)*bar);
+ inn.g.gain.setValueAtTime(0.25,ctx.currentTime);inn.g.gain.setValueAtTime(0.25,T0);inn.g.gain.linearRampToValueAtTime(1,Ts);
  for(const h of[out.h1,out.h2]){h.frequency.setValueAtTime(10,Ts-0.025);h.frequency.exponentialRampToValueAtTime(HP,Ts+0.01);h.frequency.exponentialRampToValueAtTime(top,Te)}
  out.g.gain.setValueAtTime(1,Ts);out.g.gain.linearRampToValueAtTime(0,Te);
- inn.src.start(T0,t.origin);out.src.stop(Te+0.05);P.plan={out,inn,T0,Ts,Te,HP,top,bar};renderList()}
+ inn.src.start(T0,x0);out.src.stop(Te+0.05);P.plan={type:'blend',out,inn,T0,Ts,Te,HP,top,bar,bars:pl.bars,err:0,fixes:0};renderList()}
+/* party mode: after a blend, glide the new track back to its own tempo over 8 bars (key stays locked) */
+function glideHome(d){const now=ctx.currentTime,r0=segAt(d,now).rate;if(d.m!==1){d.gb*=d.m;d.gb0*=d.m;d.m=1}if(Math.abs(r0-1)<0.001)return;
+ const D=8*240/d.t.bpm,N=32,dt=D/N,T=now+0.15;for(let j=1;j<=N;j++)setRate(d,T+j*dt,r0+(1-r0)*j/N)}
 function tick(){if(!P.on||!P.cur)return;const now=ctx.currentTime,d=P.cur;
- if(P.plan){if(now>=P.plan.Te+0.1){kill(P.plan.out);P.cur=P.plan.inn;P.plan=null;prune();prepNext();renderList()}return}
+ for(const x of[P.cur,P.plan?.inn])if(x&&now>=x.start-0.05)trackGrid(x,now);autoSync(now);
+ if(P.plan){if(now>=P.plan.Te+0.1){const p=P.plan;kill(p.out);P.cur=p.inn;P.plan=null;if(S.mode==='party'&&p.type==='blend')glideHome(P.cur);else if(P.cur.m!==1){P.cur.gb*=P.cur.m;P.cur.gb0*=P.cur.m;P.cur.m=1}prune();prepNext();renderList()}return}
  const ni=nextIdx(d.t.id),end=ctxTime(d,d.t.dur);
  if(ni<0){if(now>end+0.3)stopAll('Set finished');return}
  const nt=tracks[ni],buf=P.bufs.get(nt.id);let T0=mixCtx(d);
  if(now>=end-0.2&&!buf){stopAll();play(ni,0);return}
  if(now>=T0-4){if(buf&&T0>now+0.05)schedule(d,nt,buf,T0);else if(now>T0-0.3){d.mixBar+=8;if(!P.loading.has(nt.id)&&!buf)prepNext()}}}
 function mixNow(){if(!P.on||P.plan||!P.cur)return;const d=P.cur,cb=curBar(d,ctx.currentTime);d.mixBar=Math.ceil((cb+0.5)/8)*8;if(mixCtx(d)-ctx.currentTime<0.3)d.mixBar+=8;toast('Mixing at bar '+(d.mixBar+1))}
-function deckState(d,now){const p=P.plan;if(p&&d===p.inn){return{hp:now<p.Ts?p.HP:10,g:now<p.T0?0:Math.min(1,(now-p.T0)/(Math.min(2,S.trans/4)*p.bar))}}
+function deckState(d,now){const p=P.plan;if(p&&p.type==='cut'){if(d===p.inn)return{hp:10,g:1};if(d===p.out)return{hp:now<p.Tb?10:10*Math.pow(p.top/10,Math.min(1,(now-p.Tb)/(p.T0-p.Tb))),g:now<p.T0?1:0}}
+ if(p&&d===p.inn){return{hp:now<p.Ts?p.HP:10,g:now<p.T0?0:0.25+0.75*Math.min(1,(now-p.T0)/(p.Ts-p.T0))}}
  if(p&&d===p.out){const k=Math.max(0,Math.min(1,(now-p.Ts)/(p.Te-p.Ts)));return{hp:now<p.Ts?10:p.HP*Math.pow(p.top/p.HP,k),g:now<p.Ts?1:1-k}}return{hp:10,g:1}}
 
 /* ---------- recorder ---------- */
@@ -496,12 +584,12 @@ const alpha=(c,a)=>c.replace(/^rgb\((.*)\)$/,`rgba($1,${a})`);
 
 /* ---------- drawing ---------- */
 function fit(cv){const dpr=Math.min(2,devicePixelRatio||1),w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return null;if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr)}const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);return{g,w,h,dpr}}
-function bg(t,w,h,dpr,col,big){const k=[t.id,t.ver,w,h,themeV,S.trans,col,big].join();t._bg=t._bg||{};if(t._bg[k])return t._bg[k];
+function bg(t,w,h,dpr,col,big){const k=[t.id,t.ver,w,h,themeV,S.trans,S.mode,col,big].join();t._bg=t._bg||{};if(t._bg[k])return t._bg[k];
  const cv=document.createElement('canvas');cv.width=w*dpr;cv.height=h*dpr;const g=cv.getContext('2d');g.scale(dpr,dpr);
  const B=barT(t),X=s=>s/t.dur*w,mid=h/2;
  for(let p=0;p<t.high.length;p++)if(t.high[p]){g.fillStyle=alpha(C.ink,0.05);g.fillRect(X(t.origin+p*8*B),0,X(8*B),h)}
 
- const ms=t.origin+t.mixOut*B;g.fillStyle=col;g.globalAlpha=0.16;g.fillRect(X(ms),0,X(S.trans*B),h);g.globalAlpha=1;
+ const ms=t.origin+t.mixOut*B;g.fillStyle=col;g.globalAlpha=0.16;g.fillRect(X(ms),0,X((S.mode==='party'?Math.max(1,t.intro?Math.min(8,t.intro):4):S.trans)*B),h);g.globalAlpha=1;
  let mL=0,mF=0;for(const v of t.eL)mL=Math.max(mL,v);for(const v of t.eF)mF=Math.max(mF,v);
  const n=t.eL.length;for(let x=0;x<w;x++){const i0=Math.floor(x/w*n),i1=Math.max(i0+1,Math.floor((x+1)/w*n));let a=0,b=0;for(let i=i0;i<i1&&i<n;i++){a=Math.max(a,t.eL[i]);b=Math.max(b,t.eF[i])}
   const fh=Math.sqrt(b/mF)*mid*0.95,lh=Math.sqrt(a/mL)*mid*0.95;g.fillStyle=alpha(C.ink,0.28);g.fillRect(x,mid-fh,1,fh*2);g.fillStyle=col;g.fillRect(x,mid-lh,1,lh*2)}
@@ -514,19 +602,19 @@ function drawOv(cv,t,col,pos,big){const f=fit(cv);if(!f)return;const{g,w,h}=f;g.
  if(pos!=null){const x=pos/t.dur*w;g.fillStyle=C.ink;g.fillRect(x-1,0,2,h)}}
 const maxOf=(t,k)=>{const c='_m'+k;if(t[c]==null){let m=0;const a=t[k]||[];for(let i=0;i<a.length;i++)if(a[i]>m)m=a[i];t[c]=m||1}return t[c]};
 function drawRuler(){const cv=$('#ruler');const f=fit(cv);if(!f)return;const{g,w,h}=f;g.clearRect(0,0,w,h);
- const bar=240/S.bpm,span=8,lead=2,now=ctx?ctx.currentTime:0,t0=now-lead*bar,secPx=span*bar/w,X=T=>(T-t0)/secPx,lane=h/2;
+ const bar=4*mBeat(),span=8,lead=2,now=ctx?ctx.currentTime:0,t0=now-lead*bar,secPx=span*bar/w,X=T=>(T-t0)/secPx,lane=h/2;
  g.fillStyle=alpha(C.ink,0.04);g.fillRect(0,lane,w,lane);
  const decks=[];if(P.cur)decks.push(P.cur);if(P.plan){if(!decks.includes(P.plan.inn))decks.push(P.plan.inn);if(!decks.includes(P.plan.out))decks.push(P.plan.out)}
  if(P.plan){const p=P.plan;g.fillStyle=alpha(C.b,0.10);g.fillRect(X(p.T0),0,X(p.Ts)-X(p.T0),h);g.fillStyle=alpha(C.a,0.10);g.fillRect(X(p.Ts),0,X(p.Te)-X(p.Ts),h)}
  const ref=P.cur;
- if(ref){const t=ref.t,bl=60/t.bpm,k0=Math.floor((trackTime(ref,Math.max(t0,ref.start))-t.origin)/bl)-1,k1=Math.ceil((trackTime(ref,t0+span*bar)-t.origin)/bl)+1;
+ if(ref){const bl=ref.gb*(ref.m||1),go=ref.go,k0=Math.floor((trackTime(ref,Math.max(t0,ref.start))-go)/bl)-1,k1=Math.ceil((trackTime(ref,t0+span*bar)-go)/bl)+1;
   g.font='600 11px Archivo, sans-serif';g.textBaseline='top';
-  for(let k=k0;k<=k1;k++){const x=X(ctxTime(ref,t.origin+k*bl));if(x<0||x>w)continue;const bar0=((k%4)+4)%4===0,ph=((k%32)+32)%32===0;
+  for(let k=k0;k<=k1;k++){const x=X(ctxTime(ref,go+k*bl));if(x<0||x>w)continue;const bar0=((k%4)+4)%4===0,ph=((k%32)+32)%32===0;
    g.fillStyle=alpha(C.ink,ph?0.65:bar0?0.32:0.13);g.fillRect(Math.round(x)-(ph?1:0),0,ph?2:1,h);if(bar0){g.fillStyle=C.dim;g.fillText(String(Math.floor(k/4)%8+1+(Math.floor(k/4)<0?8:0)),x+4,2)}}}
  for(const d of decks){const t=d.t,y0=d.side==='a'?0:lane,col=d.side==='a'?C.a:C.b,useK=!!t.kE,arr=useK?t.kE:t.eL,fps=useK?t.kFps:t.envFps,m=maxOf(t,useK?'kE':'eL'),n=arr.length;
   const stopT=P.plan&&d===P.plan.out?P.plan.Te:Infinity,base=y0+lane-8,hmax=lane-22;g.fillStyle=col;
   for(let x=0;x<w;x++){const T=t0+x*secPx;if(T<d.start||T>stopT)continue;const a0=trackTime(d,T),a1=trackTime(d,T+secPx);if(a1<0||a0>t.dur)continue;
-   let i0=Math.max(0,Math.floor(a0*fps)),i1=Math.min(n,Math.max(i0+1,Math.ceil(a1*fps))),v=0;for(let i=i0;i<i1;i++)if(arr[i]>v)v=arr[i];
+   const lat=useK?KLAT:0;let i0=Math.max(0,Math.floor((a0+lat)*fps)),i1=Math.min(n,Math.max(i0+1,Math.ceil((a1+lat)*fps))),v=0;for(let i=i0;i<i1;i++)if(arr[i]>v)v=arr[i];
    const hh=(useK?v/m:Math.sqrt(v/m))*hmax;if(hh<0.5)continue;g.globalAlpha=0.3+0.7*deckState(d,T).g;g.fillRect(x,base-hh,1,hh)}g.globalAlpha=1}
  if(ref&&!P.plan&&nextIdx(ref.t.id)>=0){const x=X(mixCtx(ref));if(x>0&&x<w){g.fillStyle=C.b;g.fillRect(x-1,0,3,h);g.font='700 11px Archivo, sans-serif';g.fillText('mix in',x+5,lane+2)}}
  if(!decks.length){g.fillStyle=C.dim;g.font='600 15px Archivo, sans-serif';g.textBaseline='middle';g.textAlign='center';g.fillText('Press play: both decks scroll here, kicks on the grid lines.',w/2,h/2);g.textAlign='left'}
@@ -535,7 +623,7 @@ function drawRuler(){const cv=$('#ruler');const f=fit(cv);if(!f)return;const{g,w
 /* ---------- decks ---------- */
 function deckHTML(side,d){const col=side==='a'?'A':'B';if(!d)return`<div class="hd"><span class="lab">DECK ${col}</span></div><div class="nm dim">Empty</div><div class="meta">Waiting for the next track</div><div class="ov"><canvas></canvas></div>`;
  const t=d.t,s=semis(t);return`<div class="hd"><span class="lab">DECK ${col}</span><span class="small dim" data-r="time"></span></div><div class="nm" title="${esc(t.name)}">${esc(t.name)}</div>
- <div class="meta"><span><b>${t.bpm.toFixed(1)}</b> → <b>${S.bpm}</b> BPM</span><span>pitch <b>${s>=0?'+':''}${s.toFixed(2)}</b> st</span><span><span class="key" style="background:${kCol(t.key)}">${camS(t.key)}</span> ${kName(t.key)}</span><span>energy <b>${t.energy}</b></span></div>
+ <div class="meta"><span>playing at <b data-r="bpm"></b> BPM <span class="small">(track ${t.bpm.toFixed(1)})</span></span><span>${deckOK?'<b>key locked</b>':'key follows speed'}</span><span><span class="key" style="background:${kCol(t.key)}">${camS(t.key)}</span> ${kName(t.key)}</span><span>energy <b>${t.energy}</b></span></div>
  <div class="ov"><canvas></canvas></div><div class="eq"><span>Low cut</span><div class="meter"><i data-r="hp"></i></div><span data-r="hpv">off</span><span>Volume</span><div class="meter"><i data-r="g"></i></div><span data-r="gv">100%</span></div><div class="small dim" data-r="pos"></div>`}
 function sideDeck(side){const L=[P.cur,P.plan?.inn,P.plan?.out].filter(Boolean);return L.find(d=>d.side===side)||null}
 function renderDecks(){for(const s of['a','b']){const el=$(s==='a'?'#deckA':'#deckB'),d=sideDeck(s),k=d?d.t.id+':'+d.t.ver+':'+S.bpm:'none';if(el._k!==k){el.innerHTML=deckHTML(s,d);el._k=k}el.classList.toggle('idle',!d)}}
@@ -543,31 +631,37 @@ const setT=(el,v)=>{if(el&&el._v!==v){el._v=v;el.textContent=v}},setW=(el,v)=>{i
 function updDecks(text=true){const now=ctx?ctx.currentTime:0;renderDecks();for(const s of['a','b']){const el=s==='a'?$('#deckA'):$('#deckB'),d=sideDeck(s),cv=el.querySelector('canvas');
  if(!d){drawOv(cv,null);continue}const T=Math.max(now,d.start),tt=Math.max(0,trackTime(d,T));
  drawOv(cv,d.t,s==='a'?C.a:C.b,tt);if(!text)continue;
- const st=deckState(d,now),cb=curBar(d,T),R=el._r&&el._r.k===el._k?el._r:(el._r={k:el._k,time:el.querySelector('[data-r=time]'),hp:el.querySelector('[data-r=hp]'),hpv:el.querySelector('[data-r=hpv]'),g:el.querySelector('[data-r=g]'),gv:el.querySelector('[data-r=gv]'),pos:el.querySelector('[data-r=pos]')});
+ const st=deckState(d,now),cb=curBar(d,T),R=el._r&&el._r.k===el._k?el._r:(el._r={k:el._k,time:el.querySelector('[data-r=time]'),hp:el.querySelector('[data-r=hp]'),hpv:el.querySelector('[data-r=hpv]'),g:el.querySelector('[data-r=g]'),gv:el.querySelector('[data-r=gv]'),pos:el.querySelector('[data-r=pos]'),bpm:el.querySelector('[data-r=bpm]')});
+ setT(R.bpm,(60/(d.gb*(d.m||1)/segAt(d,now).rate)).toFixed(1));
  setT(R.time,fmt(tt)+' / '+fmt(d.t.dur));
  const hpk=st.hp<=11?0:Math.log(st.hp/10)/Math.log(140);setW(R.hp,Math.round(hpk*100)+'%');setT(R.hpv,st.hp<=11?'off':Math.round(st.hp)+' Hz');
  setW(R.g,Math.round(st.g*100)+'%');setT(R.gv,Math.round(st.g*100)+'%');
  setT(R.pos,cb<0?'Intro, before the first phrase':`Bar ${Math.floor(cb)+1} · phrase ${Math.floor(cb/8)+1}, bar ${Math.floor(cb)%8+1} of 8`)}}
-function mixMsg(){const m=$('#mixmsg');if(!P.on||!P.cur){return}const now=ctx.currentTime,bar=240/S.bpm,p=P.plan;
- if(p){if(now<p.T0)m.textContent=`Next track drops in ${Math.ceil((p.T0-now)/bar)} bars, low end cut`;else if(now<p.Ts)m.textContent=`Bringing in ${p.inn.t.name}: bass swap in ${Math.ceil((p.Ts-now)/bar)} bars`;else m.textContent=`Bass swapped. Fading out ${p.out.t.name}: ${Math.ceil((p.Te-now)/bar)} bars left`;return}
- const ni=nextIdx(P.cur.t.id);if(ni<0){m.textContent='Last track of the set';return}const left=(mixCtx(P.cur)-now)/bar;m.textContent=left>0?`Next mix in ${Math.ceil(left)} bars · ${tracks[ni].name}`:'Waiting for the next track to load…'}
+function mixMsg(){const m=$('#mixmsg');if(!P.on||!P.cur){return}const now=ctx.currentTime,bar=4*mBeat(),p=P.plan;
+ if(p&&p.type==='cut'){m.textContent=now<p.T0?`Cutting to ${p.inn.t.name} in ${(n=>n+(n===1?' bar':' bars'))(Math.ceil((p.T0-now)/bar))} with an echo out (${Math.round(p.out.t.bpm)} → ${Math.round(p.inn.t.bpm)} BPM)`:`Dropped in ${p.inn.t.name}`;return}
+ if(p){if(now<p.T0)m.textContent=`Next track drops in ${(n=>n+(n===1?' bar':' bars'))(Math.ceil((p.T0-now)/bar))}, low end cut`;else if(now<p.Ts)m.textContent=`Bringing in ${p.inn.t.name}, volume rising: bass swap in ${(n=>n+(n===1?' bar':' bars'))(Math.ceil((p.Ts-now)/bar))}`;else m.textContent=`Bass swapped. Fading out ${p.out.t.name}: ${(n=>n+(n===1?' bar':' bars'))(Math.ceil((p.Te-now)/bar))} left`;return}
+ const ni=nextIdx(P.cur.t.id);if(ni<0){m.textContent='Last track of the set';return}const left=(mixCtx(P.cur)-now)/bar;m.textContent=left>0?`Next mix in ${(n=>n+(n===1?' bar':' bars'))(Math.ceil(left))} · ${tracks[ni].name}`:'Waiting for the next track to load…'}
+function syncMsg(){const el=$('#sync'),p=P.plan,now=ctx.currentTime;if(!P.cur){setT(el,'');return}
+ if(p&&now>=p.T0-0.05&&now<=p.Te)setT(el,`Auto-sync on · kicks within ${Math.max(0.1,Math.abs(p.err||0)*1000).toFixed(1)} ms${p.fixes?` · ${p.fixes} nudge${p.fixes>1?'s':''}`:''}`);
+ else setT(el,P.cur.lock?'Auto-sync on · grid locked to kicks':'Auto-sync on · no kick right now, holding the grid')}
 let lastText=0;
 function loop(){if(!P.on)return;const t=performance.now(),text=t-lastText>120;if(text)lastText=t;
- if(!document.hidden){updDecks(text);drawRuler();if(text){mixMsg();if(REC.on)setT($('#recinfo'),`Recording ${fmt(REC.samples/REC.sr)} · ${(REC.bytes/1048576).toFixed(1)} MB`)}}
+ if(!document.hidden){updDecks(text);drawRuler();if(text){mixMsg();syncMsg();if(REC.on)setT($('#recinfo'),`Recording ${fmt(REC.samples/REC.sr)} · ${(REC.bytes/1048576).toFixed(1)} MB`)}}
  P.raf=requestAnimationFrame(loop)}
 
 /* ---------- list ---------- */
 function rowHTML(t,i){const now=P.cur?.t.id===t.id||P.plan?.inn.t.id===t.id,nxt=P.cur&&!now&&nextIdx(P.cur.t.id)===i;
  if(t.st!=='ready'){const s=t.st==='error'?'Could not read this file':t.st==='queued'?'Waiting to analyze':`Analyzing <span class="prog"><i style="width:${Math.round(t.prog*100)}%"></i></span>`;
-  return`<tr data-id="${t.id}"><td class="num">${i+1}</td><td class="tname">${esc(t.name)} <span class="dim small">${esc(t.ext)}</span></td><td colspan="5" class="dim small" data-st>${s}</td><td><div class="acts"><button data-a="rm" aria-label="Remove">✕</button></div></td></tr>`}
- const s=semis(t),warn=Math.abs(s)>=0.5?` title="Plays ${s>0?'+':''}${s.toFixed(2)} semitones at ${S.bpm} BPM"`:'';
+  return`<tr data-id="${t.id}"><td class="num">${i+1}</td><td class="tname">${esc(t.name)} <span class="dim small">${esc(t.ext)}</span></td><td colspan="6" class="dim small" data-st>${s}</td><td><div class="acts"><button data-a="rm" aria-label="Remove">✕</button></div></td></tr>`}
+ const nx=(()=>{for(let j=i+1;j<tracks.length;j++)if(tracks[j].st==='ready')return tracks[j];return null})(),pl=nx?planFor(t,nx):null;
+ const into=!nx?'End of set':pl.type==='cut'?`Cut + echo <span class="dim small">${Math.round(t.bpm)}→${Math.round(nx.bpm)}</span>`:`${pl.bars}-bar blend${pl.m!==1?' <span class="dim small">(half/double time)</span>':''}`;
  return`<tr data-id="${t.id}" class="${now?'now':nxt?'nextup':''}"><td class="num">${i+1}</td><td class="tname">${esc(t.name)} <span class="dim small">${esc(t.ext)}${now?' · playing':nxt?' · up next':''}</span></td>
- <td class="num"${warn}>${t.bpm.toFixed(1)}${Math.abs(s)>=0.5?' <span class="dim small">⚠</span>':''}</td><td><span class="key" style="background:${kCol(t.key)}">${camS(t.key)}</span> <span class="dim small">${kName(t.key)}</span></td>
- <td><span class="ebar"><span style="width:${t.energy*7}px"></span>${t.energy}</span></td><td class="num">${fmt(t.dur)}</td><td class="num">bar ${t.mixOut+1}</td>
+ <td class="num">${t.bpm.toFixed(1)}</td><td><span class="key" style="background:${kCol(t.key)}">${camS(t.key)}</span> <span class="dim small">${kName(t.key)}</span></td>
+ <td><span class="ebar"><span style="width:${t.energy*7}px"></span>${t.energy}</span></td><td class="num">${fmt(t.dur)}</td><td class="num">bar ${t.mixOut+1}</td><td>${into}</td>
  <td><div class="acts"><button data-a="up" aria-label="Move up">▲</button><button data-a="dn" aria-label="Move down">▼</button><button data-a="play" aria-label="Play from here" title="Play from here">▶</button><button data-a="prev" title="Preview this transition" aria-label="Preview transition">⇄</button><button data-a="ed">Edit</button><button data-a="rm" aria-label="Remove">✕</button></div></td></tr>`}
 function updRow(t){const td=document.querySelector(`tr[data-id="${t.id}"] [data-st] .prog i`);if(td)td.style.width=Math.round(t.prog*100)+'%'}
 function renderList(){$('#rows').innerHTML=tracks.map(rowHTML).join('');const R=tracks.filter(t=>t.st==='ready'),tot=R.reduce((a,t)=>a+t.dur*t.bpm/S.bpm,0);
- $('#cratesum').textContent=`${tracks.length} track${tracks.length===1?'':'s'} · ${R.length} analyzed · about ${fmt(tot - Math.max(0,R.length-1)*S.trans*240/S.bpm)} as a mix at ${S.bpm} BPM`}
+ $('#cratesum').textContent=`${tracks.length} track${tracks.length===1?'':'s'} · ${R.length} analyzed · `+(S.mode==='party'?`party mode, tempo follows each song (${R.length?Math.round(Math.min(...R.map(t=>t.bpm)))+'–'+Math.round(Math.max(...R.map(t=>t.bpm))):'–'} BPM)`:`about ${fmt(tot - Math.max(0,R.length-1)*S.trans*240/S.bpm)} as a mix at ${S.bpm} BPM`)}
 function renderWheel(){const R=tracks.filter(t=>t.st==='ready'),cx=200,cy=200,ro=190,rm=135,ri=82;let s='';
  const arc=(r1,r2,a0,a1)=>{const p=(r,a)=>[cx+r*Math.sin(a),cy-r*Math.cos(a)];const[x1,y1]=p(r2,a0),[x2,y2]=p(r2,a1),[x3,y3]=p(r1,a1),[x4,y4]=p(r1,a0);return`M${x1} ${y1}A${r2} ${r2} 0 0 1 ${x2} ${y2}L${x3} ${y3}A${r1} ${r1} 0 0 0 ${x4} ${y4}Z`};
  const ang=n=>(n-1)*Math.PI/6;
@@ -609,8 +703,8 @@ function drawGrid(cv,t){const f=fit(cv);if(!f)return;const{g,w,h}=f;g.clearRect(
  const bl=60/t.bpm,b=t.drops.length?t.drops[0]*8:0,ts=t.origin+b*4*bl-bl*0.35,te=ts+8.7*bl,secPx=(te-ts)/w,m=maxOf(t,'kE');
  g.font='600 11px Archivo, sans-serif';g.textBaseline='top';
  for(let k=0;k<=8;k++){const x=(t.origin+(b*4+k)*bl-ts)/secPx;g.fillStyle=alpha(C.ink,k%4===0?0.7:0.3);g.fillRect(Math.round(x),0,k%4===0?2:1,h);g.fillStyle=C.dim;if(k<8)g.fillText(k%4===0?'bar '+(b+k/4+1):String(k%4+1),x+4,2)}
- g.fillStyle=kCol(t.key);for(let x=0;x<w;x++){const a0=ts+x*secPx,i0=Math.max(0,Math.floor(a0*t.kFps)),i1=Math.min(t.kE.length,Math.max(i0+1,Math.ceil((a0+secPx)*t.kFps)));let v=0;for(let i=i0;i<i1;i++)if(t.kE[i]>v)v=t.kE[i];const hh=v/m*(h-22);g.fillRect(x,h-hh,1,hh)}}
-function relock(t){if(!t.kE)return;const r=refineGrid(t.kE,t.kFps,t.bpm,t.beat0,true);if(r){t.beat0=r.beat0;t.grid={n:r.n,jit:r.jit}}}
+ g.fillStyle=kCol(t.key);for(let x=0;x<w;x++){const a0=ts+x*secPx+KLAT,i0=Math.max(0,Math.floor(a0*t.kFps)),i1=Math.min(t.kE.length,Math.max(i0+1,Math.ceil((a0+secPx)*t.kFps)));let v=0;for(let i=i0;i<i1;i++)if(t.kE[i]>v)v=t.kE[i];const hh=v/m*(h-22);g.fillRect(x,h-hh,1,hh)}}
+function relock(t){if(!t.kE)return;const r=refineGrid(t.kE,t.kFps,t.bpm,t.beat0+KLAT,true);if(r){const bl=60/t.bpm;t.beat0=((r.beat0-KLAT)%bl+bl)%bl;t.grid={n:r.n,jit:r.jit}}}
 function edit(t,fn){fn();t._bg=null;derive(t);storeTrack(t);renderAll()}
 $('#ed').addEventListener('click',e=>{const t=tracks.find(x=>x.id===edId);if(!t)return;
  if(e.target.id==='edcv'){const r=e.target.getBoundingClientRect(),tt=(e.clientX-r.left)/r.width*t.dur,b=Math.floor((tt-t.origin)/barT(t)/8)*8;edit(t,()=>t.mixOutManual=Math.max(0,b));return}
@@ -635,11 +729,12 @@ function updTransport(){const R=tracks.some(t=>t.st==='ready');$('#play').disabl
  $('#save').hidden=!REC.blob||REC.on;if(REC.blob&&!REC.on)$('#recinfo').textContent=`Recorded ${fmt(REC.samples/REC.sr)} · ${(REC.blob.size/1048576).toFixed(1)} MB · 320 kbps MP3`;else if(!REC.on&&!REC.ew)$('#recinfo').textContent=''}
 function renderAll(){const has=tracks.length>0;$('#empty').hidden=has;$('#live').hidden=!has;$('#setsec').hidden=!tracks.some(t=>t.st==='ready');$('#cratesec').hidden=!has;
  renderList();renderWheel();drawEnergy();renderEd();renderDecks();updDecks();drawRuler();updTransport()}
-function syncCtl(){$('#bpm').value=S.bpm;$('#trans').value=S.trans;$('#arc').value=S.arc;$('#sweep').checked=S.sweep;$('#rulerkey').textContent=`Next 8 bars · kick drums of deck A on top, deck B below · lines mark beats, bars and 8-bar phrases`}
+function syncCtl(){$('#mode').value=S.mode;$('#lbpm').hidden=$('#ltrans').hidden=S.mode==='party';$('#bpm').value=S.bpm;$('#trans').value=S.trans;$('#arc').value=S.arc;$('#sweep').checked=S.sweep;$('#rulerkey').textContent=`Next 8 bars · kick drums of deck A on top, deck B below · lines mark beats, bars and 8-bar phrases`}
 function setBpm(v){v=Math.round(Math.max(60,Math.min(200,v))*2)/2;if(!v)return;S.bpm=v;saveS();syncCtl();renderAll()}
 $('#bpm').addEventListener('change',e=>setBpm(parseFloat(e.target.value)||128));
 $('#bm').onclick=()=>setBpm(S.bpm-1);$('#bp').onclick=()=>setBpm(S.bpm+1);
 $('#trans').onchange=e=>{S.trans=+e.target.value;saveS();tracks.forEach(t=>t.st==='ready'&&derive(t));renderAll()};
+$('#mode').onchange=e=>{S.mode=e.target.value;saveS();syncCtl();tracks.forEach(t=>{if(t.st==='ready'){t._bg=null;derive(t)}});sortSet();toast(S.mode==='party'?'Party mode: tempo follows each song, cuts on big BPM jumps':'Club mode: long blends at the target BPM')};
 $('#arc').onchange=e=>{S.arc=e.target.value;saveS();sortSet()};
 $('#sweep').onchange=e=>{S.sweep=e.target.checked;saveS()};
 $('#file').onchange=e=>{addFiles([...e.target.files]);e.target.value=''};
