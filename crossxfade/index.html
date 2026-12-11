@@ -336,7 +336,7 @@ const DB=(()=>{let p=null;const open=()=>p||(p=new Promise(res=>{try{const r=ind
  return{get:async k=>{const db=await open();if(!db)return null;return new Promise(res=>{try{const q=db.transaction('t').objectStore('t').get(k);q.onsuccess=()=>res(q.result||null);q.onerror=()=>res(null)}catch(e){res(null)}})},
   put:async(k,v)=>{const db=await open();if(!db)return;try{db.transaction('t','readwrite').objectStore('t').put(v,k)}catch(e){}}}})();
 const ckey=f=>f.name+'|'+f.size+'|'+f.lastModified;
-const CFIELDS=['bpm','beat0','grid','key','energy','dur','envFps','eL','eF','kE','kFps','O','ofps','phraseOff','phraseManual','mixManX'];
+const CFIELDS=['_bar1','bpm','beat0','grid','key','energy','dur','envFps','eL','eF','kE','kFps','O','ofps','phraseOff','phraseManual','mixManX'];
 function storeTrack(t){if(t.st!=='ready')return;const o={v:2,at:Date.now()};for(const k of CFIELDS)o[k]=t[k]??null;DB.put(t.ck,o)}
 /* analysis runs in a background worker so the page never stalls */
 let W=null,wid=0;const wjobs=new Map();
@@ -357,7 +357,8 @@ function derive(t){
  const kAt=k=>t.kE?kOn(t,t.beat0+k*bl,0.03):null;
  /* 1) Bar 1 = the first steady kick of the intro (4 kicks in a row) */
  let kFirst=-1;if(t.kE)for(let k=0;k+4<nb&&kFirst<0;k++){if(kAt(k)!=null&&kAt(k+1)!=null&&kAt(k+2)!=null&&kAt(k+3)!=null)kFirst=k}
- if(!t.phraseManual&&kFirst>=0)t.phraseOff=kFirst;
+ if(!t.phraseManual&&t._bar1!=null)t.phraseOff=t._bar1;
+ else if(!t.phraseManual&&kFirst>=0)t.phraseOff=kFirst;
  else if(!t.phraseManual){let best=-1,bo=0;for(let o=0;o<32;o++){if(kFirst>=0&&o%4!==kFirst%4)continue;let s=0;for(let b=o;b+8<=nb;b+=32){if(b<8)continue;let x=0,y=0;for(let j=0;j<8;j++){x+=Eb[b+j];y+=Eb[b-8+j]}s+=Math.abs(x-y)}if(kFirst>=0&&o===kFirst%32)s*=1.05;if(s>best){best=s;bo=o}}t.phraseOff=bo}
  t.origin=t.beat0+t.phraseOff*bl;
  const nBars=Math.max(0,Math.floor((t.dur-t.origin)/B));t.nBars=nBars;
@@ -388,6 +389,12 @@ function derive(t){
   let blocks=0;while(x+(blocks+1)*8*B<=t.dur+B&&blockI(x+blocks*8*B,x+(blocks+1)*8*B)>=thr*0.97)blocks++;
   cps.push({x,shift:((kd-t.phraseOff)%32+48)%32-16,ms,bars:Math.max(8,blocks*8),run:[a,e]})}
  cps.sort((p,q)=>p.x-q.x);t.cps=cps.filter((c,i)=>i===0||c.x-cps[i-1].x>8*B);
+ /* Bar 1 of the song: count back from drop 1's beat 1 in whole bars to the first bar line where the music
+    actually starts (a lead-in of up to 3/4 of a beat just before it still counts as bar 1). Re-run once with it. */
+ if(!t.phraseManual&&!t._bar1pass){let fs=[...eF].sort((x,y)=>x-y),q=fs[Math.floor(fs.length*0.9)]||1,ia=0;while(ia<n&&eF[ia]<0.003*q)ia++;
+  const xa=ia/fps,anchorK=t.cps.length?Math.round((t.cps[0].x-t.cps[0].ms-t.beat0)/bl):(kFirst>=0?kFirst:t.phraseOff),r=((anchorK%4)+4)%4;
+  let kb1=Math.ceil(((xa-t.beat0)/bl-0.75-r)/4)*4+r;while(kb1<0)kb1+=4;if(kFirst>=0&&kb1>kFirst)kb1=kFirst-((kFirst-r)%4+4)%4;
+  if(kb1!==t.phraseOff){t._bar1=kb1;t._bar1pass=true;derive(t);t._bar1pass=false;return}}
  t.secs=[{x0:-1,org:t.origin},...t.cps.map(c=>({x0:c.x-2*bl,org:c.x}))];
  /* 3) Mix point, timed from the last drop's own beat 1: the bass swap lands on beat 1 of the outro */
  const T=S.trans,sw=Math.min(8,T/2),lastX=t.dur-T*B-0.5;let mx2;t.outroX=null;
@@ -793,14 +800,14 @@ $('#ed').addEventListener('click',e=>{const t=tracks.find(x=>x.id===edId);if(!t)
  const a=e.target.closest('[data-e]')?.dataset.e;if(!a)return;if(P.on&&(P.cur?.t===t||P.plan?.inn.t===t)&&a!=='close'&&a!=='auto'){toast('Stop playback to change the grid of a playing track.');return}
  const bl=60/t.bpm;
  if(a==='close'){edId=null;renderEd()}
- else if(a==='half')edit(t,()=>{t.bpm=t.bpm/2;t.phraseManual=false;relock(t)});
- else if(a==='dbl')edit(t,()=>{t.bpm=t.bpm*2;t.phraseManual=false;relock(t)});
- else if(a==='lock')edit(t,()=>{relock(t);toast('Grid re-locked to the kicks')});
- else if(a==='g-1'||a==='g+1')edit(t,()=>{t.phraseOff=(t.phraseOff+(a==='g+1'?1:-1)+32)%32;t.phraseManual=true});
+ else if(a==='half')edit(t,()=>{t._bar1=null;t.bpm=t.bpm/2;t.phraseManual=false;relock(t)});
+ else if(a==='dbl')edit(t,()=>{t._bar1=null;t.bpm=t.bpm*2;t.phraseManual=false;relock(t)});
+ else if(a==='lock')edit(t,()=>{t._bar1=null;relock(t);toast('Grid re-locked to the kicks')});
+ else if(a==='g-1'||a==='g+1')edit(t,()=>{t.phraseOff=Math.max(0,t.phraseOff+(a==='g+1'?1:-1));t.phraseManual=true});
  else if(/^n[+-]\d$/.test(a))edit(t,()=>{t.beat0=((t.beat0+parseFloat(a.slice(1))/1000)%bl+bl)%bl});
  else if(a==='auto')edit(t,()=>t.mixManX=null)});
 $('#ed').addEventListener('change',e=>{const t=tracks.find(x=>x.id===edId);if(!t)return;
- if(e.target.id==='ebpm'){const v=parseFloat(e.target.value);if(!(v>40&&v<250))return;edit(t,()=>{t.bpm=v;const O=t.O||onsetFrom(t.eL,t.eF,t.envFps);t.beat0=phaseAt(O,t.O?t.ofps:t.envFps,v);relock(t);t.phraseManual=false})}
+ if(e.target.id==='ebpm'){const v=parseFloat(e.target.value);if(!(v>40&&v<250))return;edit(t,()=>{t._bar1=null;t.bpm=v;const O=t.O||onsetFrom(t.eL,t.eF,t.envFps);t.beat0=phaseAt(O,t.O?t.ofps:t.envFps,v);relock(t);t.phraseManual=false})}
  if(e.target.id==='ekey'){const[pc,mi]=e.target.value.split(',').map(Number);edit(t,()=>t.key={pc,minor:!!mi})}
  if(e.target.id==='eeng')edit(t,()=>t.energy=+e.target.value)});
 
