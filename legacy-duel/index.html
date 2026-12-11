@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Legacy Duel</title>
+<title>Malfegor Legacy Showdown</title>
 <meta name="claude:search" content="A browser game for playing Magic: The Gathering Legacy against a computer opponent, with a full turn structure, priority passing, the stack and automatic stops when you can respond. Full-screen game table in the style of a digital card client: fanned hand, card-art avatars with life totals, a phase rail across the middle, a card stack on the right and a large action button. Includes eleven meta decks, AI opponents and decklist import that checks every card is supported.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Crimson+Pro:ital,wght@0,400;0,600;1,400&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -33,6 +33,7 @@ button{font:inherit;color:inherit}
 .slot:hover .foilfx::before{animation-duration:2.2s}
 .mob-port .foilfx::after,.mob-land .foilfx::after{display:none}
 @media (prefers-reduced-motion:reduce){.foilfx::before{animation:none}}
+.brand{white-space:nowrap}.brand b{font-weight:inherit;font-size:.78em;opacity:.85;margin-left:2px}#turnInfo{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1 1 auto}
 </style></head><body>
 <style>
 .top{display:flex;align-items:center;gap:14px;padding:10px max(2vw,14px);border-bottom:1px solid var(--line);background:rgba(6,10,16,.9);flex-wrap:wrap;position:relative;z-index:30}
@@ -53,7 +54,7 @@ body.ingame .mi{border-color:transparent;background:transparent;width:100%}body.
 .mi.danger{color:#ff9a8a}.mi.danger.armed{background:rgba(200,50,40,.35);color:#fff}
 body.ingame .mi.danger{margin-bottom:4px;border-bottom:1px solid var(--line);border-radius:10px 10px 4px 4px}
 </style>
-<header class="top"><span class="brand">Legacy Duel</span><span id="turnInfo">Choose your deck</span>
+<header class="top"><span class="brand">Malfegor <b>Legacy Showdown</b></span><span id="turnInfo">Choose your deck</span>
  <div class="menuwrap"><button class="btn" id="menuBtn" aria-haspopup="true" aria-expanded="false" aria-controls="menuPanel">Menu <span aria-hidden="true">▾</span></button>
   <div class="mpanel" id="menuPanel">
    <button class="mi danger" id="concedeBtn">Concede game</button>
@@ -108,7 +109,7 @@ input[type=text]{width:100%;min-height:44px;background:#080d15;color:var(--ink);
 </style>
 <section id="setup"><div class="sx">
  <div>
-  <h1>Legacy, <em>head to head</em></h1>
+  <h1>Malfegor <em>Legacy Showdown</em></h1>
   <p class="lede">Pick a deck and an opponent. A real rules engine runs the game: full turn structure, priority, the stack, and automatic stops whenever you can respond.</p>
   <h2>Your deck</h2><div id="deckList" class="tiles"></div>
   <h2>Opponent</h2><div id="aiList" class="tiles"></div>
@@ -588,7 +589,7 @@ body.mob-land #banner{font-size:34px}
 <div id="modal"></div><div id="toast" role="status"></div>
 <script>
 {
-// ===================== LEGACY DUEL ENGINE =====================
+// ===================== MALFEGOR LEGACY SHOWDOWN ENGINE =====================
 // Pure game logic. UI talks to it through HOOKS (render, ui.choose, ui.cards, sleep, toast).
 const HOOKS={render(){},toast(){},sleep:ms=>new Promise(r=>setTimeout(r,ms)),ui:null,logged(){}};
 let UID=1;const uid=()=>UID++;
