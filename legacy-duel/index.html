@@ -34,6 +34,13 @@ button{font:inherit;color:inherit}
 .mob-port .foilfx::after,.mob-land .foilfx::after{display:none}
 @media (prefers-reduced-motion:reduce){.foilfx::before{animation:none}}
 .brand{white-space:nowrap}.brand b{font-weight:inherit;font-size:.78em;opacity:.85;margin-left:2px}#turnInfo{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1 1 auto}
+
+#photoBox{margin:8px 0}#photoStatus{margin:6px 0;min-height:1em}.small{font-size:13px;opacity:.85}
+#printReview .pr{display:grid;grid-template-columns:54px 46px minmax(0,1fr);gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.08)}
+#printReview .pr img{width:54px;height:75px;object-fit:cover;border-radius:4px;background:#111}
+#printReview .pr input{width:46px;padding:6px;font-size:16px}#printReview select{width:100%;font-size:14px;padding:6px;margin-top:4px}
+#printReview .pr b{display:block}#printReview .warn{color:#ffb4a0}#printReview .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+#keyBox input{width:100%;margin:6px 0;font-size:16px;padding:8px}
 </style></head><body>
 <style>
 .top{display:flex;align-items:center;gap:14px;padding:10px max(2vw,14px);border-bottom:1px solid var(--line);background:rgba(6,10,16,.9);flex-wrap:wrap;position:relative;z-index:30}
@@ -123,9 +130,19 @@ input[type=text]{width:100%;min-height:44px;background:#080d15;color:var(--ink);
  </div>
  <div class="panel">
   <h2>Import a deck</h2>
-  <p class="lede" style="margin:0 0 10px;font-size:14px">Paste a list like “4 Force of Will” (MTGO, Arena or mtgtop8 format; sideboard ignored). Every card is checked before you can play it.</p>
+  <p class="lede" style="margin:0 0 10px;font-size:14px">Paste a list like “4 Force of Will”, or read your paper deck from photos. Add a printing with “4 Force of Will (EMA) 49 [ja]” to play with that exact art and language. Every card is checked before you can play it.</p>
   <input type="text" id="importName" placeholder="Deck name" aria-label="Deck name">
   <textarea id="importText" placeholder="4 Brainstorm&#10;4 Force of Will&#10;..." aria-label="Decklist"></textarea>
+  <div id="photoBox">
+   <button class="btn" id="photoBtn" type="button" hidden>Read a deck from photos</button>
+   <input type="file" id="photoFile" accept="image/jpeg,image/png,image/webp" multiple hidden>
+   <p id="photoStatus" class="lede small"></p>
+   <div id="printReview"></div>
+   <details id="keyBox" hidden><summary>Read decks from photos on this site</summary>
+    <p class="small">Photo reading uses Claude. In the Claude version of this game it works right away. Here, paste an Anthropic API key from console.anthropic.com. It is kept only in this browser and sent only to Anthropic.</p>
+    <input type="password" id="apiKey" placeholder="sk-ant-..." autocomplete="off" aria-label="Anthropic API key"><button class="btn" id="keySave" type="button">Save key</button> <button class="btn" id="keyClear" type="button">Forget key</button>
+   </details>
+  </div>
   <div id="importResult"></div>
   <button class="btn" id="saveDeck" disabled>Save deck</button>
   <details id="supported"></details>
@@ -1149,7 +1166,7 @@ const STEPS=['untap','upkeep','draw','main1','combat_begin','attackers','blocker
 const STEP_LABEL={untap:'Untap',upkeep:'Upkeep',draw:'Draw',main1:'Main 1',combat_begin:'Begin combat',attackers:'Attackers',blockers:'Blockers',damage:'Damage',combat_end:'End combat',main2:'Main 2',end:'End step',cleanup:'Cleanup'};
 function trackLife(pl){let v=pl.life;Object.defineProperty(pl,'life',{get(){return v;},set(n){if(n>v&&G)G.gained[pl.idx]=G.turnNo;v=n;},enumerable:true,configurable:true});}
 function newGame(deck0,deck1,opts={}){UID=1;
-  const mk=(i,deck,human,name)=>{const lib=[];for(const [n,c] of deck.cards)for(let k=0;k<c;k++)lib.push({id:uid(),name:n,owner:i});
+  const mk=(i,deck,human,name)=>{const lib=[];for(const [n,c] of deck.cards){const pr=deck.prints&&deck.prints[n];for(let k=0;k<c;k++){const card={id:uid(),name:n,owner:i};if(pr&&pr.length)card.print=pr[k%pr.length];lib.push(card);}}
     return{idx:i,human,name,deckName:deck.name,deckId:deck.id,life:20,lib:shuffleArr(lib),hand:[],gy:[],exile:[],pool:[],landsPlayed:0,lost:false,drewEmpty:false,mulls:0,emblems:[],drawn:0,energy:0,gameSpells:0,deckCards:deck.cards.map(c=>c[0])};};
   G={gained:[-1,-1],prot:[false,false],ncCast:[{},{}],players:[mk(0,deck0,!opts.aiBoth,'You'),mk(1,deck1,false,'Opponent')],bf:[],stack:[],pend:[],delayed:[],extra:[],turnNo:0,active:0,step:'untap',spells:0,log:[],over:false,winner:null,
     stops:{me:new Set(['main1','main2']),op:new Set(['attackers','blockers','end'])},fullControl:false,passTurn:-1,wait:null,ui:null,fast:!!opts.fast,first:0,chooser:opts.chooser,
@@ -2576,7 +2593,8 @@ const GLYPH={Creature:'<path d="M6 20 L12 4 M11 21 L16 5 M16 21 L20 7" stroke-wi
 function frame(d){if(d.types.includes('Land'))return'f-land';const c=d.colors;if(!c.length)return'f-c';if(c.length>1)return'f-m';return'f-'+c[0];}
 function glyph(d){const t=['Creature','Land','Instant','Sorcery','Artifact','Enchantment'].find(x=>d.types.includes(x))||'Artifact';return `<svg viewBox="0 0 24 24" class="gl">${GLYPH[t]}</svg>`;}
 function typeLine(d){return [...d.supers,...(d.name in TOK?['Token']:[]),...d.types].join(' ')+(d.subs.length?' — '+d.subs.join(' '):'');}
-function cardHTML(x,o={}){const q=x.card?x:null;const c=q?q.card:x;const d=DEF(q||c);const cl=['mc',frame(d)];
+function cardHTML(x,o={}){const prev=ART_CARD;ART_CARD=x.card||x;try{return cardHTML0(x,o);}finally{ART_CARD=prev;}}
+function cardHTML0(x,o={}){const q=x.card?x:null;const c=q?q.card:x;const d=DEF(q||c);const cl=['mc',frame(d)];
   if(q&&q.tapped)cl.push('tap');if(o.glow)cl.push('glow');if(o.sel)cl.push('sel');if(q&&q.attacking)cl.push('atk');if(q&&q.blocking)cl.push('blk');if(o.dim)cl.push('dim');if(o.cls)cl.push(o.cls);
   let pt='';if(d.types.includes('Creature')){const p=q?power(q):d.pt[0],t=q?tough(q):d.pt[1];const mod=q&&(p!==d.pt[0]||t!==d.pt[1]);pt=`<b class="pt${mod?' mod':''}">${p}/${t}</b>`;}
   const badges=[];if(q){const at=q.attachedTo>0&&byId(q.attachedTo);if(at)badges.push(`<i class="bd ctr" title="Attached to ${esc(NM(at))}">⚔ ${esc(NM(at).split(/[ ,]/)[0])}</i>`);if(q.counters.ice)badges.push(`<i class="bd ctr" title="Ice counters">❄ ${q.counters.ice}</i>`);if(q.counters.time)badges.push(`<i class="bd ctr" title="Time counters">⏳ ${q.counters.time}</i>`);if(q.counters.stun)badges.push(`<i class="bd ctr" title="Stun counters">✶ ${q.counters.stun}</i>`);if(q.copyOf)badges.push('<i class="bd ctr" title="Thespian\'s Stage copy">copy</i>');}if(q){if(q.dmg)badges.push(`<i class="bd dmg">${q.dmg}</i>`);if(q.counters.charge!==undefined)badges.push(`<i class="bd ctr">${q.counters.charge}</i>`);
@@ -2601,14 +2619,21 @@ const ARTFAIL=new Set();
 let ARTSET='best',FOIL=false,WARN=true;try{ARTSET=localStorage.getItem('ld_art')||'best';FOIL=localStorage.getItem('ld_foil')==='1';WARN=localStorage.getItem('ld_warn')!=='0';}catch(e){}
 HOOKS.warnMisclicks=()=>WARN;
 const FOILFX=()=>FOIL?'<i class="foilfx"></i>':'';
-function artURL(name,v){const f=(ARTSET==='best'&&BEST[name])||FIRST[name];if(f){const b=f[0]==='B',id=b?f.slice(1):f;return `https://cards.scryfall.io/${v}/${b?'back':'front'}/${id[0]}/${id[1]}/${id}.jpg`;}return `https://api.scryfall.com/cards/named?exact=${encodeURIComponent(name)}&format=image&version=${v}`;}
-function artImg(name,v){if(name in TOK||ARTFAIL.has(name+v))return'';return `<img class="ai" alt="" loading="lazy" decoding="async" data-art="${esc(name+v)}" data-n="${esc(name)}" data-v="${v}" src="${artURL(name,v)}">`;}
+let ART_CARD=null,HUMAN_PRINTS={};
+const isBackOf=(front,name)=>!!(DB[front]&&(DB[front].back===name||DB[front].mdfc===name));
+function printId(name){const c=ART_CARD;if(c&&c.print){if(c.name===name)return c.print;if(isBackOf(c.name,name))return 'B'+c.print;return null;}
+  if(!c&&HUMAN_PRINTS[name]&&HUMAN_PRINTS[name].length)return HUMAN_PRINTS[name][0];return null;}
+const sfURL=(f,v)=>{const b=f[0]==='B',id=b?f.slice(1):f;return `https://cards.scryfall.io/${v}/${b?'back':'front'}/${id[0]}/${id[1]}/${id}.jpg`;};
+function artURL(name,v,noPrint){const p=noPrint?null:printId(name);if(p)return sfURL(p,v);const f=(ARTSET==='best'&&BEST[name])||FIRST[name];if(f){const b=f[0]==='B',id=b?f.slice(1):f;return `https://cards.scryfall.io/${v}/${b?'back':'front'}/${id[0]}/${id[1]}/${id}.jpg`;}return `https://api.scryfall.com/cards/named?exact=${encodeURIComponent(name)}&format=image&version=${v}`;}
+function artImg(name,v){if(name in TOK||ARTFAIL.has(name+v))return'';const p=printId(name);return `<img class="ai" alt="" loading="lazy" decoding="async" data-art="${esc(name+v)}" data-n="${esc(name)}" data-v="${v}"${p?' data-p="1"':''} src="${artURL(name,v)}">`;}
 document.addEventListener('error',e=>{const t=e.target;if(!(t&&t.tagName==='IMG'&&t.dataset.art))return;const n=+(t.dataset.try||0);
   if(n<3){t.dataset.try=n+1;const s=t.src.replace(/[?&]r=\d+$/,'');setTimeout(()=>{if(t.isConnected)t.src=s+(s.includes('?')?'&':'?')+'r='+(n+1);},800*(n+1)+Math.random()*700);return;}
+  if(t.dataset.p&&t.dataset.n){delete t.dataset.p;t.dataset.try=0;t.src=artURL(t.dataset.n,t.dataset.v,true);return;}
   if(!t.dataset.fb&&t.dataset.n){t.dataset.fb='1';t.dataset.try=0;const k=ARTSET;ARTSET=k==='best'?'first':'best';const s=artURL(t.dataset.n,t.dataset.v);ARTSET=k;if(s!==t.src){t.src=s;return;}}
   ARTFAIL.add(t.dataset.art);t.remove();},true);
 function miniText(d){return d.text.split('\n').map(l=>`<p>${pips(l.replace(/\s*\([^)]*\)/g,''))}</p>`).join('');}
-function bigCard(name,q){const d=DB[name]||TOK[name];if(!d)return'';
+function bigCard(name,q){const prev=ART_CARD;ART_CARD=q?q.card:null;try{return bigCard0(name,q);}finally{ART_CARD=prev;}}
+function bigCard0(name,q){const d=DB[name]||TOK[name];if(!d)return'';
   const st=[];if(q){if(q.tapped)st.push('Tapped');if(q.dmg)st.push(`${q.dmg} damage`);if(q.counters.charge!==undefined)st.push(`${q.counters.charge} charge counter${q.counters.charge===1?'':'s'}`);
     if(isCreature(q)&&!q.sts&&!hasKw(q,'haste'))st.push('Summoning sick');if(q.haste||q.eot.haste)st.push('Has haste');if(q.eot.p)st.push(`+${q.eot.p}/+0 until end of turn`);if(heraldBonus(q))st.push(`+${heraldBonus(q)}/+${heraldBonus(q)} from It That Heralds the End`);
     if(q.imprint)st.push(`Imprinted: ${q.imprint.name}`);if(q.chosenType)st.push(`Chosen type: ${q.chosenType}`);st.push(`Controller: ${isHuman(q.ctl)?'you':'opponent'}`);}
@@ -2910,7 +2935,7 @@ function parseList(text){const main=new Map();const unknown=new Map();const side
     if(/^(sideboard|sb)\s*:?$/i.test(l)){side=true;continue;}if(/^(deck|main ?deck|companion|commander|about|name .*)$/i.test(l))continue;
     let sb=false;if(/^sb:\s*/i.test(l)){sb=true;l=l.replace(/^sb:\s*/i,'');}
     const m=l.match(/^(\d+)\s*x?\s+(.+)$/i);let n=1,name=l;if(m){n=+m[1];name=m[2];}
-    name=name.replace(/\s*\([A-Z0-9]{2,6}\)\s*[\w-]*\s*$/,'').replace(/\s*\*[A-Z]+\*\s*$/,'').trim();
+    name=name.replace(/\s*\[[a-z]{2,3}\]\s*$/i,'').replace(/\s*\*[A-Z]+\*\s*$/,'').replace(/\s*\([A-Za-z0-9]{2,6}\)\s*[\w★-]*\s*$/,'').trim();
     const key=name.toLowerCase().replace(/[’`]/g,"'");const real=LOWER[key]||LOWER[NKEY(key)]||LOWER[NKEY(key.split(/\s*\/\/?\s*/)[0])];
     if(side||sb){if(real)sideM.set(real,(sideM.get(real)||0)+n);else sideU.set(name,(sideU.get(name)||0)+n);continue;}
     if(real)main.set(real,(main.get(real)||0)+n);else unknown.set(name,(unknown.get(name)||0)+n);}
@@ -2922,7 +2947,7 @@ function parseList(text){const main=new Map();const unknown=new Map();const side
 let chosenDeck='sns';
 function allDecks(){return[...PRESETS,...(store().decks||[])];}
 function renderSetup(){const decks=allDecks();
-  const tile=(d,nm,on,sub,del)=>`<label class="deck${on?' on':''}"><input type="radio" name="${nm}" value="${esc(d.id)}" ${on?'checked':''}><span class="dart">${artImg(sigOf(d),'art_crop')}</span><span class="dtx"><b>${esc(d.name)}</b><small>${esc(sub)}</small></span>${del?`<button class="btn ghost del" data-del="${esc(d.id)}" aria-label="Delete ${esc(d.name)}">Delete</button>`:''}</label>`;
+  const tile=(d,nm,on,sub,del)=>`<label class="deck${on?' on':''}"><input type="radio" name="${nm}" value="${esc(d.id)}" ${on?'checked':''}><span class="dart">${(()=>{const s=sigOf(d);const prev=ART_CARD;ART_CARD={name:s,print:d.prints&&d.prints[s]?d.prints[s][0]:undefined};try{return artImg(s,'art_crop');}finally{ART_CARD=prev;}})()}</span><span class="dtx"><b>${esc(d.name)}</b><small>${esc(sub)}</small></span>${del?`<button class="btn ghost del" data-del="${esc(d.id)}" aria-label="Delete ${esc(d.name)}">Delete</button>`:''}</label>`;
   $('#deckList').innerHTML=decks.map(d=>tile(d,'deck',chosenDeck===d.id,`${d.source||'Imported deck'} · ${d.cards.reduce((a,c)=>a+c[1],0)} cards`,d.custom)).join('');
   $('#aiList').innerHTML=`<label class="deck rnd${chosenAI==='random'?' on':''}"><input type="radio" name="aideck" value="random" ${chosenAI==='random'?'checked':''}><span class="dart"><span class="qm">?</span></span><span class="dtx"><b>Random opponent</b><small>Any of ${AI_CHOICES.length} meta decks, hidden until the game ends</small></span></label>`+AI_CHOICES.map(id=>{const d=PRESETS.find(x=>x.id===id);return tile(d,'aideck',chosenAI===id,'AI pilot · '+d.source,false);}).join('');
   $('#modeList').innerHTML=[['single','Single game','One game, then play again'],['bo3','Best of three','Sideboard between games; the loser chooses play or draw']].map(([v,l,s])=>`<label class="mode${chosenMode===v?' on':''}"><input type="radio" name="mode" value="${v}" ${chosenMode===v?'checked':''}><b>${l}</b><small>${s}</small></label>`).join('');
@@ -2940,8 +2965,12 @@ let chosenAI='random';try{chosenAI=localStorage.getItem('ld_ai')||'random';}catc
 function startMatch(){newMatch();}
 function initSetup(){renderSetup();
   $('#importText').addEventListener('input',checkImport);
-  $('#saveDeck').addEventListener('click',()=>{const r=checkImport();if(!r||r.unknown.length||r.errs.length)return;const name=$('#importName').value.trim()||'Imported deck';
-    const id='u'+Date.now();const s=store();save({decks:[...(s.decks||[]),{id,name,custom:1,source:'Imported',cards:r.cards,side:r.side}]});chosenDeck=id;$('#importText').value='';checkImport();renderSetup();toast(`Saved ${name}`);});
+  $('#saveDeck').addEventListener('click',async()=>{const r=checkImport();if(!r||r.unknown.length||r.errs.length)return;const name=$('#importName').value.trim()||'Imported deck';
+    const btn=$('#saveDeck');btn.disabled=true;const was=btn.textContent;btn.textContent='Saving…';let prints={};
+    try{prints=typeof resolvePrints==='function'?await resolvePrints($('#importText').value):{};}catch(e){prints={};}
+    btn.textContent=was;
+    const id='u'+Date.now();const s=store();const deck={id,name,custom:1,source:Object.keys(prints).length?'Imported with your printings':'Imported',cards:r.cards,side:r.side};if(Object.keys(prints).length)deck.prints=prints;
+    save({decks:[...(s.decks||[]),deck]});chosenDeck=id;$('#importText').value='';if(typeof clearPhotoReview==='function')clearPhotoReview();checkImport();renderSetup();toast(`Saved ${name}`);});
   $('#start').addEventListener('click',startMatch);
   const sp=$('#speed');sp.checked=!!store().fast;sp.addEventListener('change',()=>{save({fast:sp.checked});if(G)G.fast=sp.checked;});
   const rb=$('#realBtn');const setRB=()=>{rb.textContent='Card style: '+(REAL?'Real':'Frame');};setRB();
@@ -3016,7 +3045,7 @@ function startGame(){MATCH.game++;hidePost();$('#sbView').hidden=true;
   $('#setup').hidden=true;$('#game').hidden=false;document.body.classList.add('ingame');$('#log').innerHTML='';lastLogLen=0;closeMenu();
   const hide=MATCH.hidden&&!MATCH.revealed;
   SIGS=[sigOf(MATCH.you),hide?null:sigOf(MATCH.ai)];FX={life:null,turn:0,active:-1};FLY.state=null;FLY.ready=false;FLY.armed=false;FLY.hide.clear();SEENP.clear();$('#fly').innerHTML='';$('#banner').className='';document.body.classList.remove('logopen');
-  newGame({name:MATCH.you.name,cards:MATCH.youCur.cards,id:MATCH.you.id},{name:hide?'Unknown deck':MATCH.ai.name,cards:MATCH.aiCur.cards,id:MATCH.ai.id},{chooser});
+  HUMAN_PRINTS=MATCH.you.prints||{};newGame({name:MATCH.you.name,cards:MATCH.youCur.cards,id:MATCH.you.id,prints:MATCH.you.prints},{name:hide?'Unknown deck':MATCH.ai.name,cards:MATCH.aiCur.cards,id:MATCH.ai.id},{chooser});
   if(MATCH.bo3)log(`— Game ${MATCH.game} of best of three · match ${MATCH.score[0]}–${MATCH.score[1]} —`,'turn');
   if(swaps&&swaps.length)log(`The opponent sideboarded (${swaps.length} change${swaps.length>1?'s':''})`);
   const s=store();if(s.stops){G.stops={me:new Set(s.stops.me),op:new Set(s.stops.op)};}G.fast=!!s.fast;
@@ -3081,6 +3110,112 @@ document.addEventListener('change',e=>{if(e.target.id==='soundChk'){SFX.set(e.ta
 initSetup();
 (function initMatch(){const sc=$('#soundChk');if(sc)sc.checked=SFX.isOn();
   $('#newGame').addEventListener('click',()=>{if(G&&!G.over&&MATCH){/* leaving mid-game */}leaveGame();},true);})();
+
+// ===================== Read a paper deck from photos, and keep exact printings =====================
+const LANGS={en:'English',ja:'Japanese',de:'German',fr:'French',it:'Italian',es:'Spanish',pt:'Portuguese',ru:'Russian',ko:'Korean',zhs:'Chinese (simplified)',zht:'Chinese (traditional)',ph:'Phyrexian'};
+const PHOTO={sample:null,key:null,maxImages:8,rows:[],net:null};
+let PENDING_PRINTS={};
+try{PHOTO.key=localStorage.getItem('ld_akey')||null;}catch(e){}
+const pEl=id=>document.getElementById(id);
+function photoStatus(t,bad){const s=pEl('photoStatus');if(!s)return;s.textContent=t||'';s.className='lede small'+(bad?' bad':'');}
+function photoUI(){const b=pEl('photoBtn'),k=pEl('keyBox');if(!b)return;b.hidden=!(PHOTO.sample||PHOTO.key);if(k)k.hidden=!!PHOTO.sample;
+  if(PHOTO.key&&pEl('apiKey'))pEl('apiKey').placeholder='Key saved in this browser';}
+// does this page reach Scryfall's API? (the GitHub Pages copy does; the Claude-hosted copy can't)
+async function canReachScryfall(){if(PHOTO.net!==null)return PHOTO.net;try{const r=await fetch('https://api.scryfall.com/sets/ema',{cache:'force-cache'});PHOTO.net=r.ok;}catch(e){PHOTO.net=false;}return PHOTO.net;}
+(async()=>{try{if(window.claude&&claude.use){const s=await claude.use('sample');if(s){const lim=await s.limits().catch(()=>null);if(lim&&lim.images){PHOTO.sample=s;PHOTO.maxImages=lim.images.maxCount||8;}}}}catch(e){}photoUI();})();
+photoUI();
+
+async function shrink(file){try{const bmp=await createImageBitmap(file);const k=Math.min(1,1600/Math.max(bmp.width,bmp.height));const c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);
+  c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);return await new Promise(r=>c.toBlob(r,'image/jpeg',0.88));}catch(e){return file;}}
+const b64=blob=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=rej;r.readAsDataURL(blob);});
+
+const PHOTO_PROMPT=`These photos show a player's paper Magic: The Gathering deck (Legacy format). Identify every card you can see.
+For each distinct printing give:
+- "name": the card's official English Oracle name, even when it is printed in another language (for a double-faced card, its front face).
+- "count": how many copies of that printing appear across all the photos. Count each physical card once even if it shows in two photos; count every card in a fanned or stacked pile.
+- "lang": the printed language as a Scryfall code: en, ja, de, fr, it, es, pt, ru, ko, zhs, zht.
+- "set": the set code in lowercase as Scryfall uses it (read it from the collector line at the bottom, or identify it from the set symbol and frame); "" if you can't tell.
+- "number": the collector number if it is legible, else "".
+- "foil": true if the card is visibly foil.
+- "sure": "high", "medium" or "low" for how sure you are of the name and printing.
+Put cards in "side" only when the photos clearly separate a sideboard; everything else goes in "main".
+Reply with only JSON like {"main":[{"name":"Force of Will","count":4,"lang":"ja","set":"ema","number":"49","foil":false,"sure":"high"}],"side":[]}`;
+
+async function readPhotos(blobs){
+  if(PHOTO.sample)return await PHOTO.sample.json(PHOTO_PROMPT,{images:blobs,modelTier:'complex'});
+  const content=[];for(const b of blobs)content.push({type:'image',source:{type:'base64',media_type:'image/jpeg',data:await b64(b)}});
+  content.push({type:'text',text:PHOTO_PROMPT});
+  const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':PHOTO.key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+    body:JSON.stringify({model:'claude-sonnet-5-5',max_tokens:8000,messages:[{role:'user',content}]})});
+  if(!r.ok){let m='';try{m=(await r.json()).error.message;}catch(e){}throw{code:'api',message:`Anthropic API error ${r.status}${m?': '+m:''}`};}
+  const j=await r.json();const txt=(j.content||[]).filter(c=>c.type==='text').map(c=>c.text).join('');const s=txt.indexOf('{'),e=txt.lastIndexOf('}');if(s<0)throw{code:'invalid_json',message:'No JSON in the reply'};return JSON.parse(txt.slice(s,e+1));}
+
+// ---- Scryfall printing lookups (only where the page can reach api.scryfall.com) ----
+const SFQ=new Map();let sfLast=0;
+async function sf(url){if(SFQ.has(url))return SFQ.get(url);const wait=Math.max(0,sfLast+110-Date.now());sfLast=Date.now()+wait;if(wait)await new Promise(r=>setTimeout(r,wait));
+  const p=fetch(url).then(r=>r.ok?r.json():null).catch(()=>null);SFQ.set(url,p);return p;}
+const imgOf=c=>(c.image_uris&&c.image_uris.small)||(c.card_faces&&c.card_faces[0].image_uris&&c.card_faces[0].image_uris.small)||'';
+async function printingsFor(name,lang){const q=encodeURIComponent(`!"${name}" game:paper`);const out=[];
+  for(const l of [...new Set([lang||'en','en'])]){const j=await sf(`https://api.scryfall.com/cards/search?q=${q}+lang:${l}&unique=prints&include_multilingual=true&order=released&dir=desc`);
+    if(j&&j.data)for(const c of j.data)if(c.image_status!=='missing'&&!out.some(o=>o.id===c.id))out.push({id:c.id,set:c.set,setName:c.set_name,num:c.collector_number,lang:c.lang,img:imgOf(c)});}
+  return out;}
+async function exactPrint(name,set,num,lang){if(set&&num){for(const l of [lang||'en','en']){const c=await sf(`https://api.scryfall.com/cards/${encodeURIComponent(set)}/${encodeURIComponent(num)}/${l}`);if(c&&c.id)return c.id;}}
+  if(set){const j=await sf(`https://api.scryfall.com/cards/search?q=${encodeURIComponent(`!"${name}" set:${set}`)}+lang:${lang||'en'}&unique=prints&include_multilingual=true`);if(j&&j.data&&j.data[0])return j.data[0].id;}
+  if(lang&&lang!=='en'){const j=await sf(`https://api.scryfall.com/cards/search?q=${encodeURIComponent(`!"${name}"`)}+lang:${lang}&unique=prints&include_multilingual=true&order=released&dir=desc`);if(j&&j.data&&j.data[0])return j.data[0].id;}
+  return null;}
+
+// ---- review screen ----
+function realName(n){const k=NKEY(String(n||''));return LOWER[k]||LOWER[NKEY(k.split(/\s*\/\/?\s*/)[0])]||null;}
+function rowLine(r){const set=r.pick?r.cands.find(c=>c.id===r.pick):null;const s=set?set.set:r.set,num=set?set.num:r.number,lang=set?set.lang:r.lang;
+  return `${r.count} ${r.real||r.name}${s?` (${String(s).toUpperCase()})${num?' '+num:''}`:''}${lang&&lang!=='en'?` [${lang}]`:''}`;}
+function renderReview(){const box=pEl('printReview');if(!box)return;if(!PHOTO.rows.length){box.innerHTML='';return;}
+  const row=(r,i)=>{const c=r.cands.find(x=>x.id===r.pick);const opts=r.cands.slice(0,80).map(x=>`<option value="${esc(x.id)}"${x.id===r.pick?' selected':''}>${esc(x.setName)} (${esc(x.set.toUpperCase())}) #${esc(x.num)} · ${esc(LANGS[x.lang]||x.lang)}</option>`).join('');
+    return `<div class="pr">${c&&c.img?`<img src="${esc(c.img)}" alt="">`:'<span></span>'}<input type="number" min="0" max="60" value="${r.count}" data-rc="${i}" aria-label="Copies">
+      <div><b>${esc(r.real||r.name)}${r.side?' <small>(sideboard)</small>':''}</b>${r.real?'':'<span class="warn"> — not in the game yet</span>'}${r.sure==='low'?'<span class="warn"> — check this one</span>':''}
+      ${r.cands.length?`<select data-rs="${i}" aria-label="Printing">${opts}</select>`:`<small>${esc([r.set&&r.set.toUpperCase(),r.number&&'#'+r.number,LANGS[r.lang]||r.lang].filter(Boolean).join(' · '))}</small>`}</div></div>`;};
+  box.innerHTML=PHOTO.rows.map(row).join('')+`<div class="acts"><button class="btn prim" id="photoUse" type="button">Use this list</button><button class="btn" id="photoCopy" type="button">Copy list</button><button class="btn" id="photoClear" type="button">Discard</button></div>`;}
+function clearPhotoReview(){PHOTO.rows=[];PENDING_PRINTS={};renderReview();photoStatus('');}
+function reviewText(){const main=PHOTO.rows.filter(r=>!r.side&&r.count>0).map(rowLine),side=PHOTO.rows.filter(r=>r.side&&r.count>0).map(rowLine);return main.join('\n')+(side.length?'\n\nSideboard\n'+side.join('\n'):'');}
+
+document.addEventListener('click',async e=>{const t=e.target;
+  if(t.closest('#photoBtn')){pEl('photoFile').click();return;}
+  if(t.closest('#keySave')){const v=pEl('apiKey').value.trim();if(!v)return;try{localStorage.setItem('ld_akey',v);}catch(x){}PHOTO.key=v;pEl('apiKey').value='';photoUI();toast('Key saved in this browser');return;}
+  if(t.closest('#keyClear')){try{localStorage.removeItem('ld_akey');}catch(x){}PHOTO.key=null;photoUI();toast('Key removed');return;}
+  if(t.closest('#photoClear')){clearPhotoReview();return;}
+  if(t.closest('#photoCopy')){try{await navigator.clipboard.writeText(reviewText());toast('List copied');}catch(x){toast('Copy failed — select the list in the box instead');pEl('importText').value=reviewText();}return;}
+  if(t.closest('#photoUse')){PENDING_PRINTS={};for(const r of PHOTO.rows){if(!r.real||!r.pick||r.count<=0)continue;(PENDING_PRINTS[r.real]=PENDING_PRINTS[r.real]||[]).push(...Array(r.count).fill(r.pick));}
+    pEl('importText').value=reviewText();checkImport();pEl('importText').scrollIntoView({block:'center',behavior:'smooth'});toast('List added — name it and save');return;}});
+document.addEventListener('change',async e=>{const t=e.target;
+  if(t.id==='photoFile'){const files=[...t.files].slice(0,PHOTO.maxImages);t.value='';if(!files.length)return;
+    const btn=pEl('photoBtn');btn.disabled=true;photoStatus(`Reading ${files.length} photo${files.length>1?'s':''}… this can take a minute.`);
+    try{const blobs=[];for(const f of files)blobs.push(await shrink(f));const res=await readPhotos(blobs);
+      const list=[...(res.main||[]).map(x=>({...x,side:false})),...(res.side||[]).map(x=>({...x,side:true}))].filter(x=>x&&x.name);
+      if(!list.length){photoStatus('No cards were found in those photos. Try brighter, flatter photos with fewer cards each.',true);return;}
+      PHOTO.rows=list.map(x=>({name:String(x.name),real:realName(x.name),count:Math.max(1,Math.min(60,parseInt(x.count)||1)),lang:String(x.lang||'en').toLowerCase(),set:String(x.set||'').toLowerCase(),number:String(x.number||''),side:!!x.side,sure:x.sure||'medium',cands:[],pick:null}));
+      renderReview();
+      if(await canReachScryfall()){photoStatus('Matching printings…');let n=0;
+        for(const r of PHOTO.rows){r.cands=await printingsFor(r.real||r.name,r.lang);const m=r.cands.find(c=>c.set===r.set&&c.num===r.number&&c.lang===r.lang)||r.cands.find(c=>c.set===r.set&&c.lang===r.lang)||r.cands.find(c=>c.set===r.set)||r.cands.find(c=>c.lang===r.lang)||r.cands[0];r.pick=m?m.id:null;if(++n%4===0)renderReview();}
+        renderReview();}
+      const miss=PHOTO.rows.filter(r=>!r.real).length;
+      photoStatus(`Found ${PHOTO.rows.reduce((a,r)=>a+r.count,0)} cards. Check each one${PHOTO.net?' and its printing':''}, then press Use this list.${miss?` ${miss} card${miss>1?'s are':' is'} not in the game yet.`:''}${PHOTO.net?'':' Card art and printings show when you paste this list into the game’s website.'}`);}
+    catch(err){const c=err&&err.code;photoStatus(c==='not_granted'?'Reading photos needs your permission to use Claude.':c==='rate_limited'?'Too many requests just now. Try again in a minute.':c==='image_rejected'?'One of those images couldn’t be read. Try JPEG or PNG photos.':c==='invalid_json'?'Claude’s answer couldn’t be read. Try again with fewer cards per photo.':(err&&err.message)?String(err.message):'Reading the photos failed. Try again.',true);}
+    finally{btn.disabled=false;}return;}
+  const rc=t.dataset&&t.dataset.rc;if(rc!==undefined){PHOTO.rows[+rc].count=Math.max(0,parseInt(t.value)||0);return;}
+  const rs=t.dataset&&t.dataset.rs;if(rs!==undefined){PHOTO.rows[+rs].pick=t.value;renderReview();return;}});
+
+// ---- turn "4 Force of Will (EMA) 49 [ja]" lines into printing ids when a deck is saved ----
+function printLines(text){const out=[];let side=false;for(let raw of String(text).split(/\r?\n/)){let l=raw.trim();if(!l)continue;if(/^(sideboard|sb)\s*:?$/i.test(l)){side=true;continue;}
+  const m=l.match(/^(?:sb:\s*)?(\d+)\s*x?\s+(.+)$/i);if(!m)continue;let rest=m[2];let lang='en',set='',num='';
+  const lm=rest.match(/\s*\[([a-z]{2,3})\]\s*$/i);if(lm){lang=lm[1].toLowerCase();rest=rest.slice(0,lm.index);}
+  const sm=rest.match(/\s*\(([A-Za-z0-9]{2,6})\)\s*([\w★-]*)\s*$/);if(sm){set=sm[1].toLowerCase();num=sm[2]||'';rest=rest.slice(0,sm.index);}
+  const real=realName(rest.trim());if(real&&(set||lang!=='en'))out.push({real,count:+m[1],set,num,lang});}return out;}
+async function resolvePrints(text){const prints={};const lines=printLines(text);if(!lines.length)return prints;
+  const pend=JSON.parse(JSON.stringify(PENDING_PRINTS));const net=await canReachScryfall();
+  for(const L of lines){let ids=[];const p=pend[L.real];if(p&&p.length)ids=p.splice(0,L.count);
+    if(ids.length<L.count&&net){const id=await exactPrint(L.real,L.set,L.num,L.lang);if(id)while(ids.length<L.count)ids.push(id);}
+    if(ids.length)(prints[L.real]=prints[L.real]||[]).push(...ids);}
+  return prints;}
+function setPhotoRows(r){PHOTO.rows=r;renderReview();}function pendingPrints(){return PENDING_PRINTS;}
 
 }
 </script>
