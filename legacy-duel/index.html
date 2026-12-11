@@ -62,7 +62,7 @@ body.ingame .mi.danger{margin-bottom:4px;border-bottom:1px solid var(--line);bor
    <label class="mi"><input type="checkbox" id="soundChk" checked> Sound effects</label>
    <button class="mi" id="logBtn">Game log</button>
    <button class="mi" id="realBtn" title="Switch between real card scans and the text frame">Card style: Real</button>
-   <button class="mi" id="artBtn" title="Collector favourites: the most sought-after art for each card. Original: art from the card's first printing.">Card art: Collector favourites</button><button class="mi" id="foilBtn" title="Holographic foil shine on every card">Foil cards: Off</button><button class="mi" id="layoutBtn" title="Switch between the desktop and mobile layouts">Layout: Auto</button><button class="mi" id="fs">Full screen</button>
+   <button class="mi" id="warnBtn" title="Ask before you target your own things with something harmful, or end your turn without playing a land">Misclick warnings: On</button><button class="mi" id="artBtn" title="Collector favourites: the most sought-after art for each card. Original: art from the card's first printing.">Card art: Collector favourites</button><button class="mi" id="foilBtn" title="Holographic foil shine on every card">Foil cards: Off</button><button class="mi" id="layoutBtn" title="Switch between the desktop and mobile layouts">Layout: Auto</button><button class="mi" id="fs">Full screen</button>
    <button class="mi" id="newGame">Leave to deck select</button>
   </div></div></header>
 
@@ -749,7 +749,17 @@ function tg(it,i){const s=it.tspecs&&it.tspecs[i];if(!s)return[];const legal=leg
 const T1=(it,i)=>tg(it,i)[0]||null;
 function allTargetsIllegal(it){if(!it.tspecs||!it.tspecs.length)return false;let any=false;
   for(let i=0;i<it.tspecs.length;i++){const arr=it.targets[i]||[];if(arr.length)any=true;if(tg(it,i).some(Boolean))return false;}return any;}
-async function humanTargets(p,it,specs,cancellable){it.tspecs=specs;it.targets=[];
+// ---- misclick guard: warn before pointing a harmful effect at your own things ----
+const HARM=/\b(destroy|exile|deals?\b|damage|discards?|counter target|tap target|stun|sacrifice|loses? \d+ life|gets? -\d|returns? .*to (its|their) owner'?s hand|return (up to one )?target .*to (its|their) owner'?s hand|put .* on the bottom)/i;
+const HARM_OK=/\b(until|return (that|it|those) card|you control: attach|equip|reconfigure|copy of target)/i;
+function harmText(it){const d=it.def||(it.card&&DEF(it.card));if(it.kind==='spell'&&d){if(d.spell&&d.spell.modes&&it.modes&&it.modes.length)return it.modes.map(m=>d.spell.modes[m].label).join('. ');return d.text||'';}return it.label||'';}
+function misclickWarning(p,it){if(!HOOKS.warnMisclicks||!HOOKS.warnMisclicks())return null;const txt=harmText(it);if(!HARM.test(txt)||HARM_OK.test(txt))return null;
+  const mine=[];for(const r of (it.targets||[]).flat()){if(!r)continue;if(r.k==='player'&&r.i===p)mine.push('yourself');else if(r.k==='perm'){const q=byId(r.id);if(q&&q.ctl===p)mine.push(NM(q));}else if(r.k==='stack'){const x=G.stack.find(s=>s.id===r.id);if(x&&x.controller===p)mine.push(x.kind==='spell'?`your own ${NM(x.card)}`:'your own ability');}}
+  if(!mine.length)return null;return `${NM(it.card||it.source)} is about to hit ${mine.join(', ')}. That looks like it could be a misclick.`;}
+async function humanTargets(p,it,specs,cancellable){for(;;){if(!await humanTargets1(p,it,specs,cancellable))return false;const w=misclickWarning(p,it);if(!w)return true;
+  const go=await HOOKS.ui.choose({title:'Are you sure?',text:w,card:it.card||(it.source&&it.source.card)||null,options:[{label:'Yes, do it',value:true},{label:cancellable?'No, cancel':'No, choose again',value:false}]});
+  if(go)return true;if(cancellable)return false;}}
+async function humanTargets1(p,it,specs,cancellable){it.tspecs=specs;it.targets=[];
   for(let i=0;i<specs.length;i++){const s=specs[i];const min=s.min??1,max=s.max??1;const legal=legalTargets(s,it);
     if(legal.length<min){if(cancellable)HOOKS.toast(`No legal target for ${s.label}`);return false;}
     const chosen=[];
@@ -2588,7 +2598,8 @@ function cardHTML(x,o={}){const q=x.card?x:null;const c=q?q.card:x;const d=DEF(q
     <div class="art">${glyph(d)}${REAL?'':artImg(d.name,'art_crop')}</div><div class="tl">${esc(typeLine(d))}</div>${d.supers.includes('Basic')?'':`<div class="tx">${miniText(d)}</div>`}${REAL?artImg(d.name,'normal').replace('class="ai"','class="full"'):''}${pt}${badges.length?`<div class="bds">${badges.join('')}</div>`:''}${FOILFX()}</div></div>`;}
 let REAL=true;try{REAL=localStorage.getItem('ld_real')!=='0';}catch(e){}
 const ARTFAIL=new Set();
-let ARTSET='best',FOIL=false;try{ARTSET=localStorage.getItem('ld_art')||'best';FOIL=localStorage.getItem('ld_foil')==='1';}catch(e){}
+let ARTSET='best',FOIL=false,WARN=true;try{ARTSET=localStorage.getItem('ld_art')||'best';FOIL=localStorage.getItem('ld_foil')==='1';WARN=localStorage.getItem('ld_warn')!=='0';}catch(e){}
+HOOKS.warnMisclicks=()=>WARN;
 const FOILFX=()=>FOIL?'<i class="foilfx"></i>':'';
 function artURL(name,v){const f=(ARTSET==='best'&&BEST[name])||FIRST[name];if(f){const b=f[0]==='B',id=b?f.slice(1):f;return `https://cards.scryfall.io/${v}/${b?'back':'front'}/${id[0]}/${id[1]}/${id}.jpg`;}return `https://api.scryfall.com/cards/named?exact=${encodeURIComponent(name)}&format=image&version=${v}`;}
 function artImg(name,v){if(name in TOK||ARTFAIL.has(name+v))return'';return `<img class="ai" alt="" loading="lazy" decoding="async" data-art="${esc(name+v)}" data-n="${esc(name)}" data-v="${v}" src="${artURL(name,v)}">`;}
@@ -2873,6 +2884,8 @@ document.addEventListener('click',e=>{const t=e.target;
     ui.cards({title:`${isHuman(+i)?'Your':"Opponent's"} ${zn==='gy'?'graveyard':'exile'} · ${cards.length} card${cards.length===1?'':'s'}`,text:`Newest first. ${[...cnt].map(([n,k])=>`${k}× ${n}`).join(' · ')}`,zoneView:1,cards,min:0,max:0,extra:[{label:'Close',value:'close',primary:true}]});return;}
   const s=t.closest('[data-stop]');if(s&&G){const [w,st]=s.dataset.stop.split(':');const set=G.stops[w];set.has(st)?set.delete(st):set.add(st);saveStops();render();return;}
   const a=t.closest('[data-act]');if(a&&G){const v=a.dataset.act;
+    if((v==='pass'||v==='endturn')&&WARN&&!a.dataset.ok&&G.active===0&&(G.step==='main2'||(v==='endturn'&&(G.step==='main1'||G.step==='main2')))&&!G.stack.length&&G.wait&&P(0).hand.some(c=>canPlayLand(0,c))&&!(v==='endturn'&&G.passTurn===G.turnNo)){
+      ui.choose({title:'Are you sure?',text:'You haven\'t played a land this turn and you have one you can play. End your turn anyway?',options:[{label:'Yes, move on',value:true},{label:'No, go back',value:false}]}).then(go=>{if(go){const b=document.querySelector(`[data-act="${v}"]`);if(b){b.dataset.ok='1';b.click();}}});return;}
     SFX.click();if(v==='pass')humanPass();else if(v==='endturn'){if(G.passTurn===G.turnNo){G.passTurn=-1;render();}else{G.passTurn=G.turnNo;humanPass();render();}}
     else if(v==='atk-ok')G.ui.done([...G.ui.sel]);else if(v==='atk-all'){G.ui.sel=new Set(G.ui.cands);render();}
     else if(v==='blk-ok')G.ui.done([...G.ui.pairs.entries()]);return;}
@@ -2938,8 +2951,8 @@ function initSetup(){renderSetup();
 }
 
 
-function artBtns(){const a=$('#artBtn'),f=$('#foilBtn');if(a)a.textContent='Card art: '+(ARTSET==='best'?'Collector favourites':'Original printings');if(f)f.textContent='Foil cards: '+(FOIL?'On':'Off');document.body.classList.toggle('foil',FOIL);}
-document.addEventListener('click',e=>{const a=e.target.closest('#artBtn'),f=e.target.closest('#foilBtn');if(!a&&!f)return;
+function artBtns(){const a=$('#artBtn'),f=$('#foilBtn'),w=$('#warnBtn');if(w)w.textContent='Misclick warnings: '+(WARN?'On':'Off');if(a)a.textContent='Card art: '+(ARTSET==='best'?'Collector favourites':'Original printings');if(f)f.textContent='Foil cards: '+(FOIL?'On':'Off');document.body.classList.toggle('foil',FOIL);}
+document.addEventListener('click',e=>{const wb=e.target.closest('#warnBtn');if(wb){WARN=!WARN;try{localStorage.setItem('ld_warn',WARN?'1':'0');}catch(x){}artBtns();return;}const a=e.target.closest('#artBtn'),f=e.target.closest('#foilBtn');if(!a&&!f)return;
   if(a){ARTSET=ARTSET==='best'?'first':'best';ARTFAIL.clear();try{localStorage.setItem('ld_art',ARTSET);}catch(x){}}
   if(f){FOIL=!FOIL;try{localStorage.setItem('ld_foil',FOIL?'1':'0');}catch(x){}}
   artBtns();document.querySelectorAll('img[data-n]').forEach(i=>{const s=artURL(i.dataset.n,i.dataset.v);if(i.src!==s)i.src=s;});if(G)render();});
