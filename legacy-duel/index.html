@@ -3036,7 +3036,7 @@ try{chosenMode=localStorage.getItem('ld_mode')||'single';}catch(e){}
 function totalOf(list){return list.reduce((a,c)=>a+c[1],0);}
 function newMatch(forceAi){const d=allDecks().find(x=>x.id===chosenDeck)||PRESETS[0];
   const aiId=forceAi||(chosenAI==='random'?AI_CHOICES[Math.floor(Math.random()*AI_CHOICES.length)]:chosenAI);const ai=PRESETS.find(x=>x.id===aiId);
-  MATCH={bo3:chosenMode==='bo3',you:{name:d.name,id:d.id,cards:d.cards.slice(),side:(d.side||[]).slice()},ai,hidden:chosenAI==='random'&&!forceAi,revealed:false,score:[0,0],game:0,results:[],lastWinner:null,recorded:0};
+  MATCH={bo3:chosenMode==='bo3',you:{name:d.name,id:d.id,prints:d.prints||null,cards:d.cards.slice(),side:(d.side||[]).slice()},ai,hidden:chosenAI==='random'&&!forceAi,revealed:false,score:[0,0],game:0,results:[],lastWinner:null,recorded:0};
   MATCH.youCur={cards:MATCH.you.cards.map(c=>c.slice()),side:MATCH.you.side.map(c=>c.slice())};MATCH.aiCur={cards:ai.cards.slice(),side:(ai.side||[]).slice()};
   SFX.unlock();startGame();}
 function startGame(){MATCH.game++;hidePost();$('#sbView').hidden=true;
