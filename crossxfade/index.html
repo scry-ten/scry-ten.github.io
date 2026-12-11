@@ -40,12 +40,12 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .top{background:var(--panel);border-bottom:1px solid var(--line)}
 .top .wrap{display:flex;flex-wrap:wrap;gap:16px 28px;align-items:center;justify-content:space-between}
 .brand{display:flex;align-items:center;gap:14px}
-.brand svg{width:64px;height:64px;flex:none}
+.logo{position:relative;width:64px;height:64px;flex:none}.logo svg{position:absolute;inset:0;width:100%;height:100%}
+.logo .disc{will-change:transform;border-radius:50%;box-shadow:0 3px 8px rgba(0,0,0,.25)}
 .brand h1{font-size:clamp(30px,4.4vw,46px);letter-spacing:-.01em}
 .brand h1 .x{color:var(--b);font-stretch:80%;font-weight:600;margin:0 .02em}
 .brand p{margin:2px 0 0;font-size:14px;color:var(--dim)}
-#disc{transform-origin:50px 50px}
-body.playing #disc{animation:spin 1.8s linear infinite}
+body.playing .logo .disc{animation:spin 1.8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 .ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
 .ctl label{display:grid;gap:3px;font-size:13px;color:var(--dim)}
@@ -60,25 +60,26 @@ body.playing #disc{animation:spin 1.8s linear infinite}
 <header class="top band" style="padding-block:18px">
  <div class="wrap">
   <div class="brand">
-   <svg viewBox="0 0 100 100" aria-hidden="true">
-    <defs>
-     <radialGradient id="vg" cx="42%" cy="38%" r="70%"><stop offset="0" stop-color="#3a3f4b"/><stop offset=".55" stop-color="#16181e"/><stop offset="1" stop-color="#050608"/></radialGradient>
-     <linearGradient id="lb" x1="0" x2="1"><stop offset="0" stop-color="#2f7bff"/><stop offset="1" stop-color="#ff6a2b"/></linearGradient>
-    </defs>
-    <circle cx="50" cy="52" r="46" fill="#000" opacity=".18"/>
-    <g id="disc">
-     <circle cx="50" cy="50" r="46" fill="url(#vg)"/>
-     <g fill="none" stroke="#fff" stroke-opacity=".09"><circle cx="50" cy="50" r="40"/><circle cx="50" cy="50" r="35"/><circle cx="50" cy="50" r="30"/><circle cx="50" cy="50" r="25"/></g>
-     <path d="M20 26 A40 40 0 0 1 50 10" stroke="#fff" stroke-opacity=".35" stroke-width="2.5" fill="none" stroke-linecap="round"/>
-     <circle cx="50" cy="50" r="17" fill="url(#lb)"/>
+   <div class="logo" aria-hidden="true">
+    <svg class="disc" viewBox="0 0 100 100">
+     <defs>
+      <radialGradient id="vg" cx="42%" cy="38%" r="70%"><stop offset="0" stop-color="#3a3f4b"/><stop offset=".55" stop-color="#16181e"/><stop offset="1" stop-color="#050608"/></radialGradient>
+      <linearGradient id="lb" x1="0" x2="1"><stop offset="0" stop-color="#2f7bff"/><stop offset="1" stop-color="#ff6a2b"/></linearGradient>
+     </defs>
+     <circle cx="50" cy="50" r="50" fill="url(#vg)"/>
+     <g fill="none" stroke="#fff" stroke-opacity=".09"><circle cx="50" cy="50" r="43"/><circle cx="50" cy="50" r="37"/><circle cx="50" cy="50" r="31"/><circle cx="50" cy="50" r="25"/></g>
+     <path d="M17 24 A43 43 0 0 1 50 7" stroke="#fff" stroke-opacity=".35" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+     <circle cx="50" cy="50" r="18" fill="url(#lb)"/>
      <circle cx="50" cy="50" r="2.4" fill="#111"/>
-    </g>
-    <rect x="8" y="45" width="84" height="10" rx="5" fill="#0b0c10" stroke="#fff" stroke-opacity=".25"/>
-    <rect x="12" y="48.5" width="30" height="3" rx="1.5" fill="#2f7bff"/>
-    <rect x="58" y="48.5" width="30" height="3" rx="1.5" fill="#ff6a2b"/>
-    <rect x="40" y="37" width="20" height="26" rx="4" fill="#f4f5f8" stroke="#0b0c10" stroke-width="1.5"/>
-    <path d="M45 44 L55 56 M55 44 L45 56" stroke="#e5383b" stroke-width="3.2" stroke-linecap="round"/>
-   </svg>
+    </svg>
+    <svg viewBox="0 0 100 100">
+     <rect x="4" y="45" width="92" height="10" rx="5" fill="#0b0c10" stroke="#fff" stroke-opacity=".25"/>
+     <rect x="8" y="48.5" width="32" height="3" rx="1.5" fill="#2f7bff"/>
+     <rect x="60" y="48.5" width="32" height="3" rx="1.5" fill="#ff6a2b"/>
+     <rect x="40" y="37" width="20" height="26" rx="4" fill="#f4f5f8" stroke="#0b0c10" stroke-width="1.5"/>
+     <path d="M45 44 L55 56 M55 44 L45 56" stroke="#e5383b" stroke-width="3.2" stroke-linecap="round"/>
+    </svg>
+   </div>
    <div><h1>CROSS<span class="x">x</span>FADE</h1><p>Drop a playlist. It reads the tracks, builds the set and mixes it.</p></div>
   </div>
   <div class="ctl">
@@ -134,7 +135,7 @@ body.dragging .drop,body.dragging .booth{outline:3px solid var(--a);outline-offs
     <div class="deck idle" id="deckB" style="--c:var(--b)"></div>
    </div>
    <div class="ruler">
-    <div class="rhead"><span id="mixmsg">Ready</span><span class="dim small" id="rulerkey">Next 16 bars · deck A on top, deck B below · thick lines mark 8-bar phrases</span></div>
+    <div class="rhead"><span id="mixmsg">Ready</span><span class="dim small" id="rulerkey">Next 8 bars · kick drums of deck A on top, deck B below · lines mark beats, bars and 8-bar phrases</span></div>
     <div class="fig"><canvas id="ruler"></canvas></div>
    </div>
    <div class="transport">
@@ -210,8 +211,7 @@ tr.nextup td{background:color-mix(in srgb,var(--b) 12%,transparent)}
 
 <div id="toast" role="status" style="position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;display:none;z-index:9;max-width:90vw"></div>
 
-<script>
-{
+<script id="dspsrc">
 //<dsp>
 const PMAJ=[7.239,3.504,3.584,2.844,5.815,4.559,2.448,6.993,3.395,4.556,4.072,4.455];
 const PMIN=[7.003,3.144,4.356,5.406,3.675,4.724,3.399,6.205,3.398,3.662,4.557,3.816];
@@ -242,8 +242,11 @@ async function analyzeSignal(full,low,SR,tick){
  const HW=Math.round(SR*0.02);for(let i=0;i<nF;i++){const a=Math.max(0,i*H-HW),b=Math.min(full.length,i*H+HW);eL[i]=(cL[b]-cL[a])/(b-a);eF[i]=(cF[b]-cF[a])/(b-a)}
  const O=onsetFrom(eL,eF,fps);await tick(.25);
  const b0=coarseTempo(O,fps);await tick(.4);
- let bpm=fineTempo(O,fps,b0,1.2,0.01);if(Math.abs(bpm-Math.round(bpm))<0.08)bpm=Math.round(bpm);bpm=Math.round(bpm*100)/100;
- const beat0=phaseAt(O,fps,bpm);await tick(.55);
+ let bpm=fineTempo(O,fps,b0,1.2,0.01);
+ let beat0=phaseAt(O,fps,bpm),grid={n:0,jit:0};
+ const g=refineGrid(low,SR,bpm,beat0,false);if(g){bpm=g.bpm;beat0=g.beat0;grid={n:g.n,jit:g.jit}}else{if(Math.abs(bpm-Math.round(bpm))<0.05)bpm=Math.round(bpm);bpm=Math.round(bpm*100)/100;beat0=phaseAt(O,fps,bpm)}
+ const kH=32,nk=Math.floor(low.length/kH),kE=new Float32Array(nk);for(let i=0;i<nk;i++){let m=0;const o=i*kH;for(let j=0;j<kH;j++){const v=Math.abs(low[o+j]);if(v>m)m=v}kE[i]=m}
+ await tick(.55);
  // structure envelope ~21.5 fps
  const K=8,n2=Math.floor(nF/K),L2=new Float32Array(n2),F2=new Float32Array(n2);
  for(let j=0;j<n2;j++){let a=0,b=0;for(let k=0;k<K;k++){a+=eL[j*K+k];b+=eF[j*K+k]}L2[j]=a/K;F2[j]=b/K}
@@ -265,8 +268,36 @@ async function analyzeSignal(full,low,SR,tick){
  const bright=hiE/(totE||1),hf=hc/(L2.length||1);
  const energy=Math.max(1,Math.min(10,Math.round(1+9*(0.4*nrm(db,-22,-7)+0.15*nrm(bpm,100,150)+0.2*hf+0.25*nrm(bright,0.01,0.12)))));
  await tick(1);
- return{bpm,beat0,key,keyConf:sc[0]-sc[1],energy,eL:L2,eF:F2,envFps:fps/K,O,ofps:fps,feat:{db,bright,hf}}}
+ return{bpm,beat0,grid,key,keyConf:sc[0]-sc[1],energy,eL:L2,eF:F2,envFps:fps/K,kE,kFps:SR/kH,O,ofps:fps,feat:{db,bright,hf}}}
+function median(a){const s=Float64Array.from(a).sort();return s.length?s[s.length>>1]:0}
+// Lock the grid to kick transients: find each kick's attack (50% rise of a peak-hold envelope), then fit a straight line through them.
+function refineGrid(sig,rate,bpm,beat0,fixB){
+ const n=sig.length,dur=n/rate,dec=Math.exp(-Math.LN2/(0.012*rate));
+ const smp=[];const st=Math.max(1,Math.floor(n/40000));for(let i=0;i<n;i+=st)smp.push(Math.abs(sig[i]));smp.sort((x,y)=>x-y);const g=smp[Math.floor(smp.length*0.97)]||1;
+ const lsq=(P,b)=>{if(fixB)return{a:median(P.map(p=>p[1]-b*p[0])),b};let sk=0,s1=0,skk=0,skt=0;for(const[k,t]of P){sk+=k;s1+=t;skk+=k*k;skt+=k*t}const N=P.length,D=N*skk-sk*sk;if(D<=0)return{a:median(P.map(p=>p[1]-b*p[0])),b};const bb=(N*skt-sk*s1)/D;return{a:(s1-bb*sk)/N,b:bb}};
+ const detect=(a,b,w)=>{const pts=[],K=Math.floor((dur-a)/b);let A=a,B=b;
+  for(let k=0;k<=K;k++){const p=A+B*k,s0=Math.floor((p-w-0.03)*rate),s1=Math.ceil((p+w+0.03)*rate);if(s0<0||s1>=n)continue;
+   const E=new Float32Array(s1-s0);let env=0;for(let i=s0;i<s1;i++){const v=Math.abs(sig[i]);env=v>env?v:env*dec;E[i-s0]=env}
+   const ws=Math.max(0,Math.floor((p-w)*rate)-s0),we=Math.min(E.length,Math.ceil((p+w)*rate)-s0+1);let m=0,mi=-1;for(let i=ws;i<we;i++)if(E[i]>m){m=E[i];mi=i}
+   if(mi<=ws)continue;let base=Infinity,bi=ws;for(let i=ws;i<=mi;i++)if(E[i]<base){base=E[i];bi=i}
+   if(m<0.2*g||m<1.6*base)continue;const th=base+0.5*(m-base);let i=bi;while(i<mi&&E[i]<th)i++;
+   const fr=i>0&&E[i]!==E[i-1]?(th-E[i-1])/(E[i]-E[i-1]):1;pts.push([k,(s0+i-1+fr)/rate,m]);
+   if(pts.length>=24&&pts.length%16===0){const f=lsq(pts,B);if(Math.abs(f.b-b)/b<0.004){A=f.a;B=f.b}}}
+  return pts};
+ const fit=(P,b)=>{for(let it=0;it<5;it++){if(P.length<8)return null;const f=lsq(P,b),res=P.map(([k,t])=>Math.abs(t-(f.a+f.b*k))),md=median(res),Q=P.filter((_,i)=>res[i]<=Math.max(0.003,md*2.5));if(Q.length===P.length||it===4)return{a:f.a,b:f.b,n:Q.length,jit:md};P=Q}};
+ let b=60/bpm,a=beat0;const p0=detect(a,b,0.06),p1=detect(a+b/2,b,0.06),sum=P=>P.reduce((s,x)=>s+x[2],0);
+ let P=p0;if(sum(p1)>sum(p0)*1.3&&p1.length>p0.length*0.8){P=p1;a+=b/2}
+ let F=fit(P,b);if(!F)return null;a=F.a;b=F.b;
+ F=fit(detect(a,b,0.03),b);if(!F)return null;a=F.a;b=F.b;
+ let bp=fixB?bpm:60/b;
+ if(!fixB){if(Math.abs(bp-Math.round(bp))<0.03){bp=Math.round(bp);b=60/bp;const P2=detect(a,b,0.025);if(P2.length>=8)a=median(P2.map(([k,t])=>t-b*k))}else bp=Math.round(bp*1000)/1000}
+ return{bpm:bp,beat0:((a%b)+b)%b,n:F.n,jit:F.jit}}
+if(typeof window==='undefined'&&typeof self!=='undefined'){self.onmessage=async e=>{const d=e.data;if(d.ping){self.postMessage({pong:1});return}
+ try{const r=await analyzeSignal(d.full,d.low,d.SR,async p=>self.postMessage({id:d.id,p}));self.postMessage({id:d.id,res:r},[r.eL.buffer,r.eF.buffer,r.kE.buffer,r.O.buffer])}catch(err){self.postMessage({id:d.id,err:String(err)})}}}
 //</dsp>
+</script>
+<script>
+{
 
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -284,12 +315,20 @@ const toast=m=>{const e=$('#toast');e.textContent=m;e.style.display='block';clea
 const S={bpm:128,trans:16,arc:'peak',sweep:true};
 try{Object.assign(S,JSON.parse(localStorage.getItem('cxf.settings')||'{}'))}catch(e){}
 const saveS=()=>{try{localStorage.setItem('cxf.settings',JSON.stringify(S))}catch(e){}};
-let cache={};try{cache=JSON.parse(localStorage.getItem('cxf.cache.v1')||'{}')}catch(e){}
-const saveCache=()=>{try{localStorage.setItem('cxf.cache.v1',JSON.stringify(cache))}catch(e){const k=Object.keys(cache);k.slice(0,Math.ceil(k.length/2)).forEach(x=>delete cache[x]);try{localStorage.setItem('cxf.cache.v1',JSON.stringify(cache))}catch(e2){}}};
-const q8=a=>{let m=0;for(const v of a)m=Math.max(m,v);m=m||1e-9;const u=new Uint8Array(a.length);for(let i=0;i<a.length;i++)u[i]=Math.round(Math.sqrt(a[i]/m)*255);let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return{m,d:btoa(s)}};
-const dq8=o=>{const s=atob(o.d),a=new Float32Array(s.length);for(let i=0;i<s.length;i++){const v=s.charCodeAt(i)/255;a[i]=v*v*o.m}return a};
+try{localStorage.removeItem('cxf.cache.v1')}catch(e){}
+const DB=(()=>{let p=null;const open=()=>p||(p=new Promise(res=>{try{const r=indexedDB.open('crossxfade',1);r.onupgradeneeded=()=>r.result.createObjectStore('t');r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)}catch(e){res(null)}}));
+ return{get:async k=>{const db=await open();if(!db)return null;return new Promise(res=>{try{const q=db.transaction('t').objectStore('t').get(k);q.onsuccess=()=>res(q.result||null);q.onerror=()=>res(null)}catch(e){res(null)}})},
+  put:async(k,v)=>{const db=await open();if(!db)return;try{db.transaction('t','readwrite').objectStore('t').put(v,k)}catch(e){}}}})();
 const ckey=f=>f.name+'|'+f.size+'|'+f.lastModified;
-function storeTrack(t){if(t.st!=='ready')return;cache[t.ck]={v:1,bpm:t.bpm,beat0:t.beat0,key:t.key,energy:t.energy,dur:t.dur,envFps:t.envFps,eL:t.qL||(t.qL=q8(t.eL)),eF:t.qF||(t.qF=q8(t.eF)),phraseOff:t.phraseOff,pm:!!t.phraseManual,mo:t.mixOutManual??null,at:Date.now()};saveCache()}
+const CFIELDS=['bpm','beat0','grid','key','energy','dur','envFps','eL','eF','kE','kFps','O','ofps','phraseOff','phraseManual','mixOutManual'];
+function storeTrack(t){if(t.st!=='ready')return;const o={v:2,at:Date.now()};for(const k of CFIELDS)o[k]=t[k]??null;DB.put(t.ck,o)}
+/* analysis runs in a background worker so the page never stalls */
+let W=null,wid=0;const wjobs=new Map();
+const workerReady=new Promise(res=>{try{const w=new Worker(URL.createObjectURL(new Blob([document.getElementById('dspsrc').textContent],{type:'text/javascript'})));
+ const tm=setTimeout(()=>res(false),3000);w.onerror=()=>{clearTimeout(tm);res(false)};
+ w.onmessage=e=>{const d=e.data;if(d.pong){clearTimeout(tm);W=w;res(true);return}const j=wjobs.get(d.id);if(!j)return;if(d.p!=null)j.prog(d.p);else{wjobs.delete(d.id);d.err?j.rej(new Error(d.err)):j.res(d.res)}};w.postMessage({ping:1})}catch(e){res(false)}});
+async function runDSP(full,low,SR,prog){if(await workerReady)return new Promise((res,rej)=>{const id=++wid;wjobs.set(id,{res,rej,prog});W.postMessage({id,full,low,SR},[full.buffer,low.buffer])});
+ return analyzeSignal(full,low,SR,async p=>{prog(p);await sleep0()})}
 
 const tracks=[];let uid=0,edId=null;
 
@@ -327,12 +366,14 @@ async function renderDown(buf,SR){const oc=new OfflineAudioContext(2,Math.ceil(b
  s.connect(mono);mono.connect(m,0,0);mono.connect(l1);l1.connect(l2);l2.connect(m,0,1);m.connect(oc.destination);s.start();return oc.startRendering()}
 
 async function analyzeTrack(t){
- const c=cache[t.ck];
- if(c&&c.v===1){Object.assign(t,{bpm:c.bpm,beat0:c.beat0,key:c.key,energy:c.energy,dur:c.dur,envFps:c.envFps,eL:dq8(c.eL),eF:dq8(c.eF),qL:c.eL,qF:c.eF,phraseManual:c.pm,phraseOff:c.phraseOff,mixOutManual:c.mo});derive(t);return}
+ const c=await DB.get(t.ck);
+ if(c&&c.v===2){for(const k of CFIELDS)t[k]=c[k]??t[k];derive(t);return}
  const ab=await t.file.arrayBuffer();t.prog=.05;updRow(t);
  const buf=await ac().decodeAudioData(ab);t.dur=buf.duration;
  let SR=11025,r;try{r=await renderDown(buf,SR)}catch(e){SR=22050;r=await renderDown(buf,SR)}
- const res=await analyzeSignal(r.getChannelData(0),r.getChannelData(1),SR,async p=>{t.prog=p;updRow(t);await sleep0()});
+ const full=new Float32Array(r.getChannelData(0)),low=new Float32Array(r.getChannelData(1));
+ const res=await runDSP(full,low,SR,p=>{t.prog=p;updRow(t)});
+ const bl=60/res.bpm;res.beat0=((res.beat0-0.0055)%bl+bl)%bl; /* undo the low-pass filter's delay so lines sit on the kick attack */
  Object.assign(t,res);derive(t);t.st='ready';storeTrack(t)}
 
 let busy=false;
@@ -416,14 +457,31 @@ let DL=null;try{window.claude?.use?.('downloads').then(x=>{DL=x;updTransport()},
 function loadScript(u){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=u;s.onload=res;s.onerror=rej;document.head.appendChild(s)})}
 async function loadLame(){if(window.lamejs)return;for(const u of['https://cdnjs.cloudflare.com/ajax/libs/lamejs/1.2.1/lame.min.js','https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js']){try{await loadScript(u);if(window.lamejs)return}catch(e){}}throw new Error('encoder')}
 const f2i=f=>{const o=new Int16Array(f.length);for(let i=0;i<f.length;i++){const v=Math.max(-1,Math.min(1,f[i]));o[i]=v<0?v*32768:v*32767}return o};
-async function startRec(){ac();try{await loadLame()}catch(e){toast('The MP3 encoder could not load. Check the internet connection.');return}
- REC.sr=ctx.sampleRate;REC.enc=new lamejs.Mp3Encoder(2,REC.sr,320);REC.chunks=[];REC.bytes=0;REC.samples=0;REC.blob=null;
- const n=ctx.createScriptProcessor(4096,2,2),sink=ctx.createGain();sink.gain.value=0;limiter.connect(n);n.connect(sink);sink.connect(ctx.destination);
- n.onaudioprocess=e=>{if(!REC.on)return;const ib=e.inputBuffer,L=f2i(ib.getChannelData(0)),R=f2i(ib.numberOfChannels>1?ib.getChannelData(1):ib.getChannelData(0));
-  for(let i=0;i<L.length;i+=1152){const m=REC.enc.encodeBuffer(L.subarray(i,i+1152),R.subarray(i,i+1152));if(m.length){REC.chunks.push(new Uint8Array(m.buffer,m.byteOffset,m.length).slice());REC.bytes+=m.length}}REC.samples+=L.length};
- REC.node=n;REC.sink=sink;REC.on=true;try{await ctx.resume()}catch(e){}updTransport()}
-function stopRec(){REC.on=false;try{limiter.disconnect(REC.node);REC.node.disconnect();REC.sink.disconnect()}catch(e){}
- const m=REC.enc.flush();if(m.length)REC.chunks.push(new Uint8Array(m.buffer,m.byteOffset,m.length).slice());REC.blob=new Blob(REC.chunks,{type:'audio/mpeg'});REC.chunks=[];updTransport()}
+const LAME=['https://cdnjs.cloudflare.com/ajax/libs/lamejs/1.2.1/lame.min.js','https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js'];
+/* capture runs on the audio thread, MP3 encoding in a worker: recording never stutters the page */
+const WK="class C extends AudioWorkletProcessor{constructor(){super();this.N=16384;this.L=new Float32Array(this.N);this.R=new Float32Array(this.N);this.n=0;this.port.onmessage=e=>{if(e.data==='flush'){this.out();this.port.postMessage('done')}}}out(){if(this.n){this.port.postMessage([this.L.slice(0,this.n),this.R.slice(0,this.n)]);this.n=0}}process(i){const x=i[0];if(!x||!x.length)return true;const l=x[0],r=x[1]||x[0];if(this.n+l.length>this.N)this.out();this.L.set(l,this.n);this.R.set(r,this.n);this.n+=l.length;return true}}registerProcessor('cxf-cap',C)";
+const EW="let enc=null,parts=[],bytes=0;const f2i=f=>{const o=new Int16Array(f.length);for(let i=0;i<f.length;i++){const v=f[i]<-1?-1:f[i]>1?1:f[i];o[i]=v<0?v*32768:v*32767}return o};"+
+ "onmessage=e=>{const d=e.data;if(d.init){for(const u of d.urls){try{importScripts(u);if(self.lamejs)break}catch(err){}}if(!self.lamejs){postMessage({ready:false});return}enc=new lamejs.Mp3Encoder(2,d.sr,320);postMessage({ready:true});return}"+
+ "if(d.L){const L=f2i(d.L),R=f2i(d.R);for(let i=0;i<L.length;i+=1152){const m=enc.encodeBuffer(L.subarray(i,i+1152),R.subarray(i,i+1152));if(m.length){parts.push(new Uint8Array(m.buffer,m.byteOffset,m.length).slice());bytes+=m.length}}postMessage({bytes});return}"+
+ "if(d.end){const m=enc.flush();if(m.length)parts.push(new Uint8Array(m.buffer,m.byteOffset,m.length).slice());postMessage({blob:new Blob(parts,{type:'audio/mpeg'})});parts=[]}}";
+function encMain(L,R){const a=f2i(L),b=f2i(R);for(let i=0;i<a.length;i+=1152){const m=REC.enc.encodeBuffer(a.subarray(i,i+1152),b.subarray(i,i+1152));if(m.length){REC.chunks.push(new Uint8Array(m.buffer,m.byteOffset,m.length).slice());REC.bytes+=m.length}}}
+async function startRec(){ac();REC.blob=null;REC.chunks=[];REC.bytes=0;REC.samples=0;REC.sr=ctx.sampleRate;REC.ew=null;REC.enc=null;$('#rec').disabled=true;$('#reclab').textContent='Starting…';
+ try{const w=new Worker(URL.createObjectURL(new Blob([EW],{type:'text/javascript'})));
+  const ok=await new Promise(res=>{const tm=setTimeout(()=>res(false),10000);w.onerror=()=>{clearTimeout(tm);res(false)};w.onmessage=e=>{if('ready' in e.data){clearTimeout(tm);res(e.data.ready)}};w.postMessage({init:1,sr:REC.sr,urls:LAME})});
+  if(ok){REC.ew=w;w.onmessage=e=>{if(e.data.bytes!=null)REC.bytes=e.data.bytes;if(e.data.blob){REC.blob=e.data.blob;w.terminate();if(REC.ew===w)REC.ew=null;updTransport()}}}else w.terminate()}catch(e){}
+ if(!REC.ew){try{await loadLame();REC.enc=new lamejs.Mp3Encoder(2,REC.sr,320)}catch(e){$('#rec').disabled=false;updTransport();toast('The MP3 encoder could not load. Check the internet connection.');return}}
+ const feed=(L,R)=>{if(!REC.on)return;REC.samples+=L.length;if(REC.ew)REC.ew.postMessage({L,R},[L.buffer,R.buffer]);else encMain(L,R)};
+ let node;
+ try{if(!ctx.audioWorklet)throw 0;if(!REC.wk){await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WK],{type:'text/javascript'})));REC.wk=true}
+  node=new AudioWorkletNode(ctx,'cxf-cap',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2],channelCount:2,channelCountMode:'explicit'});node.port.onmessage=e=>{if(Array.isArray(e.data))feed(e.data[0],e.data[1]);else if(e.data==='done'&&REC.onDone)REC.onDone()}}
+ catch(e){node=ctx.createScriptProcessor(4096,2,2);node.onaudioprocess=ev=>{const ib=ev.inputBuffer;feed(ib.getChannelData(0).slice(),(ib.numberOfChannels>1?ib.getChannelData(1):ib.getChannelData(0)).slice())}}
+ const sink=ctx.createGain();sink.gain.value=0;limiter.connect(node);node.connect(sink);sink.connect(ctx.destination);REC.node=node;REC.sink=sink;REC.on=true;$('#rec').disabled=false;try{await ctx.resume()}catch(e){}updTransport()}
+async function stopRec(){const node=REC.node;
+ if(node.port)await new Promise(res=>{REC.onDone=res;node.port.postMessage('flush');setTimeout(res,600)});REC.onDone=null;
+ REC.on=false;try{limiter.disconnect(node);node.disconnect();REC.sink.disconnect()}catch(e){}
+ if(REC.ew){$('#recinfo').textContent='Finishing the MP3…';REC.ew.postMessage({end:1})}
+ else{const m=REC.enc.flush();if(m.length)REC.chunks.push(new Uint8Array(m.buffer,m.byteOffset,m.length).slice());REC.blob=new Blob(REC.chunks,{type:'audio/mpeg'});REC.chunks=[]}
+ updTransport()}
 async function saveMp3(){if(!REC.blob)return;
  const d=new Date(),p=n=>String(n).padStart(2,'0'),fn=`CROSSxFADE mix ${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}${p(d.getMinutes())}.mp3`;
  if(!DL){const u=URL.createObjectURL(REC.blob),a=document.createElement('a');a.href=u;a.download=fn;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);return}
@@ -454,19 +512,24 @@ function bg(t,w,h,dpr,col,big){const k=[t.id,t.ver,w,h,themeV,S.trans,col,big].j
  t._bg={[k]:cv};return cv}
 function drawOv(cv,t,col,pos,big){const f=fit(cv);if(!f)return;const{g,w,h}=f;g.clearRect(0,0,w,h);if(!t||t.st!=='ready')return;g.drawImage(bg(t,w,h,f.dpr,col,big),0,0,w,h);
  if(pos!=null){const x=pos/t.dur*w;g.fillStyle=C.ink;g.fillRect(x-1,0,2,h)}}
+const maxOf=(t,k)=>{const c='_m'+k;if(t[c]==null){let m=0;const a=t[k]||[];for(let i=0;i<a.length;i++)if(a[i]>m)m=a[i];t[c]=m||1}return t[c]};
 function drawRuler(){const cv=$('#ruler');const f=fit(cv);if(!f)return;const{g,w,h}=f;g.clearRect(0,0,w,h);
- const bar=240/S.bpm,span=16,lead=4,now=ctx?ctx.currentTime:0,t0=now-lead*bar,X=T=>(T-t0)/(span*bar)*w,lane=h/2;
+ const bar=240/S.bpm,span=8,lead=2,now=ctx?ctx.currentTime:0,t0=now-lead*bar,secPx=span*bar/w,X=T=>(T-t0)/secPx,lane=h/2;
  g.fillStyle=alpha(C.ink,0.04);g.fillRect(0,lane,w,lane);
  const decks=[];if(P.cur)decks.push(P.cur);if(P.plan){if(!decks.includes(P.plan.inn))decks.push(P.plan.inn);if(!decks.includes(P.plan.out))decks.push(P.plan.out)}
  if(P.plan){const p=P.plan;g.fillStyle=alpha(C.b,0.10);g.fillRect(X(p.T0),0,X(p.Ts)-X(p.T0),h);g.fillStyle=alpha(C.a,0.10);g.fillRect(X(p.Ts),0,X(p.Te)-X(p.Ts),h)}
- for(const d of decks){const t=d.t,y0=d.side==='a'?0:lane,col=d.side==='a'?C.a:C.b;let mL=0;for(const v of t.eL)mL=Math.max(mL,v);
-  const stopT=P.plan&&d===P.plan.out?P.plan.Te:Infinity;
-  for(let x=0;x<w;x+=2){const T=t0+x/w*span*bar;if(T<d.start||T>stopT)continue;const tt=trackTime(d,T);if(tt<0||tt>t.dur)continue;const v=t.eL[Math.floor(tt*t.envFps)]||0;const hh=Math.sqrt(v/(mL||1))*(lane-14);
-   const st=deckState(d,T);g.fillStyle=col;g.globalAlpha=0.35+0.65*st.g;g.fillRect(x,y0+lane/2-hh/2,2,hh)}g.globalAlpha=1}
- const ref=P.cur;if(ref){const t=ref.t,B=barT(t);const b0=Math.floor(curBar(ref,t0)),b1=Math.ceil(curBar(ref,t0+span*bar));g.font='600 11px Archivo, sans-serif';g.textBaseline='top';
-  for(let b=b0;b<=b1;b++){const T=ctxTime(ref,t.origin+b*B),x=X(T);if(x<0||x>w)continue;const ph=((b%8)+8)%8===0;g.fillStyle=alpha(C.ink,ph?0.6:0.18);g.fillRect(Math.round(x),0,ph?2:1,h);if(ph){g.fillStyle=C.dim;g.fillText('bar '+(b+1),x+4,2)}}
-  if(!P.plan&&nextIdx(t.id)>=0){const x=X(mixCtx(ref));if(x>0&&x<w){g.fillStyle=C.b;g.fillRect(x-1,0,3,h);g.fillText('mix in',x+5,lane+2)}}}
- if(!decks.length){g.fillStyle=C.dim;g.font='600 15px Archivo, sans-serif';g.textBaseline='middle';g.textAlign='center';g.fillText('Press play: both decks scroll here, locked to the beat.',w/2,h/2);g.textAlign='left'}
+ const ref=P.cur;
+ if(ref){const t=ref.t,bl=60/t.bpm,k0=Math.floor((trackTime(ref,Math.max(t0,ref.start))-t.origin)/bl)-1,k1=Math.ceil((trackTime(ref,t0+span*bar)-t.origin)/bl)+1;
+  g.font='600 11px Archivo, sans-serif';g.textBaseline='top';
+  for(let k=k0;k<=k1;k++){const x=X(ctxTime(ref,t.origin+k*bl));if(x<0||x>w)continue;const bar0=((k%4)+4)%4===0,ph=((k%32)+32)%32===0;
+   g.fillStyle=alpha(C.ink,ph?0.65:bar0?0.32:0.13);g.fillRect(Math.round(x)-(ph?1:0),0,ph?2:1,h);if(bar0){g.fillStyle=C.dim;g.fillText(String(Math.floor(k/4)%8+1+(Math.floor(k/4)<0?8:0)),x+4,2)}}}
+ for(const d of decks){const t=d.t,y0=d.side==='a'?0:lane,col=d.side==='a'?C.a:C.b,useK=!!t.kE,arr=useK?t.kE:t.eL,fps=useK?t.kFps:t.envFps,m=maxOf(t,useK?'kE':'eL'),n=arr.length;
+  const stopT=P.plan&&d===P.plan.out?P.plan.Te:Infinity,base=y0+lane-8,hmax=lane-22;g.fillStyle=col;
+  for(let x=0;x<w;x++){const T=t0+x*secPx;if(T<d.start||T>stopT)continue;const a0=trackTime(d,T),a1=trackTime(d,T+secPx);if(a1<0||a0>t.dur)continue;
+   let i0=Math.max(0,Math.floor(a0*fps)),i1=Math.min(n,Math.max(i0+1,Math.ceil(a1*fps))),v=0;for(let i=i0;i<i1;i++)if(arr[i]>v)v=arr[i];
+   const hh=(useK?v/m:Math.sqrt(v/m))*hmax;if(hh<0.5)continue;g.globalAlpha=0.3+0.7*deckState(d,T).g;g.fillRect(x,base-hh,1,hh)}g.globalAlpha=1}
+ if(ref&&!P.plan&&nextIdx(ref.t.id)>=0){const x=X(mixCtx(ref));if(x>0&&x<w){g.fillStyle=C.b;g.fillRect(x-1,0,3,h);g.font='700 11px Archivo, sans-serif';g.fillText('mix in',x+5,lane+2)}}
+ if(!decks.length){g.fillStyle=C.dim;g.font='600 15px Archivo, sans-serif';g.textBaseline='middle';g.textAlign='center';g.fillText('Press play: both decks scroll here, kicks on the grid lines.',w/2,h/2);g.textAlign='left'}
  g.fillStyle=C.ink;g.fillRect(Math.round(X(now))-1,0,2,h)}
 
 /* ---------- decks ---------- */
@@ -476,19 +539,21 @@ function deckHTML(side,d){const col=side==='a'?'A':'B';if(!d)return`<div class="
  <div class="ov"><canvas></canvas></div><div class="eq"><span>Low cut</span><div class="meter"><i data-r="hp"></i></div><span data-r="hpv">off</span><span>Volume</span><div class="meter"><i data-r="g"></i></div><span data-r="gv">100%</span></div><div class="small dim" data-r="pos"></div>`}
 function sideDeck(side){const L=[P.cur,P.plan?.inn,P.plan?.out].filter(Boolean);return L.find(d=>d.side===side)||null}
 function renderDecks(){for(const s of['a','b']){const el=$(s==='a'?'#deckA':'#deckB'),d=sideDeck(s),k=d?d.t.id+':'+d.t.ver+':'+S.bpm:'none';if(el._k!==k){el.innerHTML=deckHTML(s,d);el._k=k}el.classList.toggle('idle',!d)}}
-function updDecks(){const now=ctx?ctx.currentTime:0;renderDecks();for(const s of['a','b']){const el=$(s==='a'?'#deckA':'#deckB'),d=sideDeck(s),cv=el.querySelector('canvas');
- if(!d){drawOv(cv,null);continue}const tt=Math.max(0,trackTime(d,Math.max(now,d.start))),st=deckState(d,now),cb=curBar(d,Math.max(now,d.start));
- drawOv(cv,d.t,s==='a'?C.a:C.b,tt);
- const r=n=>el.querySelector(`[data-r=${n}]`);r('time').textContent=fmt(tt)+' / '+fmt(d.t.dur);
- const hpk=st.hp<=11?0:Math.log(st.hp/10)/Math.log(140);r('hp').style.width=(hpk*100)+'%';r('hpv').textContent=st.hp<=11?'off':Math.round(st.hp)+' Hz';
- r('g').style.width=(st.g*100)+'%';r('gv').textContent=Math.round(st.g*100)+'%';
- r('pos').textContent=cb<0?'Intro, before the first phrase':`Bar ${Math.floor(cb)+1} · phrase ${Math.floor(cb/8)+1}, bar ${Math.floor(cb)%8+1} of 8`}}
+const setT=(el,v)=>{if(el&&el._v!==v){el._v=v;el.textContent=v}},setW=(el,v)=>{if(el&&el._w!==v){el._w=v;el.style.width=v}};
+function updDecks(text=true){const now=ctx?ctx.currentTime:0;renderDecks();for(const s of['a','b']){const el=s==='a'?$('#deckA'):$('#deckB'),d=sideDeck(s),cv=el.querySelector('canvas');
+ if(!d){drawOv(cv,null);continue}const T=Math.max(now,d.start),tt=Math.max(0,trackTime(d,T));
+ drawOv(cv,d.t,s==='a'?C.a:C.b,tt);if(!text)continue;
+ const st=deckState(d,now),cb=curBar(d,T),R=el._r&&el._r.k===el._k?el._r:(el._r={k:el._k,time:el.querySelector('[data-r=time]'),hp:el.querySelector('[data-r=hp]'),hpv:el.querySelector('[data-r=hpv]'),g:el.querySelector('[data-r=g]'),gv:el.querySelector('[data-r=gv]'),pos:el.querySelector('[data-r=pos]')});
+ setT(R.time,fmt(tt)+' / '+fmt(d.t.dur));
+ const hpk=st.hp<=11?0:Math.log(st.hp/10)/Math.log(140);setW(R.hp,Math.round(hpk*100)+'%');setT(R.hpv,st.hp<=11?'off':Math.round(st.hp)+' Hz');
+ setW(R.g,Math.round(st.g*100)+'%');setT(R.gv,Math.round(st.g*100)+'%');
+ setT(R.pos,cb<0?'Intro, before the first phrase':`Bar ${Math.floor(cb)+1} · phrase ${Math.floor(cb/8)+1}, bar ${Math.floor(cb)%8+1} of 8`)}}
 function mixMsg(){const m=$('#mixmsg');if(!P.on||!P.cur){return}const now=ctx.currentTime,bar=240/S.bpm,p=P.plan;
  if(p){if(now<p.T0)m.textContent=`Next track drops in ${Math.ceil((p.T0-now)/bar)} bars, low end cut`;else if(now<p.Ts)m.textContent=`Bringing in ${p.inn.t.name}: bass swap in ${Math.ceil((p.Ts-now)/bar)} bars`;else m.textContent=`Bass swapped. Fading out ${p.out.t.name}: ${Math.ceil((p.Te-now)/bar)} bars left`;return}
  const ni=nextIdx(P.cur.t.id);if(ni<0){m.textContent='Last track of the set';return}const left=(mixCtx(P.cur)-now)/bar;m.textContent=left>0?`Next mix in ${Math.ceil(left)} bars · ${tracks[ni].name}`:'Waiting for the next track to load…'}
-let lastList=0;
-function loop(){if(!P.on)return;updDecks();drawRuler();mixMsg();
- if(REC.on)$('#recinfo').textContent=`Recording ${fmt(REC.samples/REC.sr)} · ${(REC.bytes/1048576).toFixed(1)} MB`;
+let lastText=0;
+function loop(){if(!P.on)return;const t=performance.now(),text=t-lastText>120;if(text)lastText=t;
+ if(!document.hidden){updDecks(text);drawRuler();if(text){mixMsg();if(REC.on)setT($('#recinfo'),`Recording ${fmt(REC.samples/REC.sr)} · ${(REC.bytes/1048576).toFixed(1)} MB`)}}
  P.raf=requestAnimationFrame(loop)}
 
 /* ---------- list ---------- */
@@ -535,21 +600,31 @@ function renderEd(){const t=tracks.find(x=>x.id===edId);$('#edsec').hidden=!t||t
  <div class="edrow"><label>BPM<input type="number" step="0.01" id="ebpm" value="${t.bpm}"></label><button data-e="half">÷ 2</button><button data-e="dbl">× 2</button>
  <label>Key<select id="ekey">${keys.map(k=>`<option value="${k.pc},${k.minor?1:0}"${k.pc===t.key.pc&&k.minor===t.key.minor?' selected':''}>${camS(k)} · ${kName(k)}</option>`).join('')}</select></label>
  <label>Energy<select id="eeng">${[1,2,3,4,5,6,7,8,9,10].map(e=>`<option${e===t.energy?' selected':''}>${e}</option>`).join('')}</select></label></div>
- <div class="edrow"><span class="dim small" style="align-self:center">Beat grid</span><button data-e="g-1">◀ 1 beat</button><button data-e="g+1">1 beat ▶</button><button data-e="n-">◀ 10 ms</button><button data-e="n+">10 ms ▶</button><button data-e="auto">Reset mix-out to auto (bar ${t.autoMix+1})</button></div>`;
- requestAnimationFrame(()=>drawOv($('#edcv'),t,kCol(t.key),null,true))}
-function edit(t,fn){fn();t.qL=t.qL;derive(t);storeTrack(t);renderAll()}
+ <div><h2 style="font-size:17px;margin:0 0 4px">Grid check</h2><span class="dim small">Two bars from the ${t.drops.length?'first drop':'first phrase'}. Each kick should start right on its line. ${t.grid&&t.grid.n?`Locked to ${t.grid.n} kicks, typically within ${Math.max(0.5,t.grid.jit*1000).toFixed(1)} ms.`:'No clear kicks found; check by ear.'}</span></div>
+ <div class="bigov" style="height:110px;cursor:default"><canvas id="gridcv"></canvas></div>
+ <div class="edrow"><span class="dim small" style="align-self:center">Nudge grid</span><button data-e="n-5">◀ 5 ms</button><button data-e="n-1">◀ 1 ms</button><button data-e="n+1">1 ms ▶</button><button data-e="n+5">5 ms ▶</button><button data-e="lock">Re-lock to kicks</button></div>
+ <div class="edrow"><span class="dim small" style="align-self:center">Phrase start</span><button data-e="g-1">◀ 1 beat</button><button data-e="g+1">1 beat ▶</button><button data-e="auto">Reset mix-out to auto (bar ${t.autoMix+1})</button></div>`;
+ requestAnimationFrame(()=>{drawOv($('#edcv'),t,kCol(t.key),null,true);drawGrid($('#gridcv'),t)})}
+function drawGrid(cv,t){const f=fit(cv);if(!f)return;const{g,w,h}=f;g.clearRect(0,0,w,h);if(!t.kE)return;
+ const bl=60/t.bpm,b=t.drops.length?t.drops[0]*8:0,ts=t.origin+b*4*bl-bl*0.35,te=ts+8.7*bl,secPx=(te-ts)/w,m=maxOf(t,'kE');
+ g.font='600 11px Archivo, sans-serif';g.textBaseline='top';
+ for(let k=0;k<=8;k++){const x=(t.origin+(b*4+k)*bl-ts)/secPx;g.fillStyle=alpha(C.ink,k%4===0?0.7:0.3);g.fillRect(Math.round(x),0,k%4===0?2:1,h);g.fillStyle=C.dim;if(k<8)g.fillText(k%4===0?'bar '+(b+k/4+1):String(k%4+1),x+4,2)}
+ g.fillStyle=kCol(t.key);for(let x=0;x<w;x++){const a0=ts+x*secPx,i0=Math.max(0,Math.floor(a0*t.kFps)),i1=Math.min(t.kE.length,Math.max(i0+1,Math.ceil((a0+secPx)*t.kFps)));let v=0;for(let i=i0;i<i1;i++)if(t.kE[i]>v)v=t.kE[i];const hh=v/m*(h-22);g.fillRect(x,h-hh,1,hh)}}
+function relock(t){if(!t.kE)return;const r=refineGrid(t.kE,t.kFps,t.bpm,t.beat0,true);if(r){t.beat0=r.beat0;t.grid={n:r.n,jit:r.jit}}}
+function edit(t,fn){fn();t._bg=null;derive(t);storeTrack(t);renderAll()}
 $('#ed').addEventListener('click',e=>{const t=tracks.find(x=>x.id===edId);if(!t)return;
  if(e.target.id==='edcv'){const r=e.target.getBoundingClientRect(),tt=(e.clientX-r.left)/r.width*t.dur,b=Math.floor((tt-t.origin)/barT(t)/8)*8;edit(t,()=>t.mixOutManual=Math.max(0,b));return}
  const a=e.target.closest('[data-e]')?.dataset.e;if(!a)return;if(P.on&&(P.cur?.t===t||P.plan?.inn.t===t)&&a!=='close'&&a!=='auto'){toast('Stop playback to change the grid of a playing track.');return}
  const bl=60/t.bpm;
  if(a==='close'){edId=null;renderEd()}
- else if(a==='half')edit(t,()=>{t.bpm=t.bpm/2;t.phraseManual=false});
- else if(a==='dbl')edit(t,()=>{t.bpm=t.bpm*2;t.phraseManual=false});
+ else if(a==='half')edit(t,()=>{t.bpm=t.bpm/2;t.phraseManual=false;relock(t)});
+ else if(a==='dbl')edit(t,()=>{t.bpm=t.bpm*2;t.phraseManual=false;relock(t)});
+ else if(a==='lock')edit(t,()=>{relock(t);toast('Grid re-locked to the kicks')});
  else if(a==='g-1'||a==='g+1')edit(t,()=>{t.phraseOff=(t.phraseOff+(a==='g+1'?1:-1)+32)%32;t.phraseManual=true});
- else if(a==='n-'||a==='n+')edit(t,()=>{t.beat0=((t.beat0+(a==='n+'?0.01:-0.01))%bl+bl)%bl});
+ else if(/^n[+-]\d$/.test(a))edit(t,()=>{t.beat0=((t.beat0+parseFloat(a.slice(1))/1000)%bl+bl)%bl});
  else if(a==='auto')edit(t,()=>t.mixOutManual=null)});
 $('#ed').addEventListener('change',e=>{const t=tracks.find(x=>x.id===edId);if(!t)return;
- if(e.target.id==='ebpm'){const v=parseFloat(e.target.value);if(!(v>40&&v<250))return;edit(t,()=>{t.bpm=v;const O=t.O||onsetFrom(t.eL,t.eF,t.envFps);t.beat0=phaseAt(O,t.O?t.ofps:t.envFps,v);t.phraseManual=false})}
+ if(e.target.id==='ebpm'){const v=parseFloat(e.target.value);if(!(v>40&&v<250))return;edit(t,()=>{t.bpm=v;const O=t.O||onsetFrom(t.eL,t.eF,t.envFps);t.beat0=phaseAt(O,t.O?t.ofps:t.envFps,v);relock(t);t.phraseManual=false})}
  if(e.target.id==='ekey'){const[pc,mi]=e.target.value.split(',').map(Number);edit(t,()=>t.key={pc,minor:!!mi})}
  if(e.target.id==='eeng')edit(t,()=>t.energy=+e.target.value)});
 
@@ -557,10 +632,10 @@ $('#ed').addEventListener('change',e=>{const t=tracks.find(x=>x.id===edId);if(!t
 function updTransport(){const R=tracks.some(t=>t.st==='ready');$('#play').disabled=!R;$('#play').textContent=!P.on?'▶ Play set':ctx&&ctx.state==='suspended'?'▶ Resume':'❚❚ Pause';
  $('#stop').disabled=!P.on;$('#mixnow').disabled=!P.on||!!P.plan;$('#bpm').disabled=P.on;$('#bm').disabled=P.on;$('#bp').disabled=P.on;
  $('#rec').setAttribute('aria-pressed',REC.on);$('#reclab').textContent=REC.on?'Stop recording':'Record mix';
- $('#save').hidden=!REC.blob||REC.on;if(REC.blob&&!REC.on)$('#recinfo').textContent=`Recorded ${fmt(REC.samples/REC.sr)} · ${(REC.blob.size/1048576).toFixed(1)} MB · 320 kbps MP3`;else if(!REC.on)$('#recinfo').textContent=''}
+ $('#save').hidden=!REC.blob||REC.on;if(REC.blob&&!REC.on)$('#recinfo').textContent=`Recorded ${fmt(REC.samples/REC.sr)} · ${(REC.blob.size/1048576).toFixed(1)} MB · 320 kbps MP3`;else if(!REC.on&&!REC.ew)$('#recinfo').textContent=''}
 function renderAll(){const has=tracks.length>0;$('#empty').hidden=has;$('#live').hidden=!has;$('#setsec').hidden=!tracks.some(t=>t.st==='ready');$('#cratesec').hidden=!has;
  renderList();renderWheel();drawEnergy();renderEd();renderDecks();updDecks();drawRuler();updTransport()}
-function syncCtl(){$('#bpm').value=S.bpm;$('#trans').value=S.trans;$('#arc').value=S.arc;$('#sweep').checked=S.sweep;$('#rulerkey').textContent=`Next 16 bars · deck A on top, deck B below · thick lines mark 8-bar phrases`}
+function syncCtl(){$('#bpm').value=S.bpm;$('#trans').value=S.trans;$('#arc').value=S.arc;$('#sweep').checked=S.sweep;$('#rulerkey').textContent=`Next 8 bars · kick drums of deck A on top, deck B below · lines mark beats, bars and 8-bar phrases`}
 function setBpm(v){v=Math.round(Math.max(60,Math.min(200,v))*2)/2;if(!v)return;S.bpm=v;saveS();syncCtl();renderAll()}
 $('#bpm').addEventListener('change',e=>setBpm(parseFloat(e.target.value)||128));
 $('#bm').onclick=()=>setBpm(S.bpm-1);$('#bp').onclick=()=>setBpm(S.bpm+1);
