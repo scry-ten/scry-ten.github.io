@@ -369,22 +369,31 @@ function derive(t){
  t.high=I.map(v=>v>=thr&&mx-mn>0.05);
  const runs=[];for(let p=0;p<nP;){if(!t.high[p]){p++;continue}let e=p;while(e+1<nP&&t.high[e+1])e++;runs.push([p,e]);p=e+1}
  const big=runs.filter(([a,e])=>e-a+1>=2),use=big.length?big:runs;t.runs=use;t.drops=use.map(r=>r[0]);
- /* 2) Checkpoint at every drop: find its real beat 1 (where kick + bass land together, within 2 bars of the guess)
-       and the exact kick time; from that drop on, bars and phrases count from there. */
- const med4=a=>{const b=[...a].sort((x,y)=>x-y);return(b[1]+b[2])/2};
- const J=k=>{if(k<4||k+4>nb)return-1;return med4([Eb[k],Eb[k+1],Eb[k+2],Eb[k+3]])-med4([Eb[k-4],Eb[k-3],Eb[k-2],Eb[k-1]])};
+ /* 2) Checkpoint at every drop: find its real beat 1 anywhere within 8 bars of the guess — the biggest lift where
+       kick + bass come in (2 bars after vs 2 bars before, medians so one odd hit can't fool it). Then count the
+       drop's length in 8-bar blocks from ITS OWN beat 1, so bars for the mix out are counted from the drop. */
+ const med=a=>{const b=[...a].sort((x,y)=>x-y),n=b.length;return n%2?b[n>>1]:(b[n/2-1]+b[n/2])/2};
+ const Jw=k=>{if(k<8||k+8>nb)return-1;return med(Array.from({length:8},(_,j)=>Eb[k+j]))-med(Array.from({length:8},(_,j)=>Eb[k-8+j]))};
  const kickRun=k=>kAt(k)!=null&&kAt(k+1)!=null&&kAt(k+2)!=null&&kAt(k+3)!=null,gapBefore=k=>kAt(k-1)==null&&kAt(k-2)==null;
- t.cps=use.map(([a,e])=>{const kb=t.phraseOff+a*32;let kd=-1;
-  if(t.kE)for(let k=kb-8;k<=kb+8;k++)if(kickRun(k)&&gapBefore(k)){kd=k;break}
-  if(kd<0){kd=kb;let bj=J(kb);for(let k=kb-8;k<=kb+8;k++){const v=J(k);if(v>bj*1.3&&v>0){bj=v;kd=k}}}
+ const Bm=k=>mean(eL,t.beat0+(k+0.35)*bl,t.beat0+(k+0.85)*bl),Jb=k=>Math.min(Bm(k),Bm(k+1),Bm(k+2))-Math.max(Bm(k-1),Bm(k-2));
+ const blockI=(x0,x1)=>0.65*mean(eL,x0,x1)/nl+0.35*mean(eF,x0,x1)/nf;
+ let cps=[];
+ for(const[a,e]of use){const kb=t.phraseOff+a*32;let kd=kb,bj=-1;
+  for(let k=kb-32;k<=kb+32;k++){const v=Jw(k);if(v>bj){bj=v;kd=k}}
+  if(t.kE)for(let k=kb-32;k<=kb+32;k++)if(kickRun(k)&&gapBefore(k)&&Jw(k)>=0.7*bj){kd=k;break}
+  {let c=kd,bv=Jb(kd);for(let k=kd-6;k<=kd+6;k++){const v=Jb(k);if(v>bv*1.15){bv=v;c=k}}kd=c}
+  for(const k of[kd,kd+1,kd-1])if(kAt(k)!=null){kd=k;break}
   const offs=[];for(let j=0;j<8;j++){const p=t.beat0+(kd+j)*bl,o=t.kE?kOn(t,p,0.03):null;if(o!=null)offs.push(o-p)}
-  const ms=offs.length>=4?median(offs):0;return{x:t.beat0+kd*bl+ms,shift:kd-kb,ms,run:[a,e]}});
+  const ms=offs.length>=4?median(offs):0,x=t.beat0+kd*bl+ms;
+  let blocks=0;while(x+(blocks+1)*8*B<=t.dur+B&&blockI(x+blocks*8*B,x+(blocks+1)*8*B)>=thr*0.97)blocks++;
+  cps.push({x,shift:((kd-t.phraseOff)%32+48)%32-16,ms,bars:Math.max(8,blocks*8),run:[a,e]})}
+ cps.sort((p,q)=>p.x-q.x);t.cps=cps.filter((c,i)=>i===0||c.x-cps[i-1].x>8*B);
  t.secs=[{x0:-1,org:t.origin},...t.cps.map(c=>({x0:c.x-2*bl,org:c.x}))];
  /* 3) Mix point, timed from the last drop's own beat 1: the bass swap lands on beat 1 of the outro */
  const T=S.trans,sw=Math.min(8,T/2),lastX=t.dur-T*B-0.5;let mx2;t.outroX=null;
  const alignDown=(org,x)=>org+Math.floor((x-org)/(4*B)+1e-6)*4*B;
- if(S.mode==='party'){const c=t.cps[Math.min(1,t.cps.length-1)];if(c){const E=c.x+(c.run[1]-c.run[0]+1)*8*B;mx2=Math.min(E,alignDown(c.x,t.dur-4*B))}else mx2=t.origin+Math.max(0,nBars-8)*B}
- else if(t.cps.length){const c=t.cps[t.cps.length-1],E=c.x+(c.run[1]-c.run[0]+1)*8*B;t.outroX=E<t.dur-B?E:null;mx2=Math.max(c.x,E-sw*B);if(mx2>lastX)mx2=Math.max(c.x,alignDown(c.x,lastX))}
+ if(S.mode==='party'){const c=t.cps[Math.min(1,t.cps.length-1)];if(c){const E=c.x+c.bars*B;mx2=Math.min(E,alignDown(c.x,t.dur-4*B))}else mx2=t.origin+Math.max(0,nBars-8)*B}
+ else if(t.cps.length){const c=t.cps[t.cps.length-1],E=c.x+c.bars*B;t.outroX=E<t.dur-B?E:null;mx2=Math.max(c.x,E-sw*B);if(mx2>lastX)mx2=Math.max(c.x,alignDown(c.x,lastX))}
  else mx2=t.origin+Math.max(0,(nBars>=T+8?Math.floor((nBars-T)/8)*8:nBars-T))*B;
  t.autoMixX=Math.max(t.origin,mx2);
  const fh=t.high.indexOf(true);t.intro=fh>0?fh*8:0;
@@ -713,9 +722,10 @@ function mixMsg(){const m=$('#mixmsg');if(!P.on||!P.cur){return}const now=ctx.cu
  if(p&&p.type==='cut'){m.textContent=now<p.T0?`Cutting to ${p.inn.t.name} in ${(n=>n+(n===1?' bar':' bars'))(Math.ceil((p.T0-now)/bar))} with an echo out (${Math.round(p.out.t.bpm)} → ${Math.round(p.inn.t.bpm)} BPM)`:`Dropped in ${p.inn.t.name}`;return}
  if(p){if(now<p.T0)m.textContent=`Next track drops in ${(n=>n+(n===1?' bar':' bars'))(Math.ceil((p.T0-now)/bar))}, low end cut`;else if(now<p.Ts)m.textContent=`Bringing in ${p.inn.t.name}, volume rising: bass swap in ${(n=>n+(n===1?' bar':' bars'))(Math.ceil((p.Ts-now)/bar))}`;else m.textContent=`Bass swapped. Fading out ${p.out.t.name}: ${(n=>n+(n===1?' bar':' bars'))(Math.ceil((p.Te-now)/bar))} left`;return}
  const ni=nextIdx(P.cur.t.id);if(ni<0){m.textContent='Last track of the set';return}const left=(mixCtx(P.cur)-now)/bar;m.textContent=left>0?`Next mix in ${(n=>n+(n===1?' bar':' bars'))(Math.ceil(left))} · ${tracks[ni].name}`:'Waiting for the next track to load…'}
+const cpMsg=b=>{const a=Math.abs(b),br=Math.floor(a/4),bt=a%4;return`Auto-sync: drop checkpoint, bar 1 re-counted from this drop (moved ${b<0?'back ':''}${br?br+' bar'+(br>1?'s':''):''}${br&&bt?' ':''}${bt?bt+' beat'+(bt>1?'s':''):''})`};
 function syncMsg(){const el=$('#sync'),p=P.plan,now=ctx.currentTime;if(!P.cur){setT(el,'');return}
- const rl2=p&&[p.out,p.inn].map(x=>x.relock).find(r=>r&&now-r.at<6);if(rl2)setT(el,rl2.beats?`Auto-sync: drop checkpoint moved beat 1 by ${rl2.beats>0?'+':''}${rl2.beats} beat${Math.abs(rl2.beats)>1?'s':''}`:`Auto-sync: grid was off, re-locked (${rl2.ms>0?'+':''}${rl2.ms.toFixed(0)} ms)`);else if(p&&now>=p.T0-0.05&&now<=p.Te)setT(el,`Auto-sync on · kicks within ${Math.max(0.1,Math.abs(p.err||0)*1000).toFixed(1)} ms${p.fixes?` · ${p.fixes} nudge${p.fixes>1?'s':''}`:''}`);
- else{const rl=P.cur.relock;setT(el,rl&&now-rl.at<6?(rl.beats?`Auto-sync: drop checkpoint moved beat 1 by ${rl.beats>0?'+':''}${rl.beats} beat${Math.abs(rl.beats)>1?'s':''}`:`Auto-sync: grid was off, re-locked (${rl.ms>0?'+':''}${rl.ms.toFixed(0)} ms)`):P.cur.lock?'Auto-sync on · grid locked to kicks':'Auto-sync on · no kick right now, holding the grid')}}
+ const rl2=p&&[p.out,p.inn].map(x=>x.relock).find(r=>r&&now-r.at<6);if(rl2)setT(el,rl2.beats?cpMsg(rl2.beats):`Auto-sync: grid was off, re-locked (${rl2.ms>0?'+':''}${rl2.ms.toFixed(0)} ms)`);else if(p&&now>=p.T0-0.05&&now<=p.Te)setT(el,`Auto-sync on · kicks within ${Math.max(0.1,Math.abs(p.err||0)*1000).toFixed(1)} ms${p.fixes?` · ${p.fixes} nudge${p.fixes>1?'s':''}`:''}`);
+ else{const rl=P.cur.relock;setT(el,rl&&now-rl.at<6?(rl.beats?cpMsg(rl.beats):`Auto-sync: grid was off, re-locked (${rl.ms>0?'+':''}${rl.ms.toFixed(0)} ms)`):P.cur.lock?'Auto-sync on · grid locked to kicks':'Auto-sync on · no kick right now, holding the grid')}}
 let lastText=0;
 function loop(){if(!P.on)return;const t=performance.now(),text=t-lastText>120;if(text)lastText=t;
  if(!document.hidden){updDecks(text);drawRuler();if(text){mixMsg();syncMsg();if(REC.on)setT($('#recinfo'),`Recording ${fmt(REC.samples/REC.sr)} · ${(REC.bytes/1048576).toFixed(1)} MB`)}}
