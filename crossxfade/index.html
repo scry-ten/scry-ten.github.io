@@ -201,6 +201,7 @@ tr.outmix td{opacity:.5}tr.outmix td:last-child{opacity:1}
 .edrow{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
 .edrow label{display:grid;gap:3px;font-size:13px;color:var(--dim)}
 .edrow input{width:100px}
+.cues{width:100%;border-collapse:collapse}.cues td{padding:6px 8px;border-bottom:1px solid var(--line)}.cues tr{cursor:pointer}.cues tr.sel td{background:color-mix(in srgb,var(--a) 12%,transparent)}.cues .acts button{min-height:36px}
 .legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--dim)}
 .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:5px}
 .notes{font-size:14px;color:var(--dim);max-width:75ch}
@@ -261,14 +262,16 @@ async function analyzeSignal(full,low,high,SR,tick){
  const pct=(a,q)=>{const s=[],st=Math.max(1,Math.floor(a.length/40000));for(let i=0;i<a.length;i+=st)s.push(Math.abs(a[i]));s.sort((x,y)=>x-y);return s[Math.floor(s.length*q)]||1};
  const gL=pct(low,0.97),gH=Math.max(pct(high,0.97),0.15*gL),dl=Math.round(0.0055*SR),tr=new Float32Array(low.length);
  for(let i=0;i<tr.length;i++){const a=i+dl<low.length?Math.abs(low[i+dl])/gL:0,b=Math.abs(high[i])/gH;tr[i]=a>b?a:b}
- let g=refineGrid(tr,SR,bpm,beat0,snapped,true);
- if(g&&!snapped&&Math.abs(g.bpm-bpm)>0.15)g=refineGrid(tr,SR,bpm,beat0,true,true);
- if(g){if(!snapped)bpm=g.bpm;beat0=g.beat0;grid={n:g.n,jit:g.jit}}else{if(!snapped)bpm=Math.round(bpm*100)/100;beat0=phaseAt(O,fps,bpm)}
+ let g=null;{const gf=refineGrid(tr,SR,bpm,beat0,false,true,true);
+  if(gf&&Math.abs(gf.bpm-bpm)<0.3){const ri=Math.round(gf.bpm),gi=Math.abs(gf.bpm-ri)<0.1?refineGrid(tr,SR,ri,gf.beat0,true,true):null;
+   if(gi&&gi.jit<=gf.jit*1.15+0.0003){bpm=ri;g=gi}else{bpm=gf.bpm;g=gf}}
+  else g=refineGrid(tr,SR,bpm,beat0,true,true)}
+ if(g){beat0=g.beat0;grid={n:g.n,jit:g.jit}}else{if(!snapped)bpm=Math.round(bpm*100)/100;beat0=phaseAt(O,fps,bpm)}
  const kH=32,nk=Math.floor(tr.length/kH),kE=new Float32Array(nk);for(let i=0;i<nk;i++){let m=0;const o=i*kH;for(let j=0;j<kH;j++){const v=tr[o+j];if(v>m)m=v}kE[i]=m}
  await tick(.55);
  // structure envelope ~21.5 fps
- const K=8,n2=Math.floor(nF/K),L2=new Float32Array(n2),F2=new Float32Array(n2);
- for(let j=0;j<n2;j++){let a=0,b=0;for(let k=0;k<K;k++){a+=eL[j*K+k];b+=eF[j*K+k]}L2[j]=a/K;F2[j]=b/K}
+ const K=8,n2=Math.floor(nF/K),L2=new Float32Array(n2),F2=new Float32Array(n2),H2=new Float32Array(n2);
+ for(let j=0;j<n2;j++){let a=0,b=0,c=0;for(let k=0;k<K;k++){a+=eL[j*K+k];b+=eF[j*K+k];c+=eH[j*K+k]}L2[j]=a/K;F2[j]=b/K;H2[j]=c/K}
  // key + brightness
  const N=8192,hop=4096,fft=makeFFT(N),win=new Float64Array(N);for(let i=0;i<N;i++)win[i]=0.5-0.5*Math.cos(2*Math.PI*i/N);
  const bpc=new Int8Array(N/2).fill(-1),bw=new Float64Array(N/2);
@@ -287,10 +290,10 @@ async function analyzeSignal(full,low,high,SR,tick){
  const bright=hiE/(totE||1),hf=hc/(L2.length||1);
  const energy=Math.max(1,Math.min(10,Math.round(1+9*(0.4*nrm(db,-22,-7)+0.15*nrm(bpm,100,150)+0.2*hf+0.25*nrm(bright,0.01,0.12)))));
  await tick(1);
- return{bpm,beat0,grid,key,keyConf:sc[0]-sc[1],energy,eL:L2,eF:F2,envFps:fps/K,kE,kFps:SR/kH,O,ofps:fps,feat:{db,bright,hf}}}
+ return{bpm,beat0,grid,key,keyConf:sc[0]-sc[1],energy,eL:L2,eF:F2,eH:H2,envFps:fps/K,kE,kFps:SR/kH,O,ofps:fps,feat:{db,bright,hf}}}
 function median(a){const s=Float64Array.from(a).sort();return s.length?s[s.length>>1]:0}
 // Lock the grid to kick transients: find each kick's attack (50% rise of a peak-hold envelope), then fit a straight line through them.
-function refineGrid(sig,rate,bpm,beat0,fixB,noHalf){
+function refineGrid(sig,rate,bpm,beat0,fixB,noHalf,noSnap){
  const n=sig.length,dur=n/rate,dec=Math.exp(-Math.LN2/(0.012*rate));
  const smp=[];const st=Math.max(1,Math.floor(n/40000));for(let i=0;i<n;i+=st)smp.push(Math.abs(sig[i]));smp.sort((x,y)=>x-y);const g=smp[Math.floor(smp.length*0.97)]||1;
  const lsq=(P,b)=>{if(fixB)return{a:median(P.map(p=>p[1]-b*p[0])),b};let sk=0,s1=0,skk=0,skt=0;for(const[k,t]of P){sk+=k;s1+=t;skk+=k*k;skt+=k*t}const N=P.length,D=N*skk-sk*sk;if(D<=0)return{a:median(P.map(p=>p[1]-b*p[0])),b};const bb=(N*skt-sk*s1)/D;return{a:(s1-bb*sk)/N,b:bb}};
@@ -309,7 +312,7 @@ function refineGrid(sig,rate,bpm,beat0,fixB,noHalf){
  let F=fit(P,b);if(!F)return null;a=F.a;b=F.b;
  F=fit(detect(a,b,0.03),b);if(!F)return null;a=F.a;b=F.b;
  let bp=fixB?bpm:60/b;
- if(!fixB){if(Math.abs(bp-Math.round(bp))<0.03){bp=Math.round(bp);b=60/bp;const P2=detect(a,b,0.025);if(P2.length>=8)a=median(P2.map(([k,t])=>t-b*k))}else bp=Math.round(bp*1000)/1000}
+ if(!fixB){if(!noSnap&&Math.abs(bp-Math.round(bp))<0.03){bp=Math.round(bp);b=60/bp;const P2=detect(a,b,0.025);if(P2.length>=8)a=median(P2.map(([k,t])=>t-b*k))}else bp=Math.round(bp*1000)/1000}
  return{bpm:bp,beat0:((a%b)+b)%b,n:F.n,jit:F.jit}}
 // Find one kick's attack near time p (seconds) in a level signal; null if there's no clear kick there.
 function kickOnset(sig,rate,p,w,g){const n=sig.length,dec=Math.exp(-Math.LN2/(0.012*rate)),s0=Math.floor((p-w-0.03)*rate),s1=Math.ceil((p+w+0.03)*rate);if(s0<0||s1>=n)return null;
@@ -319,7 +322,7 @@ function kickOnset(sig,rate,p,w,g){const n=sig.length,dec=Math.exp(-Math.LN2/(0.
  if(m<0.2*g||m<1.6*base)return null;const th=base+0.3*(m-base);let i=bi;while(i<mi&&E[i]<th)i++;
  const fr=i>0&&E[i]!==E[i-1]?(th-E[i-1])/(E[i]-E[i-1]):1;return(s0+i-1+fr)/rate}
 if(typeof window==='undefined'&&typeof self!=='undefined'){self.onmessage=async e=>{const d=e.data;if(d.ping){self.postMessage({pong:1});return}
- try{const r=await analyzeSignal(d.full,d.low,d.high,d.SR,async p=>self.postMessage({id:d.id,p}));self.postMessage({id:d.id,res:r},[r.eL.buffer,r.eF.buffer,r.kE.buffer,r.O.buffer])}catch(err){self.postMessage({id:d.id,err:String(err)})}}}
+ try{const r=await analyzeSignal(d.full,d.low,d.high,d.SR,async p=>self.postMessage({id:d.id,p}));self.postMessage({id:d.id,res:r},[r.eL.buffer,r.eF.buffer,r.eH.buffer,r.kE.buffer,r.O.buffer])}catch(err){self.postMessage({id:d.id,err:String(err)})}}}
 //</dsp>
 </script>
 <script>
@@ -346,8 +349,8 @@ const DB=(()=>{let p=null;const open=()=>p||(p=new Promise(res=>{try{const r=ind
  return{get:async k=>{const db=await open();if(!db)return null;return new Promise(res=>{try{const q=db.transaction('t').objectStore('t').get(k);q.onsuccess=()=>res(q.result||null);q.onerror=()=>res(null)}catch(e){res(null)}})},
   put:async(k,v)=>{const db=await open();if(!db)return;try{db.transaction('t','readwrite').objectStore('t').put(v,k)}catch(e){}}}})();
 const ckey=f=>f.name+'|'+f.size+'|'+f.lastModified;
-const CFIELDS=['_bar1','bpm','beat0','grid','key','energy','dur','envFps','eL','eF','kE','kFps','O','ofps','phraseOff','phraseManual','mixManX'];
-function storeTrack(t){if(t.st!=='ready')return;const o={v:3,at:Date.now()};for(const k of CFIELDS)o[k]=t[k]??null;DB.put(t.ck,o)}
+const CFIELDS=['cueMan','bpm','beat0','grid','key','energy','dur','envFps','eL','eF','kE','eH','kFps','O','ofps','phraseOff','phraseManual','mixManX'];
+function storeTrack(t){if(t.st!=='ready')return;const o={v:4,at:Date.now()};for(const k of CFIELDS)o[k]=t[k]??null;DB.put(t.ck,o)}
 /* analysis runs in a background worker so the page never stalls */
 let W=null,wid=0;const wjobs=new Map();
 const workerReady=new Promise(res=>{try{const w=new Worker(URL.createObjectURL(new Blob([document.getElementById('dspsrc').textContent],{type:'text/javascript'})));
@@ -356,66 +359,81 @@ const workerReady=new Promise(res=>{try{const w=new Worker(URL.createObjectURL(n
 async function runDSP(full,low,high,SR,prog){if(await workerReady)return new Promise((res,rej)=>{const id=++wid;wjobs.set(id,{res,rej,prog});W.postMessage({id,full,low,high,SR},[full.buffer,low.buffer,high.buffer])});
  return analyzeSignal(full,low,high,SR,async p=>{prog(p);await sleep0()})}
 
-const tracks=[];let uid=0,edId=null;
+const tracks=[];let uid=0,edId=null,edCue='bar1';
 
 /* ---------- structure ---------- */
+/* ---------- the track map: beat 1, sections, drops, outro and the mix cues, all on bar lines ---------- */
 function derive(t){
- const bl=60/t.bpm,B=4*bl,fps=t.envFps,eL=t.eL,eF=t.eF,n=eL.length;
- const mean=(arr,a,b)=>{let i0=Math.max(0,Math.floor(a*fps)),i1=Math.min(n,Math.max(i0+1,Math.floor(b*fps)));if(i0>=n)return 0;let s=0;for(let i=i0;i<i1;i++)s+=arr[i];return s/(i1-i0)};
- const nb=Math.max(0,Math.floor((t.dur-t.beat0)/bl)),Eb=new Float32Array(nb);
- for(let k=0;k<nb;k++)Eb[k]=mean(eL,t.beat0+k*bl,t.beat0+(k+1)*bl);
- const kAt=k=>t.kE?kOn(t,t.beat0+k*bl,0.03):null;
- /* 1) Bar 1 = the first steady kick of the intro (4 kicks in a row) */
- let kFirst=-1;if(t.kE)for(let k=0;k+4<nb&&kFirst<0;k++){if(kAt(k)!=null&&kAt(k+1)!=null&&kAt(k+2)!=null&&kAt(k+3)!=null)kFirst=k}
- if(!t.phraseManual&&t._bar1!=null)t.phraseOff=t._bar1;
- else if(!t.phraseManual&&kFirst>=0)t.phraseOff=kFirst;
- else if(!t.phraseManual){let best=-1,bo=0;for(let o=0;o<32;o++){if(kFirst>=0&&o%4!==kFirst%4)continue;let s=0;for(let b=o;b+8<=nb;b+=32){if(b<8)continue;let x=0,y=0;for(let j=0;j<8;j++){x+=Eb[b+j];y+=Eb[b-8+j]}s+=Math.abs(x-y)}if(kFirst>=0&&o===kFirst%32)s*=1.05;if(s>best){best=s;bo=o}}t.phraseOff=bo}
- t.origin=t.beat0+t.phraseOff*bl;
- const nBars=Math.max(0,Math.floor((t.dur-t.origin)/B));t.nBars=nBars;
- const bL=[],bF=[];for(let b=0;b<nBars;b++){bL.push(mean(eL,t.origin+b*B,t.origin+(b+1)*B));bF.push(mean(eF,t.origin+b*B,t.origin+(b+1)*B))}
- const p90=a=>{const s=[...a].sort((x,y)=>x-y);return s[Math.floor(s.length*0.9)]||1};
- const nl=p90(bL)||1,nf=p90(bF)||1,nP=Math.floor(nBars/8),I=[];
- for(let p=0;p<nP;p++){let s=0;for(let j=0;j<8;j++){const b=p*8+j;s+=0.65*bL[b]/nl+0.35*bF[b]/nf}I.push(s/8)}
- const mn=nP?Math.min(...I):0,mx=nP?Math.max(...I):0,thr=mn+0.6*(mx-mn);
- t.high=I.map(v=>v>=thr&&mx-mn>0.05);
- const runs=[];for(let p=0;p<nP;){if(!t.high[p]){p++;continue}let e=p;while(e+1<nP&&t.high[e+1])e++;runs.push([p,e]);p=e+1}
- const big=runs.filter(([a,e])=>e-a+1>=2),use=big.length?big:runs;t.runs=use;t.drops=use.map(r=>r[0]);
- /* 2) Checkpoint at every drop: find its real beat 1 anywhere within 8 bars of the guess — the biggest lift where
-       kick + bass come in (2 bars after vs 2 bars before, medians so one odd hit can't fool it). Then count the
-       drop's length in 8-bar blocks from ITS OWN beat 1, so bars for the mix out are counted from the drop. */
- const med=a=>{const b=[...a].sort((x,y)=>x-y),n=b.length;return n%2?b[n>>1]:(b[n/2-1]+b[n/2])/2};
- const Jw=k=>{if(k<8||k+8>nb)return-1;return med(Array.from({length:8},(_,j)=>Eb[k+j]))-med(Array.from({length:8},(_,j)=>Eb[k-8+j]))};
+ const bl=60/t.bpm,B=4*bl,fps=t.envFps,eL=t.eL,eF=t.eF,eH=t.eH||t.eF,n=eL.length,man=t.cueMan||(t.cueMan={});
+ const mean=(arr,a,b)=>{let i0=Math.max(0,Math.floor(a*fps)),i1=Math.min(n,Math.max(i0+1,Math.floor(b*fps)));if(i0>=n||i1<=0)return 0;let s=0;for(let i=i0;i<i1;i++)s+=arr[i];return s/(i1-i0)};
+ const bt=k=>t.beat0+k*bl,nb=Math.max(0,Math.floor((t.dur-t.beat0)/bl));
+ const EL=new Float32Array(nb),EF=new Float32Array(nb),EH=new Float32Array(nb),CH=new Float32Array(nb);
+ for(let k=0;k<nb;k++){EL[k]=mean(eL,bt(k),bt(k+1));EF[k]=mean(eF,bt(k),bt(k+1));EH[k]=mean(eH,bt(k),bt(k+1));CH[k]=mean(eH,bt(k)-0.015,bt(k)+0.3*bl)}
+ const kAt=k=>t.kE?kOn(t,bt(k),0.03):null;
+ const pq=(a,q)=>{const s=Array.from(a).sort((x,y)=>x-y);return s[Math.floor(s.length*q)]||1e-9};
+ const nl=pq(EL,0.9),nf=pq(EF,0.9),nh=Math.max(pq(EH,0.9),0.005*nl),I=k=>k<0||k>=nb?0:0.55*EL[k]/nl+0.3*EF[k]/nf+0.15*EH[k]/nh;
+ const Bm=k=>mean(eL,bt(k+0.35),bt(k+0.85)),Jb=k=>Math.min(Bm(k),Bm(k+1),Bm(k+2))-Math.max(Bm(k-1),Bm(k-2));
+ const med=a=>{const b=[...a].sort((x,y)=>x-y),m=b.length;return m%2?b[m>>1]:(b[m/2-1]+b[m/2])/2};
+ const Jw=k=>{if(k<8||k+8>nb)return-1;return med(Array.from({length:8},(_,j)=>I(k+j)))-med(Array.from({length:8},(_,j)=>I(k-8+j)))};
  const kickRun=k=>kAt(k)!=null&&kAt(k+1)!=null&&kAt(k+2)!=null&&kAt(k+3)!=null,gapBefore=k=>kAt(k-1)==null&&kAt(k-2)==null;
- const Bm=k=>mean(eL,t.beat0+(k+0.35)*bl,t.beat0+(k+0.85)*bl),Jb=k=>Math.min(Bm(k),Bm(k+1),Bm(k+2))-Math.max(Bm(k-1),Bm(k-2));
- const blockI=(x0,x1)=>0.65*mean(eL,x0,x1)/nl+0.35*mean(eF,x0,x1)/nf;
- let cps=[];
- for(const[a,e]of use){const kb=t.phraseOff+a*32;let kd=kb,bj=-1;
-  for(let k=kb-32;k<=kb+32;k++){const v=Jw(k);if(v>bj){bj=v;kd=k}}
-  if(t.kE)for(let k=kb-32;k<=kb+32;k++)if(kickRun(k)&&gapBefore(k)&&Jw(k)>=0.7*bj){kd=k;break}
+ let ia=0;{const q=pq(eF,0.9);while(ia<n&&eF[ia]<0.003*q)ia++}const xa=ia/fps;
+ let kFirst=-1;if(t.kE)for(let k=0;k+4<nb&&kFirst<0;k++)if(kickRun(k))kFirst=k;
+ const bar1For=r=>{let k=Math.ceil(((xa-t.beat0)/bl-0.75-r)/4)*4+r;while(bt(k)<-0.3*bl)k+=4;if(kFirst>=0&&k>kFirst){const c=kFirst-((kFirst-r)%4+4)%4;if(bt(c)>=-0.3*bl)k=c}return k};
+ /* sections, bar by bar, on a given bar grid: loud (drop) vs quiet; 1-2 bar dips inside a drop are fills */
+ const sections=o=>{const nBars=Math.max(0,Math.floor((t.dur-o)/B)),IB=[];for(let b=0;b<nBars;b++){let s=0;const k0=Math.round((o+b*B-t.beat0)/bl);for(let j=0;j<4;j++)s+=I(k0+j);IB.push(s/4)}
+  const sIB=[...IB].sort((x,y)=>x-y),lo=sIB[Math.floor(sIB.length*0.1)]||0,hi=sIB[Math.floor(sIB.length*0.95)]||1,thr=lo+0.55*(hi-lo);let H=IB.map(v=>v>=thr&&hi-lo>0.05);
+  for(let b=1;b<nBars-1;b++)if(!H[b]){let e=b;while(e<nBars&&!H[e])e++;if(e<nBars&&e-b<=2&&H[b-1])for(let j=b;j<e;j++)H[j]=true;b=e}
+  const runs=[];for(let b=0;b<nBars;){if(!H[b]){b++;continue}let e=b;while(e+1<nBars&&H[e+1])e++;runs.push([b,e]);b=e+1}
+  const big=runs.filter(([a,e])=>e-a+1>=12),mid=runs.filter(([a,e])=>e-a+1>=8);return{nBars,IB,H,thr,runs,use:big.length?big:mid.length?mid:runs}};
+ /* 1) Find every drop's beat 1 at beat level: where kick + bass land (wide lift, then the exact bass arrival) */
+ const r0=kFirst>=0?kFirst%4:0,o0=bt(bar1For(r0)),sec0=sections(o0);
+ const drops0=sec0.use.map(([a])=>{const kb=Math.round((o0+a*B-t.beat0)/bl);let kd=kb,bj=-1e9;
+  for(let k=kb-12;k<=kb+12;k++){const v=Jw(k);if(v>bj){bj=v;kd=k}}
+  if(t.kE)for(let k=kb-12;k<=kb+12;k++)if(kickRun(k)&&gapBefore(k)&&Jw(k)>=0.7*bj){kd=k;break}
   {let c=kd,bv=Jb(kd);for(let k=kd-6;k<=kd+6;k++){const v=Jb(k);if(v>bv*1.15){bv=v;c=k}}kd=c}
   for(const k of[kd,kd+1,kd-1])if(kAt(k)!=null){kd=k;break}
-  const offs=[];for(let j=0;j<8;j++){const p=t.beat0+(kd+j)*bl,o=t.kE?kOn(t,p,0.03):null;if(o!=null)offs.push(o-p)}
-  const ms=offs.length>=4?median(offs):0,x=t.beat0+kd*bl+ms;
-  let blocks=0;while(x+(blocks+1)*8*B<=t.dur+B&&blockI(x+blocks*8*B,x+(blocks+1)*8*B)>=thr*0.97)blocks++;
-  cps.push({x,shift:((kd-t.phraseOff)%32+48)%32-16,ms,bars:Math.max(8,blocks*8),run:[a,e]})}
- cps.sort((p,q)=>p.x-q.x);t.cps=cps.filter((c,i)=>i===0||c.x-cps[i-1].x>8*B);
- /* Bar 1 of the song: count back from drop 1's beat 1 in whole bars to the first bar line where the music
-    actually starts (a lead-in of up to 3/4 of a beat just before it still counts as bar 1). Re-run once with it. */
- if(!t.phraseManual&&!t._bar1pass){let fs=[...eF].sort((x,y)=>x-y),q=fs[Math.floor(fs.length*0.9)]||1,ia=0;while(ia<n&&eF[ia]<0.003*q)ia++;
-  const xa=ia/fps,anchorK=t.cps.length?Math.round((t.cps[0].x-t.cps[0].ms-t.beat0)/bl):(kFirst>=0?kFirst:t.phraseOff),r=((anchorK%4)+4)%4;
-  let kb1=Math.ceil(((xa-t.beat0)/bl-0.75-r)/4)*4+r;while(t.beat0+kb1*bl<-0.3*bl)kb1+=4;if(kFirst>=0&&kb1>kFirst)kb1=kFirst-((kFirst-r)%4+4)%4;
-  if(kb1!==t.phraseOff){t._bar1=kb1;t._bar1pass=true;derive(t);t._bar1pass=false;return}}
- t.secs=[{x0:-1,org:t.origin},...t.cps.map(c=>({x0:c.x-2*bl,org:c.x}))];
- /* 3) Mix point, timed from the last drop's own beat 1: the bass swap lands on beat 1 of the outro */
- const T=S.trans,sw=Math.min(8,T/2),lastX=t.dur-T*B-0.5;let mx2;t.outroX=null;
- const alignDown=(org,x)=>org+Math.floor((x-org)/(4*B)+1e-6)*4*B;
- if(S.mode==='party'){const c=t.cps[Math.min(1,t.cps.length-1)];if(c){const E=c.x+c.bars*B;mx2=Math.min(E,alignDown(c.x,t.dur-4*B))}else mx2=t.origin+Math.max(0,nBars-8)*B}
- else if(t.cps.length){const c=t.cps[t.cps.length-1],E=c.x+c.bars*B;t.outroX=E<t.dur-B?E:null;mx2=Math.max(c.x,E-sw*B);if(mx2>lastX)mx2=Math.max(c.x,alignDown(c.x,lastX))}
- else mx2=t.origin+Math.max(0,(nBars>=T+8?Math.floor((nBars-T)/8)*8:nBars-T))*B;
- t.autoMixX=Math.max(t.origin,mx2);
- const fh=t.high.indexOf(true);t.intro=fh>0?fh*8:0;
- t.mixX=t.mixManX!=null?Math.max(t.origin,Math.min(t.mixManX,t.dur-B)):t.autoMixX;
- t.mixOut=Math.round((t.mixX-t.origin)/B);t.autoMix=Math.round((t.autoMixX-t.origin)/B);
+  return{kd,w:Math.max(Jb(kd),0)+(t.kE&&kickRun(kd)&&gapBefore(kd)?0.5*Math.abs(Jb(kd))+1e-6:0)}});
+ /* 2) Which beat starts each bar? Every drop votes with its beat 1; kicks re-entering after a gap break ties. */
+ const vote=[0,0,0,0];for(const d of drops0)vote[((d.kd%4)+4)%4]+=d.w+1e-9;
+ if(t.kE)for(let k=2;k+3<nb;k++)if(kickRun(k)&&gapBefore(k))vote[k%4]+=0.05*(Math.max(...vote)||1);
+ const ord=[0,1,2,3].sort((p,q)=>vote[q]-vote[p]),tot=vote.reduce((a,b)=>a+b,0)||1;let R=drops0.length||vote.some(v=>v>0)?ord[0]:r0;
+ /* bar 1 follows the drop nearest the start; if later drops land on a different beat (an edit with an odd beat), they get their own checkpoint */
+ if(drops0.length>1){const cnt=[0,0,0,0];for(const d of drops0)cnt[((d.kd%4)+4)%4]++;const mc=Math.max(...cnt),tops=[0,1,2,3].filter(r=>cnt[r]===mc);
+  if(mc>=2&&tops.length===1)R=tops[0];
+  else{const mw=Math.max(...drops0.map(d=>d.w)),d1=[...drops0].sort((p,q)=>p.kd-q.kd).find(d=>d.w>=0.3*mw);if(d1)R=((d1.kd%4)+4)%4}}
+ t.barConf=(vote[ord[0]]-vote[ord[1]])/tot;
+ /* 3) Beat 1 of the song = the first bar line (on that grid) where the music starts */
+ const k1=bar1For(R);t.phraseOff=k1;t.origin=man.bar1!=null?man.bar1:bt(k1);
+ const org=t.origin,SC=sections(org),nBars=SC.nBars,thr=SC.thr;t.nBars=nBars;
+ t.sections=[];{let b=0;for(const[a,e]of SC.runs){if(a>b)t.sections.push({a:b,b:a,hi:false});t.sections.push({a,b:e+1,hi:true});b=e+1}if(b<nBars)t.sections.push({a:b,b:nBars,hi:false})}
+ /* 4) Drops on the final grid. A drop that truly lands off the bar grid (edited track) keeps its own beat 1. */
+ const blockI=(x0,x1)=>{const k0=Math.round((x0-t.beat0)/bl),k1=Math.round((x1-t.beat0)/bl);let s=0,c=0;for(let k=k0;k<k1;k++){s+=I(k);c++}return c?s/c:0};
+ let cps=drops0.map((d,i)=>{let kd=d.kd;const off=((kd-k1)%4+4)%4;let shift=0;
+  if(off){const near=off<=2?kd-off:kd+(4-off);if(Jb(kd)>3*Math.max(Jb(near),1e-9)&&t.kE&&kickRun(kd)&&gapBefore(kd))shift=kd-near;else kd=near}
+  const offs=[];for(let j=0;j<8;j++){const p=bt(kd+j),o=t.kE?kOn(t,p,0.03):null;if(o!=null)offs.push(o-p)}
+  const ms=offs.length>=4?median(offs):0;let x=bt(kd)+ms;const id='drop'+(i+1);if(man[id]!=null)x=man[id];
+  let blocks=0;while(x+(blocks+1)*4*B<=t.dur+B&&blockI(x+blocks*4*B,x+(blocks+1)*4*B)>=thr*0.95)blocks++;
+  return{x,shift,ms,bars:Math.max(8,blocks*4),id}});
+ cps.sort((p,q)=>p.x-q.x);cps=cps.filter((c,i)=>i===0||c.x-cps[i-1].x>8*B);t.cps=cps;t.drops=cps.map(c=>Math.round((c.x-org)/B));
+ t.secs=[{x0:-1,org},...cps.map(c=>({x0:c.x-2*bl,org:c.x}))];
+ /* 5) Mix cues. Club: out of the LAST drop, bass swap on beat 1 of the outro. Party: after the 2nd drop/chorus. */
+ const T=S.trans,sw=Math.min(8,T/2),lastX=t.dur-T*B-0.5,alignDown=(o,x)=>o+Math.floor((x-o)/(4*B)+1e-6)*4*B;let mx2;t.outroX=null;
+ if(S.mode==='party'){const c=cps[Math.min(1,cps.length-1)];if(c){const E=c.x+c.bars*B;mx2=Math.min(E,alignDown(c.x,t.dur-4*B))}else mx2=org+Math.max(0,nBars-8)*B}
+ else if(cps.length){const c=cps[cps.length-1],E=c.x+c.bars*B;t.outroX=E<t.dur-B?E:null;mx2=Math.max(c.x,E-sw*B);if(mx2>lastX)mx2=Math.max(c.x,alignDown(c.x,lastX))}
+ else mx2=org+Math.max(0,(nBars>=T+8?Math.floor((nBars-T)/8)*8:nBars-T))*B;
+ t.autoMixX=Math.max(org,mx2);t.intro=cps.length?Math.round((cps[0].x-org)/B):0;
+ t.mixX=t.mixManX!=null?Math.max(org,Math.min(t.mixManX,t.dur-B)):t.autoMixX;
+ t.mixOut=Math.round((t.mixX-org)/B);t.autoMix=Math.round((t.autoMixX-org)/B);
+ const H=SC.H;
+ const bk=t.sections.filter(q=>!q.hi&&cps.length>1&&org+q.b*B<=cps[cps.length-1].x+B&&org+q.a*B>=cps[0].x);
+ t.cues=[{id:'bar1',label:'Beat 1 · the track comes in here',x:org,man:man.bar1!=null}];
+ cps.forEach((c,i)=>t.cues.push({id:c.id,label:(i===cps.length-1&&cps.length>1?'Last drop':'Drop '+(i+1))+` · ${c.bars} bars`,x:c.x,man:man[c.id]!=null}));
+ if(bk.length){const q=bk[bk.length-1];t.cues.splice(t.cues.length-1,0,{id:'break',label:`Breakdown · ${q.b-q.a} bars`,x:org+q.a*B,info:true})}
+ if(t.outroX!=null)t.cues.push({id:'outro',label:'Outro',x:t.outroX,info:true});
+ t.cues.push({id:'mix',label:S.mode==='party'?'Mix out (next song comes in)':'Mix out · next track starts at 25%',x:t.mixX,man:t.mixManX!=null});
+ if(S.mode!=='party')t.cues.push({id:'swap',label:'Bass swap · old track cut, new track full',x:t.mixX+sw*B,info:true});
+ t.cues.sort((p,q)=>p.x-q.x);
+ t.high=[];for(let p=0;p<Math.floor(nBars/8);p++){let c=0;for(let j=0;j<8;j++)if(H[p*8+j])c++;t.high.push(c>=4)}
  t.ver=(t.ver||0)+1}
 
 /* ---------- audio context ---------- */
@@ -459,7 +477,7 @@ async function renderDown(buf,SR){const oc=new OfflineAudioContext(3,Math.ceil(b
 
 async function analyzeTrack(t){
  const c=await DB.get(t.ck);
- if(c&&c.v===3){for(const k of CFIELDS)t[k]=c[k]??t[k];derive(t);return}
+ if(c&&c.v===4){for(const k of CFIELDS)t[k]=c[k]??t[k];derive(t);return}
  const ab=await t.file.arrayBuffer();t.prog=.05;updRow(t);
  const buf=await ac().decodeAudioData(ab);t.dur=buf.duration;
  let SR=11025,r;try{r=await renderDown(buf,SR)}catch(e){SR=22050;r=await renderDown(buf,SR)}
@@ -589,7 +607,7 @@ async function play(i,offset=0){
  const r0=S.mode==='party'?1:S.bpm/t.bpm,d=makeDeck(t,buf,'a',r0);d.start=ctx.currentTime+0.15;d.segs=[{start:d.start,off:offset,rate:r0}];trackGrid(d,d.start);fixMix(d,d.start);d.src.start(d.start,offset);P.cur=d;
  document.body.classList.add('playing');prepNext();P.timer=setInterval(tick,100);updTransport();renderList();loop()}
 function schedule(out,t,buf,T0){
- const pl=planFor(out.t,t),ob=out.gb*(out.m||1)/segAt(out,T0).rate,bar=4*ob,x0=kOn(t,t.origin,0.04)??t.origin,side=out.side==='a'?'b':'a';
+ const pl=planFor(out.t,t),ob=out.gb*(out.m||1)/segAt(out,T0).rate,bar=4*ob,x0=t.cueMan&&t.cueMan.bar1!=null?t.origin:(kOn(t,t.origin,0.015)??t.origin),side=out.side==='a'?'b':'a';
  if(pl.type==='blend'&&S.mode==='party'){const av=Math.floor((out.t.dur-out.mixX)/barT(out.t));if(av<pl.bars){if(av>=4)pl.bars=av>=8?8:4;else pl.type='cut'}}
  if(pl.type==='cut'){const inn=makeDeck(t,buf,side,1),Tb=T0-bar,top=1500;inn.start=T0;inn.segs=[{start:T0,off:x0,rate:1}];inn.go=x0;fixMix(inn,T0);
   for(const h of[out.h1,out.h2]){h.frequency.setValueAtTime(10,Math.max(ctx.currentTime,Tb));h.frequency.exponentialRampToValueAtTime(top,T0)}
@@ -684,7 +702,7 @@ function fit(cv){const dpr=Math.min(2,devicePixelRatio||1),w=cv.clientWidth,h=cv
 function bg(t,w,h,dpr,col,big){const k=[t.id,t.ver,w,h,themeV,S.trans,S.mode,col,big].join();t._bg=t._bg||{};if(t._bg[k])return t._bg[k];
  const cv=document.createElement('canvas');cv.width=w*dpr;cv.height=h*dpr;const g=cv.getContext('2d');g.scale(dpr,dpr);
  const B=barT(t),X=s=>s/t.dur*w,mid=h/2;
- for(let p=0;p<t.high.length;p++)if(t.high[p]){g.fillStyle=alpha(C.ink,0.05);g.fillRect(X(t.origin+p*8*B),0,X(8*B),h)}
+ for(const q of t.sections||[])if(q.hi){g.fillStyle=alpha(C.ink,0.06);g.fillRect(X(t.origin+q.a*B),0,X((q.b-q.a)*B),h)}
 
  const ms=t.mixX;g.fillStyle=col;g.globalAlpha=0.16;g.fillRect(X(ms),0,X((S.mode==='party'?Math.max(1,t.intro?Math.min(8,t.intro):4):S.trans)*B),h);g.globalAlpha=1;
  let mL=0,mF=0;for(const v of t.eL)mL=Math.max(mL,v);for(const v of t.eF)mF=Math.max(mF,v);
@@ -692,9 +710,10 @@ function bg(t,w,h,dpr,col,big){const k=[t.id,t.ver,w,h,themeV,S.trans,S.mode,col
   const fh=Math.sqrt(b/mF)*mid*0.95,lh=Math.sqrt(a/mL)*mid*0.95;g.fillStyle=alpha(C.ink,0.28);g.fillRect(x,mid-fh,1,fh*2);g.fillStyle=col;g.fillRect(x,mid-lh,1,lh*2)}
  g.fillStyle=alpha(C.ink,0.35);const SS=t.secs||[{x0:-1,org:t.origin}];SS.forEach((q,i)=>{const end=i+1<SS.length?SS[i+1].x0:t.dur;let x=q.org-Math.ceil((q.org-Math.max(0,q.x0))/(8*B))*8*B;for(;x<end;x+=8*B)if(x>=Math.max(0,q.x0))g.fillRect(Math.round(X(x)),0,1,h)});
  g.font='700 11px Archivo, sans-serif';g.textBaseline='top';
- (t.cps||[]).forEach((c,i)=>{const x=X(c.x);g.fillStyle=C.ink;g.beginPath();g.moveTo(x,0);g.lineTo(x+7,0);g.lineTo(x,8);g.fill();if(big)g.fillText('Drop '+(i+1),x+4,10)});
- g.fillStyle=col;g.fillRect(Math.round(X(ms)),0,2,h);if(big){g.fillText('Mix out · bar '+(t.mixOut+1),X(ms)+5,h-14)}
- if(big&&t.outroX!=null&&S.mode!=='party'){const xo=X(t.outroX);g.fillStyle=C.ink;g.fillRect(Math.round(xo),0,1,h);g.fillText('Outro',xo+4,22)}
+ const SH={bar1:'1',break:'BD',outro:'OUT',mix:'MIX',swap:'SWAP'};
+ for(const c of t.cues||[]){const x=X(c.x),mixy=c.id==='mix'||c.id==='swap',lab=SH[c.id]||(c.label.startsWith('Last')?'LAST DROP':'D'+c.id.slice(4));
+  g.fillStyle=mixy?col:C.ink;g.fillRect(Math.round(x),0,c.id==='mix'?2:1,h);g.beginPath();g.moveTo(x,0);g.lineTo(x+7,0);g.lineTo(x,8);g.fill();
+  if(big){const tw=g.measureText(lab).width+8,y=mixy?h-16:10;g.fillStyle=alpha(C.bg,0.85);g.fillRect(x+2,y-1,tw,14);g.fillStyle=mixy?col:C.ink;g.fillText(lab,x+5,y)}}
  t._bg={[k]:cv};return cv}
 function drawOv(cv,t,col,pos,big){const f=fit(cv);if(!f)return;const{g,w,h}=f;g.clearRect(0,0,w,h);if(!t||t.st!=='ready')return;g.drawImage(bg(t,w,h,f.dpr,col,big),0,0,w,h);
  if(pos!=null){const x=pos/t.dur*w;g.fillStyle=C.ink;g.fillRect(x-1,0,2,h)}}
@@ -787,37 +806,49 @@ const eRO=new ResizeObserver(drawEnergy);eRO.observe(echart);
 /* ---------- editor ---------- */
 function renderEd(){const t=tracks.find(x=>x.id===edId);$('#edsec').hidden=!t||t.st!=='ready';if(!t||t.st!=='ready')return;
  const keys=[];for(let pc=0;pc<12;pc++)for(const mi of[true,false])keys.push({pc,minor:mi});keys.sort((a,b)=>cam(a).n-cam(b).n||cam(a).l.localeCompare(cam(b).l));
- $('#ed').innerHTML=`<div class="cratehd" style="margin:0"><div><h2 style="margin:0;overflow-wrap:anywhere">${esc(t.name)}</h2><span class="dim small">Click the waveform to move the mix-out point to that 8-bar phrase. Auto picks the end of the last drop, with the bass swap right on the outro.</span></div><button data-e="close">Done</button></div>
+ $('#ed').innerHTML=`<div class="cratehd" style="margin:0"><div><h2 style="margin:0;overflow-wrap:anywhere">${esc(t.name)}</h2><span class="dim small">Click the waveform to move the mix-out cue there (it snaps to the nearest 4-bar line).</span></div><button data-e="close">Done</button></div>
  <div class="bigov"><canvas id="edcv"></canvas></div>
- <div class="legend"><span><i style="background:${kCol(t.key)}"></i>Bass and kick</span><span><i style="background:${alpha(C.ink,.28)}"></i>Full mix</span><span><i style="background:${alpha(C.ink,.12)}"></i>High-energy phrases</span><span>▼ Drops</span><span>Shaded block: the transition</span></div>
+ <div class="legend"><span><i style="background:${kCol(t.key)}"></i>Bass and kick</span><span><i style="background:${alpha(C.ink,.28)}"></i>Full mix</span><span><i style="background:${alpha(C.ink,.12)}"></i>Loud sections (drops)</span><span>▼ Cue points</span><span>Shaded block: the transition</span></div>
  <div class="edrow"><label>BPM<input type="number" step="0.01" id="ebpm" value="${t.bpm}"></label><button data-e="half">÷ 2</button><button data-e="dbl">× 2</button>
  <label>Key<select id="ekey">${keys.map(k=>`<option value="${k.pc},${k.minor?1:0}"${k.pc===t.key.pc&&k.minor===t.key.minor?' selected':''}>${camS(k)} · ${kName(k)}</option>`).join('')}</select></label>
  <label>Energy<select id="eeng">${[1,2,3,4,5,6,7,8,9,10].map(e=>`<option${e===t.energy?' selected':''}>${e}</option>`).join('')}</select></label></div>
- <div><h2 style="font-size:17px;margin:0 0 4px">Grid check</h2><span class="dim small">Two bars from the ${t.drops.length?'first drop':'first phrase'}. Each kick should start right on its line. ${t.grid&&t.grid.n?`Locked to ${t.grid.n} kicks, typically within ${Math.max(0.5,t.grid.jit*1000).toFixed(1)} ms.`:'No clear kicks found; check by ear.'}</span></div>
+ <div><h2 style="font-size:17px;margin:0 0 4px">Cue points</h2><span class="dim small">Every cue sits on a bar line. Press Preview to hear 2 bars into it; if beat 1 isn't right on the cue, nudge it and the mix follows. Beat 1 ${t.barConf>0.3?'found with high confidence':'found with low confidence: worth a quick check'}.</span></div>
+ <div class="scroll"><table class="cues"><tbody>${(t.cues||[]).map(c=>{const B=barT(t),bar=Math.round((c.x-t.origin)/B)+1,edit=!c.info,cs=Math.round(Math.max(0,c.x)*100),mm=Math.floor(cs/6000),ss=((cs%6000)/100).toFixed(2).padStart(5,'0');
+  return`<tr data-cue="${c.id}" class="${edCue===c.id?'sel':''}"><td><b>${esc(c.label)}</b>${c.man?' <span class="dim small">(set by you)</span>':''}</td><td class="num">${mm}:${ss}</td><td class="num">bar ${bar}</td>
+  <td><div class="acts"><button data-c="pv">▶ Preview</button>${edit?`<button data-c="b-4" title="1 bar earlier">◀ bar</button><button data-c="b-1" title="1 beat earlier">◀ beat</button><button data-c="b+1" title="1 beat later">beat ▶</button><button data-c="b+4" title="1 bar later">bar ▶</button>${c.man?'<button data-c="rs">Auto</button>':''}`:''}</div></td></tr>`}).join('')}</tbody></table></div>
+ <div><h2 style="font-size:17px;margin:0 0 4px">Grid check · ${esc(((t.cues||[]).find(c=>c.id===edCue)||{label:'Beat 1'}).label.split(' · ')[0])}</h2><span class="dim small">Two bars from the selected cue (click a cue row to switch). Each kick should start right on its line. ${t.grid&&t.grid.n?`Locked to ${t.grid.n} kicks, typically within ${Math.max(0.5,t.grid.jit*1000).toFixed(1)} ms.`:'No clear kicks found; check by ear.'}</span></div>
  <div class="bigov" style="height:110px;cursor:default"><canvas id="gridcv"></canvas></div>
- <div class="edrow"><span class="dim small" style="align-self:center">Nudge grid</span><button data-e="n-5">◀ 5 ms</button><button data-e="n-1">◀ 1 ms</button><button data-e="n+1">1 ms ▶</button><button data-e="n+5">5 ms ▶</button><button data-e="lock">Re-lock to kicks</button></div>
- <div class="edrow"><span class="dim small" style="align-self:center">Phrase start</span><button data-e="g-1">◀ 1 beat</button><button data-e="g+1">1 beat ▶</button><button data-e="auto">Reset mix-out to auto (bar ${t.autoMix+1})</button></div>`;
+ <div class="edrow"><span class="dim small" style="align-self:center">Nudge whole grid</span><button data-e="n-5">◀ 5 ms</button><button data-e="n-1">◀ 1 ms</button><button data-e="n+1">1 ms ▶</button><button data-e="n+5">5 ms ▶</button><button data-e="lock">Re-lock to kicks</button></div>`;
  requestAnimationFrame(()=>{drawOv($('#edcv'),t,kCol(t.key),null,true);drawGrid($('#gridcv'),t)})}
 function drawGrid(cv,t){const f=fit(cv);if(!f)return;const{g,w,h}=f;g.clearRect(0,0,w,h);if(!t.kE)return;
- const bl=60/t.bpm,c0=(t.cps||[])[0],x1=c0?c0.x:t.origin,b=Math.round((x1-t.origin)/(4*bl)),ts=x1-bl*0.35,te=ts+8.7*bl,secPx=(te-ts)/w,m=maxOf(t,'kE');
+ const bl=60/t.bpm,cc=(t.cues||[]).find(c=>c.id===edCue)||{x:t.origin},x1=cc.x,b=Math.round((x1-t.origin)/(4*bl)),ts=x1-bl*0.35,te=ts+8.7*bl,secPx=(te-ts)/w,m=maxOf(t,'kE');
  g.font='600 11px Archivo, sans-serif';g.textBaseline='top';
  for(let k=0;k<=8;k++){const x=(x1+k*bl-ts)/secPx;g.fillStyle=alpha(C.ink,k%4===0?0.7:0.3);g.fillRect(Math.round(x),0,k%4===0?2:1,h);g.fillStyle=C.dim;if(k<8)g.fillText(k%4===0?'bar '+(b+k/4+1):String(k%4+1),x+4,2)}
  g.fillStyle=kCol(t.key);for(let x=0;x<w;x++){const a0=ts+x*secPx+KLAT,i0=Math.max(0,Math.floor(a0*t.kFps)),i1=Math.min(t.kE.length,Math.max(i0+1,Math.ceil((a0+secPx)*t.kFps)));let v=0;for(let i=i0;i<i1;i++)if(t.kE[i]>v)v=t.kE[i];const hh=v/m*(h-22);g.fillRect(x,h-hh,1,hh)}}
 function relock(t){if(!t.kE)return;const r=refineGrid(t.kE,t.kFps,t.bpm,t.beat0+KLAT,true);if(r){const bl=60/t.bpm;t.beat0=((r.beat0-KLAT)%bl+bl)%bl;t.grid={n:r.n,jit:r.jit}}}
 function edit(t,fn){fn();t._bg=null;derive(t);storeTrack(t);renderAll()}
 $('#ed').addEventListener('click',e=>{const t=tracks.find(x=>x.id===edId);if(!t)return;
- if(e.target.id==='edcv'){const r=e.target.getBoundingClientRect(),tt=(e.clientX-r.left)/r.width*t.dur,q=secAt(t,tt),P8=8*barT(t),mx=q.org+Math.floor((tt-q.org)/P8)*P8;edit(t,()=>t.mixManX=Math.max(t.origin,mx));return}
+ const cb=e.target.closest('[data-c]'),crow=e.target.closest('tr[data-cue]');
+ if(crow){const id=crow.dataset.cue,c=(t.cues||[]).find(q=>q.id===id);if(!c)return;edCue=id;const B=barT(t);
+  if(!cb){renderEd();return}const a=cb.dataset.c;
+  if(a==='pv'){play(idxOf(t.id),Math.max(0,c.x-2*B));toast('Previewing '+c.label.split(' · ')[0]+': beat 1 lands 2 bars in');return}
+  if(P.on&&(P.cur?.t===t||P.plan?.inn.t===t)){toast('Stop playback to move a cue on a playing track.');return}
+  const man=t.cueMan||(t.cueMan={});
+  if(a==='rs')edit(t,()=>{if(id==='mix')t.mixManX=null;else delete man[id]});
+  else{const d=parseInt(a.slice(1))*(60/t.bpm);edit(t,()=>{if(id==='mix')t.mixManX=c.x+d;else man[id]=c.x+d})}
+  return}
+ if(e.target.id==='edcv'){const r=e.target.getBoundingClientRect(),tt=(e.clientX-r.left)/r.width*t.dur,q=secAt(t,tt),P8=4*barT(t),mx=q.org+Math.round((tt-q.org)/P8)*P8;edit(t,()=>t.mixManX=Math.max(t.origin,mx));return}
  const a=e.target.closest('[data-e]')?.dataset.e;if(!a)return;if(P.on&&(P.cur?.t===t||P.plan?.inn.t===t)&&a!=='close'&&a!=='auto'){toast('Stop playback to change the grid of a playing track.');return}
  const bl=60/t.bpm;
  if(a==='close'){edId=null;renderEd()}
- else if(a==='half')edit(t,()=>{t._bar1=null;t.bpm=t.bpm/2;t.phraseManual=false;relock(t)});
- else if(a==='dbl')edit(t,()=>{t._bar1=null;t.bpm=t.bpm*2;t.phraseManual=false;relock(t)});
- else if(a==='lock')edit(t,()=>{t._bar1=null;relock(t);toast('Grid re-locked to the kicks')});
+ else if(a==='half')edit(t,()=>{t.bpm=t.bpm/2;t.phraseManual=false;relock(t)});
+ else if(a==='dbl')edit(t,()=>{t.bpm=t.bpm*2;t.phraseManual=false;relock(t)});
+ else if(a==='lock')edit(t,()=>{relock(t);toast('Grid re-locked to the kicks')});
  else if(a==='g-1'||a==='g+1')edit(t,()=>{t.phraseOff=Math.max(0,t.phraseOff+(a==='g+1'?1:-1));t.phraseManual=true});
  else if(/^n[+-]\d$/.test(a))edit(t,()=>{t.beat0=((t.beat0+parseFloat(a.slice(1))/1000)%bl+bl)%bl});
  else if(a==='auto')edit(t,()=>t.mixManX=null)});
 $('#ed').addEventListener('change',e=>{const t=tracks.find(x=>x.id===edId);if(!t)return;
- if(e.target.id==='ebpm'){const v=parseFloat(e.target.value);if(!(v>40&&v<250))return;edit(t,()=>{t._bar1=null;t.bpm=v;const O=t.O||onsetFrom(t.eL,t.eF,t.envFps);t.beat0=phaseAt(O,t.O?t.ofps:t.envFps,v);relock(t);t.phraseManual=false})}
+ if(e.target.id==='ebpm'){const v=parseFloat(e.target.value);if(!(v>40&&v<250))return;edit(t,()=>{t.bpm=v;const O=t.O||onsetFrom(t.eL,t.eF,t.envFps);t.beat0=phaseAt(O,t.O?t.ofps:t.envFps,v);relock(t);t.phraseManual=false})}
  if(e.target.id==='ekey'){const[pc,mi]=e.target.value.split(',').map(Number);edit(t,()=>t.key={pc,minor:!!mi})}
  if(e.target.id==='eeng')edit(t,()=>t.energy=+e.target.value)});
 
