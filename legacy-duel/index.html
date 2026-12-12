@@ -3480,7 +3480,9 @@ const TAX_COUNTERS={'Daze':1,'Spell Pierce':2,'Flusterstorm':1,'Mystical Dispute
 const PITCH_MODES=new Set(['fow','fon','pitch','exilecol','daze','free']);
 
 // How badly does the AI want to stop this spell?
+const NOT_WORTH=new Set(['Brainstorm','Ponder','Preordain','Consider','Opt','Gitaxian Probe','Mishra\'s Bauble','Urza\'s Bauble','Lotus Petal','Manamorphose','Faithless Looting','Stock Up','Lórien Revealed','Fable of the Mirror-Breaker']);
 function threatValue2(it,p){let v=threatValue(it,p);if(!v)return 0;const d=SD(it);const foe=it.controller;
+  if(NOT_WORTH.has(d.name)&&!(G.stack.length>=2&&G.stack[G.stack.length-2].controller===p))return 0;
   if(d.types.includes('Planeswalker'))v+=1.5;
   if(['Sneak Attack','Show and Tell','Omniscience','Doomsday','Natural Order','Reanimate','Animate Dead','Entomb','Thassa\'s Oracle','Tendrils of Agony','Ad Nauseam','Dark Ritual','Lion\'s Eye Diamond','Grapeshot','Empty the Warrens','Echo of Eons','Necrodominance','Beseech the Mirror','Up the Beanstalk','Aluren','Painter\'s Servant','Mystic Forge','Urza\'s Saga','Shallow Grave','Goryo\'s Vengeance','Dread Return','Glimpse of Nature'].includes(d.name))v+=2.5;
   if(['Blood Moon','Trinisphere','Chalice of the Void','The One Ring','Back to Basics','Choke','Rest in Peace','Null Rod','Ensnaring Bridge','Karn, the Great Creator'].includes(d.name))v+=2;
@@ -3499,6 +3501,7 @@ function counterOptions(p,top){const me=P(p);const out=[];
     else if(d.spell.targets)hit=tryTargets(d.spell.targets({kind:'spell',card:c,controller:p,x:0}),null);
     if(d.halves)for(const h of d.halves){if(hit)break;const hs=h.def.spell&&h.def.spell.targets&&h.def.spell.targets({kind:'spell',card:c,controller:p});const r=tryTargets(hs,null);if(r){r.half=h.id;hit=r;}}
     if(!hit)continue;
+    if(!/counter target|counter (it|that)/i.test(d.text||'')&&!(d.halves||[]).some(h=>/counter target/i.test(h.def.text||'')))continue;
     const needCol={'Pyroblast':'U','Hydroblast':'R'}[d.name];if(needCol&&!hasColor(top,needCol))continue;
     if(d.name==='Swan Song'&&top.kind==='spell'&&SD(top).types.includes('Creature'))continue;
     const ms=costModes(p,c).filter(m=>m.ok&&timingOK(p,c,m.id));if(!ms.length)continue;
@@ -3516,12 +3519,12 @@ async function aiRespond2(p){const top=G.stack[G.stack.length-1];if(!top||top.co
     for(const o of counterOptions(p,top)){if(o.pitch&&!fetch)continue;const plan={mode:o.mode.id,targets:[[o.ref]],modes:o.modeIdx!=null?[o.modeIdx]:undefined,alt:aiWorstCard(p,me.hand.filter(x=>x!==o.c))};if(await castSpell(p,o.c,plan).catch(()=>false))return true;}
     return false;}
   if(top.kind!=='spell'||top.uncounterable)return false;
-  const v=threatValue2(top,p);const cheapBar=lvl(p)>=2?4.5:5.5,pitchBar=lvl(p)>=2?6:7.5;
+  const v=threatValue2(top,p);const cheapBar=lvl(p)>=2?5:5.5,pitchBar=7.5;
   if(v<cheapBar)return aiResponseRemoval(p,top);
   for(const o of counterOptions(p,top)){
     if(o.tax&&foeCanPay(o.tax))continue;
     if(o.pitch&&v<pitchBar)continue;
-    if(o.d.name==='Force of Will'&&o.mode.id==='fow'&&v<pitchBar+0.5)continue;
+    if(o.pitch&&o.mode.id!=='daze'&&me.hand.length<=3&&v<pitchBar+2)continue; // don't throw away the last cards for a medium threat
     const blues=me.hand.filter(x=>x!==o.c&&DEF(x).colors.includes(o.d.altColor||o.d.pitch||'U'));
     const plan={mode:o.mode.id,targets:[[o.ref]],alt:o.mode.id==='daze'?G.bf.find(q=>q.ctl===p&&hasSub(q,'Island')&&isLand(q)):aiWorstCard(p,blues.length?blues:me.hand.filter(x=>x!==o.c))};
     if(o.modeIdx!=null)plan.modes=[o.modeIdx];
@@ -3546,13 +3549,25 @@ async function aiCombatTricks(p){if(lvl(p)<2||(G.abl&&G.abl.tricks)||G.active===
   for(const a of atk.sort((x,y)=>power(y)-power(x)))if(power(a)>=3&&await aiKillSpecific(p,a))return true;return false;}
 
 // mulligans: keep hands that actually do something
-function aiKeep2(i,n){if(lvl(i)===0||(G.abl&&G.abl.keep))return _aiKeep0(i,n);if(n>=2)return true;const h=P(i).hand;const isL=c=>DEF(c).types.includes('Land');const l=h.filter(isL).length;
-  const fast=h.filter(c=>['Lotus Petal','Chrome Mox','Mox Diamond','Mox Opal','Dark Ritual','Simian Spirit Guide','Elvish Spirit Guide','Lion\'s Eye Diamond'].includes(c.name)).length;
-  const cheap=h.filter(c=>!isL(c)&&DEF(c).mv<=Math.max(1,l)).length;const spells=h.filter(c=>!isL(c)).length;
-  const keys=h.filter(c=>cardValue(c)>=7).length;
-  if(P(i).deckId==='eldrazi')return _aiKeep0(i,n);
-  if(n===0){if(l===0)return fast>=2&&keys>=2;if(l===1)return (fast>=1||h.some(c=>['Brainstorm','Ponder','Preordain','Consider'].includes(c.name)))&&cheap>=2&&spells>=4;if(l>=5)return keys>=2&&l===5;return cheap>=1&&spells>=2;}
-  return l>=1&&l<=4&&spells>=2;}
+const FAST_MANA={'Lotus Petal':1,'Chrome Mox':1,'Mox Diamond':1,'Mox Opal':0.5,'Simian Spirit Guide':1,'Elvish Spirit Guide':1,'Dark Ritual':0.5,'Rite of Flame':0.5,'Mox Amber':0.5,'Gemstone Caverns':0};
+const MANA_DORKS=new Set(['Llanowar Elves','Fyndhorn Elves','Elvish Mystic','Birds of Paradise','Noble Hierarch','Ignoble Hierarch','Wild Cantor','Avacyn\'s Pilgrim','Delighted Halfling','Dryad Arbor']);
+const FREE_SPELL=c=>{const d=DEF(c);return !!(d.alt||d.pitch||d.evoke||d.freeIf||(d.phy&&d.mv<=2));};
+function aiKeep2(i,n){if(lvl(i)===0||(G.abl&&G.abl.keep))return _aiKeep0(i,n);if(n>=2)return true;
+  const me=P(i);const h=me.hand;const isL=c=>DEF(c).types.includes('Land');
+  const deck=[...h,...me.lib];const frac=deck.filter(isL).length/Math.max(1,deck.length);
+  const l=h.filter(isL).length;const fast=h.reduce((a,c)=>a+(FAST_MANA[c.name]||0),0);const dorks=l?h.filter(c=>MANA_DORKS.has(c.name)).length*0.5:0;
+  const srcs=l+fast+dorks;const spells=h.filter(c=>!isL(c));
+  const early=spells.filter(c=>!FAST_MANA[c.name]&&(DEF(c).mv<=Math.max(1,Math.floor(srcs))+1||FREE_SPELL(c))).length;
+  if(n===0){
+    const digs=h.filter(c=>['Brainstorm','Ponder','Preordain','Consider','Mishra\'s Bauble','Urza\'s Bauble','Gitaxian Probe','Opt'].includes(c.name)).length;
+    if(srcs<2&&!(l===1&&digs>=2&&spells.filter(c=>DEF(c).mv<=1).length>=3))return false; // can't cast anything
+    if(l===0&&fast<2)return false;
+    if(l>=6)return false;
+    if(l===5&&frac<0.35)return false;            // flood, unless it's a land-heavy deck
+    if(spells.length<2&&frac<0.45)return false;
+    return early>=1;}
+  // six cards: be less picky
+  return srcs>=1.5&&l<=5&&(spells.length>=1);}
 function aiBottom2(i,n){if(lvl(i)===0||(G.abl&&G.abl.keep))return _aiBottom0(i,n);const out=[];let pool=P(i).hand.slice();
   for(let k=0;k<n;k++){const lands=pool.filter(c=>DEF(c).types.includes('Land'));let pick;if(lands.length>3)pick=lands.slice().sort((a,b)=>aiLandValue(i,a)-aiLandValue(i,b))[0];else pick=pool.filter(c=>!DEF(c).types.includes('Land')).sort((a,b)=>cardValue(a)-cardValue(b))[0]||pool[0];out.push(pick);pool=pool.filter(c=>c!==pick);}
   return out;}
@@ -3565,9 +3580,11 @@ function aiAttack2(p,cands){if(lvl(p)===0||(G.abl&&G.abl.attack))return _aiAttac
   for(const a of cands){if(set.has(a.id)||power(a)<=0)continue;
     const evasive=hasKw(a,'flying')&&!blockers.some(b=>hasKw(b,'flying')||hasKw(b,'reach'));
     const unblock=hasKw(a,'unblockable')||evasive||blockers.every(b=>!canBlock(b,a));
-    const racing=foeLife<=myLife-4&&theirClock<myLife/2;
     const chumpOnly=blockers.every(b=>!canBlock(b,a)||(power(b)<tough(a)&&!hasKw(b,'deathtouch')));
-    if(unblock||chumpOnly||(lvl(p)>=2&&racing&&power(a)>=2))set.add(a.id);}
+    if(unblock||chumpOnly)set.add(a.id);}
+  {const all=cands.filter(a=>power(a)>0);const tot=all.reduce((x,a)=>x+power(a),0);const nb=blockers.length;
+   const best=all.map(power).sort((x,y)=>y-x);const through=best.slice(nb).reduce((x,y)=>x+y,0);
+   if(lvl(p)>=2&&through>=foeLife)for(const a of all)set.add(a.id);}  // alpha strike when lethal even through blocks
   // keep a blocker back if their counter-attack would be lethal
   const out=[...set];const backline=G.bf.filter(q=>q.ctl===p&&isCreature(q)&&!out.includes(q.id));
   if(theirClock>=myLife&&!backline.length&&out.length){const weakest=out.map(byId).sort((a,b)=>power(a)-power(b))[0];if(weakest&&tough(weakest)>=2)out.splice(out.indexOf(weakest.id),1);}
