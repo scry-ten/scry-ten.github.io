@@ -1472,7 +1472,7 @@ D({name:'Sneak Attack',cost:'{3}{R}',type:'Enchantment',text:'{R}: You may put a
   abilities:[{label:'Put a creature card from your hand onto the battlefield',cost:{mana:'{R}'},effect:async it=>{const p=it.controller;const pl=P(p);const cr=pl.hand.filter(c=>DEF(c).types.includes('Creature'));let pick=null;
     if(cr.length){if(isHuman(p)){const r=await HOOKS.ui.cards({title:'Sneak Attack',text:'You may put a creature card from your hand onto the battlefield.',cards:cr,min:0,max:1,zeroLabel:'Put nothing'});pick=r&&r[0];}else pick=cr.sort((a,b)=>DEF(b).mv-DEF(a).mv)[0];}
     if(!pick){log(`${who(p)} put${isHuman(p)?'':'s'} nothing onto the battlefield`);return;}
-    const q=await putOntoBattlefield(pick,p);q.haste=true;log(`${who(p)} sneak${isHuman(p)?'':'s'} ${cn(q)} onto the battlefield`);
+    const q=await putOntoBattlefield(pick,p);q.haste=true;q.sneaked=true;log(`${who(p)} sneak${isHuman(p)?'':'s'} ${cn(q)} onto the battlefield`);
     G.delayed.push({at:'end',fire:()=>trig(p,it.source,`Sacrifice ${NM(q)}`,async()=>{if(onBF(q)){sacrifice(q);log(`${cn(q)} is sacrificed (Sneak Attack)`);}})});}}]});
 D({name:'Omniscience',cost:'{7}{U}{U}{U}',type:'Enchantment',text:'You may cast spells from your hand without paying their mana costs.'});
 D({name:'Show and Tell',cost:'{2}{U}',type:'Sorcery',text:'Each player may put an artifact, creature, enchantment, or land card from their hand onto the battlefield.',
@@ -1632,10 +1632,22 @@ D({name:'Edge of Autumn',cost:'{G}',type:'Sorcery',cycling:{sacLand:1},text:'If 
   spell:{effect:async it=>{const p=it.controller;if(G.bf.filter(q=>q.ctl===p&&isLand(q)).length>4)return;const pl=P(p);const f=pl.lib.filter(c=>DEF(c).supers.includes('Basic'));let pick=null;
     if(f.length){if(isHuman(p)){const r=await HOOKS.ui.cards({title:'Edge of Autumn',text:'Choose a basic land.',cards:f,min:0,max:1,zeroLabel:'Find nothing'});pick=r&&r[0];}else pick=f[0];}
     if(pick){await putOntoBattlefield(pick,p,{tapped:true});log(`${who(p)} put${isHuman(p)?'':'s'} ${cn(pick)} onto the battlefield tapped`);}shuffleLib(p);}}});
+// computer's pile: next turn the draw step and free draws (Street Wraith cycling, cantrips in hand) dig to Thassa's Oracle
+// with at most 2 cards left, so the Oracle's devotion of 2 wins
+function aiDoomsdayPile(p,all,n){const take=nm=>{const i=all.findIndex(c=>c.name===nm&&!pile.includes(c));return i>=0?all[i]:null;};const pile=[];
+  const inHand=P(p).hand.some(c=>c.name==="Thassa's Oracle");const oracle=inHand?null:take("Thassa's Oracle");if(!oracle&&!inHand)return all.slice(0,n);
+  const life=Math.floor(P(p).life/2);let wr=0;for(let k=0;k<2;k++){if(life-2*(wr+1)<1)break;const w=take('Street Wraith');if(w){pile.push(w);wr++;}}
+  // hand cantrips can do the remaining digging
+  const handDig=P(p).hand.filter(c=>['Brainstorm','Ponder','Consider','Preordain','Gitaxian Probe'].includes(c.name)).length;
+  const need=2-wr;for(let k=0;k<need-handDig;k++){const c=take('Consider')||take('Ponder')||take('Preordain')||take('Brainstorm')||take('Gitaxian Probe');if(c)pile.push(c);}
+  if(oracle)pile.push(oracle);
+  for(const nm of ['Force of Will','Lotus Petal','Daze','Brainstorm','Ponder','Island','Underground Sea'])while(pile.length<n){const c=take(nm);if(!c)break;pile.push(c);}
+  for(const c of all)if(pile.length<n&&!pile.includes(c))pile.push(c);
+  return pile.slice(0,n);}
 D({name:'Doomsday',cost:'{B}{B}{B}',type:'Sorcery',text:'Search your library and graveyard for five cards and exile the rest. Put the chosen cards on top of your library in any order. You lose half your life, rounded up.',
   spell:{effect:async it=>{const p=it.controller;const pl=P(p);const all=[...pl.lib,...pl.gy];const n=Math.min(5,all.length);let pile;
     if(isHuman(p))pile=await HOOKS.ui.cards({title:'Doomsday',text:`Choose ${n} cards for your pile, in order. The first card you click goes on top. Everything else in your library and graveyard is exiled.`,cards:all.slice().sort((a,b)=>a.name.localeCompare(b.name)),min:n,max:n,ordered:true,ok:'Build pile'});
-    else pile=all.slice(0,n);
+    else pile=aiDoomsdayPile(p,all,n);
     for(const c of all)if(!pile.includes(c)){removeFromZones(c);pl.exile.push(c);}for(const c of pile)removeFromZones(c);pl.lib.unshift(...pile);
     loseLife(p,Math.ceil(pl.life/2));log(`${who(p)} build${isHuman(p)?'':'s'} a ${pile.length}-card Doomsday pile and lose${isHuman(p)?'':'s'} half ${isHuman(p)?'your':'their'} life`);}}});
 D({name:'Misdirection',cost:'{3}{U}{U}',type:'Instant',alt:'misd',text:'You may exile a blue card from your hand rather than pay this spell\'s mana cost.\nChange the target of target spell with a single target.',
@@ -3249,7 +3261,10 @@ function aiBestCard(owner,cards){const sneak=G.bf.some(q=>q.ctl===owner&&q.name=
   function score(c){const d=DEF(c);let v=cardValue(c);if((sneak||omni)&&d.types.includes('Creature')&&d.mv>=7)v+=4;return v;}}
 function aiWorstCard(i,cards){cards=cards||P(i).hand;if(!cards.length)return null;const lands=G.bf.filter(q=>q.ctl===i&&isLand(q)).length;
   return cards.slice().sort((a,b)=>junk(b)-junk(a))[0];
-  function junk(c){const d=DEF(c);if(d.types.includes('Land'))return lands>=4?10:1;return 10-cardValue(c);}}
+  function junk(c){const d=DEF(c);if(d.types.includes('Land'))return lands>=4?10:1;
+    // reanimator: a big creature in the graveyard is the plan, so discard it first
+    if(d.types.includes('Creature')&&d.mv>=5&&aiCanReanimate(i))return 20+d.mv;return 10-cardValue(c);}}
+function aiCanReanimate(i){const pl=P(i);return pl.hand.concat(pl.lib.length<15?[]:[]).some(c=>['Reanimate','Animate Dead','Exhume','Necromancy','Shallow Grave','Goryo\'s Vengeance','Dread Return','Persist','Unearth'].includes(c.name))||(pl.deckId==='reanimator');}
 function aiDiscardN(i,n){const out=[];let pool=P(i).hand.slice();for(let k=0;k<n;k++){const c=aiWorstCard(i,pool);out.push(c);pool=pool.filter(x=>x!==c);}return out;}
 function aiCardJunk(i,c){const d=DEF(c);const lands=G.bf.filter(q=>q.ctl===i&&isLand(q)).length;if(d.types.includes('Land'))return lands>=4;return cardValue(c)<3.5;}
 function aiLandValue(i,c){const d=DEF(c);return(d.subs.length)+(d.supers.includes('Basic')?0:1);}
@@ -3596,6 +3611,145 @@ function aiAttack2(p,cands){if(lvl(p)===0||(G.abl&&G.abl.attack))return _aiAttac
   if(lvl(p)>=2&&!G.stack.length&&G.active!==p&&['blockers','attackers'].includes(G.step)){await HOOKS.sleep(G.fast?0:300);if(G!==g)throw new Error('abandoned');if(await aiCombatTricks(p))return true;}
   return _pri(p);};}
 aiKeep=aiKeep2;aiBottom=aiBottom2;aiAttack=aiAttack2;
+
+// ===================== Hard AI: look-ahead search =====================
+// At sorcery speed, the Hard computer tries every legal play on a private copy of the game,
+// follows the most promising ones with a second play, scores the results and makes the best one.
+// The copy never touches the real game: rules text (card definitions) is shared, everything else is copied.
+const SEARCH={on:true,ms:0,nodes:0,calls:0,max:0,disabled:false};
+let DEF_ATOMS=null;
+function defAtoms(){if(DEF_ATOMS)return DEF_ATOMS;const ws=new WeakSet();const walk=o=>{if(!o||typeof o!=='object'||ws.has(o))return;ws.add(o);for(const k of Object.keys(o))walk(o[k]);};
+  for(const n in DB)walk(DB[n]);if(typeof TOK!=='undefined')for(const n in TOK)walk(TOK[n]);DEF_ATOMS=ws;return ws;}
+function deepClone(o,memo){if(o===null||typeof o!=='object')return o;const A=defAtoms();if(A.has(o))return o;const m=memo.get(o);if(m)return m;
+  if(o instanceof Promise)return null;
+  if(Array.isArray(o)){const a=[];memo.set(o,a);for(const x of o)a.push(deepClone(x,memo));return a;}
+  if(o instanceof Set){const s=new Set();memo.set(o,s);for(const x of o)s.add(deepClone(x,memo));return s;}
+  if(o instanceof Map){const s=new Map();memo.set(o,s);for(const [k,v] of o)s.set(deepClone(k,memo),deepClone(v,memo));return s;}
+  const c={};memo.set(o,c);for(const k of Object.keys(o))c[k]=deepClone(o[k],memo);return c;}
+function cloneGame(g){const log=g.log,ui=g.ui,wait=g.wait;g.log=[];g.ui=null;g.wait=null;let c;try{c=deepClone(g,new Map());}finally{g.log=log;g.ui=ui;g.wait=wait;}
+  c.fast=true;c.sim=true;for(const pl of c.players){pl.human=false;trackLife(pl);}
+  // hidden information: the computer must not peek at library order
+  for(const pl of c.players)pl.lib=shuffleArr(pl.lib);
+  return c;}
+// a fingerprint of the real game, to prove the simulation left it alone
+function fingerprint(g){return JSON.stringify([g.turnNo,g.step,g.stack.length,g.players.map(p=>[p.life,p.hand.length,p.lib.length,p.gy.length,p.exile.length,p.landsPlayed]),g.bf.map(q=>[q.id,q.tapped?1:0,q.ctl,JSON.stringify(q.counters||{})])]);}
+
+const SIM_UI={async choose(o){const ok=(o.options||[]).filter(x=>!x.disabled);return ok.length?ok[0].value:null;},async cards(o){if(o.extra&&!o.min)return{extra:o.extra[0].value};return (o.cards||[]).slice(0,o.min||0);}};
+async function inSim(g,fn){const real=G,h={render:HOOKS.render,logged:HOOKS.logged,toast:HOOKS.toast,sleep:HOOKS.sleep,ui:HOOKS.ui};
+  G=g;HOOKS.render=()=>{};HOOKS.logged=()=>{};HOOKS.toast=()=>{};HOOKS.sleep=()=>Promise.resolve();HOOKS.ui=SIM_UI;
+  try{return await fn();}finally{G=real;Object.assign(HOOKS,h);}}
+
+// ---- scoring a position for player p ----
+// pieces that only win in combination: worth keeping in hand rather than slamming alone
+const HAND_KEEP=new Set(["Thassa's Oracle",'Doomsday','Show and Tell','Sneak Attack','Omniscience','Reanimate','Animate Dead','Exhume','Entomb','Emrakul, the Aeons Torn','Atraxa, Grand Unifier','Griselbrand','Archon of Cruelty','Lion\'s Eye Diamond','Natural Order','Goryo\'s Vengeance','Shallow Grave','Ad Nauseam','Tendrils of Agony','Thassa\'s Oracle']);
+const lifeU=L=>L<=0?-60:L>=20?20+(L-20)*0.25:L<=5?L*1.6-3:L;
+function evalPos(p){if(G.over)return G.winner===p?1e4:G.winner===opp(p)?-1e4:0;
+  const me=P(p),op=P(opp(p));let s=0;
+  s+=lifeU(me.life)*1.0-lifeU(op.life)*1.5;
+  // a hand is worth what's in it: combo pieces and strong cards count for more
+  const lands=G.bf.filter(q=>q.ctl===p&&isLand(q)).length;
+  for(const c of me.hand){const d=DEF(c);let v=0.45+0.3*cardValue(c);
+    if(d.types.includes('Land'))v=lands<5?0.9:0.4;
+    else if(d.mv>lands+3&&!d.alt&&!d.pitch)v*=0.75;            // far from castable
+    if(HAND_KEEP.has(d.name))v=Math.max(v,4);
+    s+=v;}
+  s-=op.hand.length*1.0;
+  const oracleIn=me.lib.findIndex(c=>c.name==="Thassa's Oracle");
+  const oracleHand=me.hand.some(c=>c.name==="Thassa's Oracle");
+  const blueSrc=G.bf.filter(q=>q.ctl===p&&isLand(q)&&(hasSub(q,'Island')||/^Search for.*Island/.test(((DEF(q).abilities||[])[0]||{}).label||''))).length+(me.hand.some(c=>DEF(c).types.includes('Land')&&(DEF(c).subs||[]).includes('Island'))?1:0);
+  if(me.lib.length<=5&&(oracleHand||(oracleIn>=0&&oracleIn<=3))){if(blueSrc>=2)s+=45;else s-=30;}   // Doomsday pile: wins next turn only with UU
+  else if(me.lib.length<4)s-=(4-me.lib.length)*6;
+  let myLands=0,opLands=0;const atk=[],opBlock=[],myBlock=[],opAtk=[];
+  for(const q of G.bf){const mine=q.ctl===p;
+    if(isLand(q)){if(mine)myLands++;else opLands++;continue;}
+    let v=permValue(q);
+    if(q.sneaked){v=0;}                                   // sacrificed at end of turn
+    if(NM(q)==="Thassa's Oracle"||NM(q)==='Lion\'s Eye Diamond')v=0.5;      // its job was in hand
+    if(DEF(q).types.includes('Planeswalker'))v+=1+(q.counters.loyalty||0)*0.6;
+    s+=mine?v:-v;
+    if(isCreature(q)){if(mine){if((canAttack(q)||!q.sts)&&(!q.sneaked||G.step==='main1'||G.step==='combat_begin'))atk.push(q);if(!q.tapped)myBlock.push(q);}else{opAtk.push(q);if(!q.tapped)opBlock.push(q);}}}
+  const manaOf=q=>({'Ancient Tomb':2,'City of Traitors':2,'Sol Ring':2,'Eldrazi Temple':1.6,'Gaea\'s Cradle':2,'Cloudpost':1.5,'Urza\'s Tower':2,'Urza\'s Mine':1.6,'Urza\'s Power Plant':1.6})[NM(q)]||1;
+  let myMana=0;for(const q of G.bf)if(q.ctl===p&&isLand(q))myMana+=manaOf(q);
+  s+=Math.min(myMana,7)*1.6+Math.max(0,myMana-7)*0.3-Math.min(opLands,7)*1.3;
+  // damage we can deal this turn (still before combat) or next turn
+  const pre=G.active===p&&(G.step==='main1'||G.step==='combat_begin')&&!G.attacked[p];
+  const ready=atk.filter(q=>pre?canAttack(q):true).map(q=>Math.max(0,power(q))).sort((a,b)=>b-a);
+  const nb=opBlock.filter(b=>!b.sneaked).length;const through=ready.slice(nb).reduce((a,b)=>a+b,0)+Math.max(0,ready.slice(0,nb).reduce((a,b)=>a+b,0)*0.15);
+  if(pre){s+=(lifeU(op.life)-lifeU(op.life-through))*1.5;if(through>=op.life)s+=200;}
+  else if(through>=op.life)s+=25;else s+=through*0.6;
+  const theirs=opAtk.map(q=>Math.max(0,power(q))).sort((a,b)=>b-a).slice(myBlock.length).reduce((a,b)=>a+b,0);
+  if(theirs>=me.life)s-=25;
+  // untapped mana with instants in hand is worth something (counters, removal)
+  if(G.step==='main2'&&me.hand.some(c=>/counter target/i.test(DEF(c).text||'')&&!DEF(c).alt)){const free=G.bf.filter(q=>q.ctl===p&&isLand(q)&&!q.tapped).length;s+=Math.min(free,2)*0.25;}
+  return s;}
+
+// ---- candidate plays ----
+function aiCostPlans(p,c){const out=[];const d=DEF(c);let modes;try{modes=costModes(p,c).filter(m=>m.ok&&timingOK(p,c,m.id));}catch(e){return out;}
+  for(const m of modes){if(m.id==='free'&&!d.freeIf)continue;const plan={mode:m.id};
+    if(parseCost((d.halves&&d.halves.find(h=>h.id===m.id)||{def:d}).def.cost||d.cost||'').x)plan.x=typeof maxXFor==='function'?maxXFor(p,c):1;
+    const others=P(p).hand.filter(x=>x!==c);const col=d.altColor||d.pitch||(d.colors&&d.colors[0])||'U';
+    plan.alt=aiWorstCard(p,others.filter(x=>DEF(x).colors.includes(col)).length?others.filter(x=>DEF(x).colors.includes(col)):others);
+    if(m.id==='daze')plan.alt=G.bf.find(q=>q.ctl===p&&isLand(q)&&hasSub(q,'Island'));
+    out.push(plan);}
+  return out;}
+function candidates(p){const out=[];let acts=[];try{acts=playableActions(p,false);}catch(e){return out;}
+  const seen=new Set();
+  for(const a of acts){
+    if(a.k==='land'){const key='L'+a.c.name;if(seen.has(key))continue;seen.add(key);out.push({label:'play '+a.c.name,run:async()=>{const c=byIdAny(a.c.id);return !!(c&&await playLand(p,c));}});}
+    else if(a.k==='cast'){const key='C'+a.c.name;if(seen.has(key))continue;seen.add(key);
+      for(const plan of aiCostPlans(p,a.c)){if(PITCH_MODES.has(plan.mode)&&plan.mode!=='free')continue;   // pitching cards is for responses
+        out.push({label:`cast ${a.c.name} (${plan.mode})`,run:async()=>{const c=byIdAny(a.c.id);if(!c)return false;const pl=Object.assign({},plan);if(pl.alt&&pl.alt.id)pl.alt=byIdAny(pl.alt.id)||G.bf.find(q=>q.id===pl.alt.id);return await castSpell(p,c,pl);}});}}
+    else if(['cycle','channel','suspend','gyab','unearth','ssg'].includes(a.k)){const key=a.k+a.c.name;if(seen.has(key))continue;seen.add(key);
+      out.push({label:`${a.k} ${a.c.name}`,run:async()=>{const c=byIdAny(a.c.id);if(!c)return false;return !!(await handAction(p,c,a.k,{}));}});}
+    else if(a.k==='ab'){const ab=DEF(a.q).abilities[a.i];if(ab.mana&&!ab.effect)continue;const key='A'+a.q.name+a.i;if(seen.has(key))continue;seen.add(key);
+      out.push({label:`${a.q.name}: ${ab.label}`,run:async()=>{const q=G.bf.find(x=>x.id===a.q.id);if(!q)return false;const ab2=DEF(q).abilities[a.i];let plan={};
+        if(ab2.ai){try{plan=ab2.ai(p,q)||{};}catch(e){plan={};}if(plan===false)return false;}
+        if(ab2.targets&&!plan.targets){const tg=[];for(const s of ab2.targets){const legal=legalTargets(s,{kind:'ability',source:q,controller:p});if(!legal.length){if((s.min??1)>0)return false;tg.push([]);continue;}tg.push(aiTargetsPick(p,s,legal));}plan.targets=tg;}
+        return await activateAbility(p,q,a.i,plan);}});}}
+  // crack every fetchland at once (mana for the next play)
+  const fetches=G.bf.filter(q=>q.ctl===p&&!q.tapped&&(DEF(q).abilities||[])[0]&&/^Search for/.test(DEF(q).abilities[0].label)&&abilityOK(p,q,DEF(q).abilities[0]));
+  if(fetches.length&&P(p).life>3)out.push({label:'crack fetchlands',run:async()=>{let any=false;for(const f of fetches){const q=G.bf.find(x=>x.id===f.id);if(q&&abilityOK(p,q,DEF(q).abilities[0])){if(await activateAbility(p,q,0,{}))any=true;await resolveAll();}}return any;}});
+  // whatever the hand-written deck logic would do is always a candidate too
+  out.push({label:'deck plan',old:true,run:async()=>await _searchOldMain(p)});
+  return out;}
+function byIdAny(id){for(const pl of G.players)for(const z of ['hand','gy','exile','lib'])for(const c of pl[z])if(c.id===id)return c;return null;}
+async function resolveAll(){let n=0;await settle();while(G.stack.length&&!G.over&&n++<40){await resolveTop();await settle();}}
+async function simRun(base,p,cands){const g=cloneGame(base);let v=-Infinity,ok=false;
+  await inSim(g,async()=>{for(const c of cands){ok=await c.run().catch(()=>false);if(!ok||G.over)break;await resolveAll();}v=ok||G.over?evalPos(p):-Infinity;});
+  SEARCH.nodes++;return {v,g};}
+async function searchMain(p){const t0=Date.now();const real=G;const fp=fingerprint(real);
+  const base=cloneGame(real);let baseV;await inSim(cloneGame(base),async()=>{baseV=evalPos(p);});
+  const cands=candidates(p);if(!cands.length)return null;
+  const scored=[];for(const c of cands){const r=await simRun(base,p,[c]);if(r.v>-Infinity)scored.push({c,v:r.v,g:r.g});}
+  if(!scored.length)return null;scored.sort((a,b)=>b.v-a.v);
+  // follow-ups: up to three plays deep, so setups (fetch → Ritual → Doomsday, Entomb → Reanimate) are seen
+  const BEAM=[10,5],LIMIT=700;
+  async function deeper(g,depth){if(depth>=BEAM.length+1||g.over||Date.now()-t0>LIMIT)return -Infinity;let cs=[];await inSim(g,async()=>{cs=candidates(p);});
+    const res=[];for(const c of cs){if(Date.now()-t0>LIMIT)break;const g2=cloneGame(g);let v=-Infinity;
+      await inSim(g2,async()=>{const ok=await c.run().catch(()=>false);if(ok||G.over){await resolveAll();v=evalPos(p);}});SEARCH.nodes++;if(v>-Infinity)res.push({v,g:g2});}
+    res.sort((a,b)=>b.v-a.v);let best=res.length?res[0].v:-Infinity;
+    for(const r of res.slice(0,BEAM[depth]||0)){const d=await deeper(r.g,depth+1);if(d>best)best=d;}
+    return best;}
+  for(const s of scored.slice(0,BEAM[0])){if(Date.now()-t0>LIMIT)break;const d=await deeper(s.g,1);if(d-0.3>s.v)s.v2=d-0.3;}
+  for(const s of scored)s.best=Math.max(s.v,s.v2??-Infinity);scored.sort((a,b)=>b.best-a.best);
+  SEARCH.ms+=Date.now()-t0;SEARCH.calls++;SEARCH.max=Math.max(SEARCH.max,Date.now()-t0);
+  if(fingerprint(real)!==fp){SEARCH.disabled=true;console.warn('search touched the real game; turning it off');return null;}
+  const top=scored[0];if(G.debugSearch)G.debugSearch.push({turn:G.turnNo,base:+baseV.toFixed(1),top:scored.slice(0,4).map(s=>`${s.c.label} ${s.best.toFixed(1)}`)});
+  if(top.best<=baseV+0.15)return false;
+  // play it for real
+  const ok=await top.c.run().catch(e=>{console.error(e);return false;});
+  return ok?true:null;}
+let _searchOldMain=null;
+{const _pri2=aiPriority;_searchOldMain=async p=>{const eld=P(p).deckId==='eldrazi';return eld?await aiMain(p):await aiMainGeneric(p);};
+  aiPriority=async function(p){
+    if(lvl(p)>=2&&SEARCH.on&&!SEARCH.disabled&&!G.sim&&isSorceryTime(p)&&!G.stack.length&&!G.pend.length){const g=G;await HOOKS.sleep(G.fast?0:300);if(G!==g)throw new Error('abandoned');
+      const key=G.turnNo+':'+G.step;if(SEARCH.key!==key){SEARCH.key=key;SEARCH.acts=0;SEARCH.stall=0;}
+      let r=null;
+      if(SEARCH.acts<25&&SEARCH.stall<2){const before=fingerprint(G);try{r=await searchMain(p);}catch(e){console.error('SEARCHERR',e&&e.stack);r=null;}
+        if(r===true){SEARCH.acts++;if(fingerprint(G)===before)SEARCH.stall++;}}
+      else if(SEARCH.acts>=25)r=false;
+      if(G!==g)throw new Error('abandoned');if(r!==null)return r;}
+    return _pri2(p);};}
 
 // ===================== sideboards =====================
 // Built only from implemented cards, in each deck's colours, along the lines of the decks' real sideboards.
@@ -4199,7 +4353,7 @@ initSetup();
   $('#newGame').addEventListener('click',()=>{if(G&&!G.over&&MATCH){/* leaving mid-game */}leaveGame();},true);})();
 
 // ===================== win/loss records, AI difficulty picker, sideboard suggestions =====================
-const AI_LEVELS=[['0','Casual','The original opponent: plays its plan, rarely interacts'],['1','Normal','Counters your key spells more often'],['2','Hard','Counters, kills attackers in combat, Stifles fetches, mulligans and races smarter']];
+const AI_LEVELS=[['0','Casual','The original opponent: plays its plan, rarely interacts'],['1','Normal','Counters your key spells more often'],['2','Hard','Thinks ahead: tries its possible plays before each move and goes for its combo; counters and removal used well']];
 function loadRec(){try{return JSON.parse(localStorage.getItem('ld_record')||'{}')||{};}catch(e){return{};}}
 function saveRec(r){try{localStorage.setItem('ld_record',JSON.stringify(r));}catch(e){}}
 function recEntry(r,id,name){const e=r[id]||(r[id]={name,g:[0,0,0],m:[0,0],vs:{}});e.name=name;return e;}
