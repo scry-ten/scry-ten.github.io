@@ -126,20 +126,16 @@ input[type=text]{width:100%;min-height:44px;background:#080d15;color:var(--ink);
     <div class="vs" aria-hidden="true"><span>VS</span></div>
     <button class="side opp" id="heroOpp" type="button" data-pickfor="opp"></button>
    </div>
+   <div class="picks">
+    <label class="pick"><span class="lopt-l">Your deck</span><select id="deckList" name="deck" aria-label="Your deck"></select></label>
+    <label class="pick"><span class="lopt-l">Opponent</span><select id="aiList" name="aideck" aria-label="Opponent deck"></select></label>
+    <button class="btn del" id="delDeck" type="button" hidden>Delete this deck</button>
+   </div>
    <div class="launch">
     <div class="lopt"><span class="lopt-l">Format</span><div id="modeList" class="seg"></div></div>
     <div class="lopt"><span class="lopt-l">Difficulty</span><div id="diffList" class="seg"></div></div>
     <div class="go"><button class="btn prim playbig" id="start">Play</button><span class="hint">Space passes priority in game</span></div>
    </div>
-  </div>
-  <div class="browse">
-   <div class="bhead">
-    <div class="tabs" role="tablist"><button role="tab" class="tab on" data-tab="you" aria-selected="true">Your deck</button><button role="tab" class="tab" data-tab="opp" aria-selected="false">Opponent</button></div>
-    <div class="filters"><div class="fchips" id="archChips"></div><input type="search" id="deckSearch" placeholder="Search decks or cards" aria-label="Search decks"></div>
-   </div>
-   <div id="deckList" class="tiles"></div>
-   <div id="aiList" class="tiles" hidden></div>
-   <p class="none" id="noDecks" hidden>No decks match.</p>
   </div>
   <aside class="side-col">
    <section class="card-panel"><h2>Your record</h2><div id="recordBox"></div></section>
@@ -172,7 +168,17 @@ input[type=text]{width:100%;min-height:44px;background:#080d15;color:var(--ink);
 </section>
 <style>
 /* ---- main page ---- */
-.sx2{max-width:1320px;margin:0 auto;padding:clamp(18px,3vw,40px) max(3vw,14px) 56px;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:clamp(18px,2.4vw,32px);align-items:start}
+.picks{display:grid;grid-template-columns:1fr 1fr;gap:14px 20px;align-items:end}
+.pick{display:flex;flex-direction:column;gap:7px;min-width:0}
+.pick select{appearance:none;-webkit-appearance:none;width:100%;padding:14px 44px 14px 16px;border-radius:14px;border:1px solid rgba(160,195,240,.3);
+ background:rgba(6,10,16,.7) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' viewBox='0 0 14 9'%3E%3Cpath d='M1 1l6 6 6-6' stroke='%23f2b84b' stroke-width='2' fill='none'/%3E%3C/svg%3E") no-repeat right 16px center;
+ color:#fff;font:700 16px/1.2 Inter;cursor:pointer}
+.pick select:hover{border-color:rgba(242,184,75,.6)}.pick select:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.pick select option,.pick select optgroup{background:#101826;color:#fff}
+#delDeck{grid-column:1;justify-self:start;position:static}
+@media(max-width:640px){.picks{grid-template-columns:1fr}}
+
+.sx2{max-width:1120px;margin:0 auto;padding:clamp(18px,3vw,40px) max(3vw,14px) 56px;display:grid;grid-template-columns:minmax(0,1fr);gap:clamp(18px,2.4vw,32px);align-items:start}
 .hero{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr);gap:20px;padding:clamp(18px,2.4vw,30px);border-radius:24px;border:1px solid var(--line);
  background:radial-gradient(120% 140% at 0% 0%,rgba(87,180,255,.14),transparent 55%),radial-gradient(100% 120% at 100% 0%,rgba(255,157,46,.14),transparent 55%),rgba(12,18,28,.75);box-shadow:0 30px 80px rgba(0,0,0,.35)}
 .kicker{margin:0 0 8px;font:700 12px/1 Inter;letter-spacing:.16em;text-transform:uppercase;color:var(--gold)}
@@ -223,7 +229,7 @@ input[type=text]{width:100%;min-height:44px;background:#080d15;color:var(--ink);
 #setup .deck small{-webkit-line-clamp:2}
 #setup .deck .rb{position:absolute;top:8px;left:8px;font:700 11px/1 Inter;padding:5px 7px;border-radius:8px;background:rgba(6,10,16,.7);color:#f2d79a}
 .none{color:var(--mute)}
-.side-col{display:flex;flex-direction:column;gap:14px;position:sticky;top:14px}
+.side-col{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;align-items:start}
 .card-panel{background:rgba(14,21,32,.82);border:1px solid var(--line);border-radius:18px;padding:16px 18px;backdrop-filter:blur(8px)}
 .card-panel h2{margin:0!important;font:700 13px/1.3 Inter;text-transform:uppercase;letter-spacing:.14em;color:#b9c6d8}
 section.card-panel h2{margin-bottom:12px!important}
@@ -4027,14 +4033,16 @@ async function searchMain(p){const t0=Date.now();const real=G;const fp=fingerpri
 // ---- combo finder: looks for a line that wins this turn, up to 10 plays deep ----
 const WIN_PIECES=new Set(['Tendrils of Agony','Grapeshot','Infernal Tutor','Ad Nauseam','Beseech the Mirror','Wishclaw Talisman','Death Wish','Burning Wish','Empty the Warrens',"Thassa's Oracle",'Doomsday','Necrodominance','Balustrade Spy','Lively Dirge','Dread Return','Aluren','Show and Tell','Sneak Attack','Natural Order','Craterhoof Behemoth','Painter\'s Servant','Grindstone','Aetherflux Reservoir','Helm of Obedience','Peer into the Abyss','Goblin Charbelcher','Agadeem\'s Awakening','Summoner\'s Pact','Underworld Breach','Brain Freeze','Echo of Eons']);
 // does this exact sequence of plays still win from the real position? (checked on two different hidden shuffles)
-async function lineWins(p,line){for(let k=0;k<2;k++){const g=cloneGame(G);let won=false;await inSim(g,async()=>{for(const lab of line){const c=candidates(p).find(x=>x.label===lab);if(!c)return;const ok=await c.run().catch(()=>false);if(!ok)return;await resolveAll();if(G.over)break;}won=G.over&&G.winner===p;});if(!won)return false;}return true;}
+async function lineWins(p,line){let wins=0,tries=0;const need=line.some(l=>/Ad Nauseam|Peer into the Abyss|Necrodominance|Echo of Eons|Brainstorm|Ponder|Night's Whisper|Gitaxian/.test(l))?2:3;
+  for(let k=0;k<3;k++){const g=cloneGame(G);let won=false;tries++;await inSim(g,async()=>{for(const lab of line){const c=candidates(p).find(x=>x.label===lab);if(!c)return;const ok=await c.run().catch(()=>false);if(!ok)return;await resolveAll();if(G.over)break;}won=G.over&&G.winner===p;});if(won)wins++;if(wins>=need)return true;if(wins+(3-tries)<need)return false;}return wins>=need;}
 async function comboSearch(p){const me=P(p);if(!me.hand.some(c=>WIN_PIECES.has(c.name))&&!G.bf.some(q=>q.ctl===p&&WIN_PIECES.has(NM(q))))return null;
-  const t0=Date.now(),LIMIT=1400,MAXD=10;let found=null,nodes=0;
+  const storm=me.hand.concat(G.bf.filter(q=>q.ctl===p).map(q=>q.card)).some(c=>c&&/Tendrils of Agony|Grapeshot|Ad Nauseam|Infernal Tutor|Wishclaw Talisman|Empty the Warrens|Brain Freeze/.test(c.name));
+  const t0=Date.now(),LIMIT=storm?2200:1400,MAXD=storm?16:10;let found=null,nodes=0;
   async function dfs(g,depth,line){if(found||Date.now()-t0>LIMIT||depth>=MAXD)return;let cs=[];await inSim(g,async()=>{cs=candidates(p).filter(c=>!c.old);});
     const kids=[];for(const c of cs){if(found||Date.now()-t0>LIMIT)return;const g2=cloneGame(g);let v=-Infinity,won=false;
       await inSim(g2,async()=>{const ok=await c.run().catch(()=>false);if(ok||G.over){await resolveAll();won=G.over&&G.winner===p;v=evalPos(p)+(G.spells||0)*0.6;}});nodes++;
       if(won){found=line.concat(c.label);return;}if(v>-Infinity&&!g2.over)kids.push({c,g:g2,v});}
-    kids.sort((a,b)=>b.v-a.v);for(const k of kids.slice(0,depth<2?6:4)){await dfs(k.g,depth+1,line.concat(k.c.label));if(found)return;}}
+    kids.sort((a,b)=>b.v-a.v);for(const k of kids.slice(0,depth<2?6:depth<5?4:storm?2:3)){await dfs(k.g,depth+1,line.concat(k.c.label));if(found)return;}}
   await dfs(cloneGame(G),0,[]);SEARCH.nodes+=nodes;if(found&&!(await lineWins(p,found))){if(G.debugSearch)G.debugSearch.push({turn:G.turnNo,base:0,top:["REJECTED "+found.join(" > ")]});found=null;}
   if(G.debugSearch)G.debugSearch.push({turn:G.turnNo,base:0,top:['COMBO '+(found?found.join(' > '):'none')+' ('+nodes+' tries, '+(Date.now()-t0)+'ms)']});
   return found;}
@@ -4498,7 +4506,6 @@ const ARCH={sns:['Combo','Show and Tell or Sneak Attack an Emrakul or Atraxa ont
  initiative:['Prison','Chalice and fast mana into initiative creatures that run away with the game.'],oops:['Combo','No lands: Balustrade Spy mills everything, then Dread Return a Thassa\'s Oracle.'],painter:['Combo','Painter\'s Servant plus Grindstone mills the whole library in one go.'],
  cradle:['Midrange','Gaea\'s Cradle creature ramp into Natural Order for Craterhoof Behemoth.'],dragon:['Prison','Blood Moon effects and Chalice, then red threats off fast mana.']};
 const ARCH_ORDER=['All','Aggro','Tempo','Midrange','Control','Prison','Combo','Graveyard','Yours'];
-let setupTab='you',archFilter='All',deckQuery='';
 function archOf(d){return d.custom?'Custom':(ARCH[d.id]||['Combo'])[0];}
 function blurbOf(d){return d.custom?`Your imported deck · ${d.cards.reduce((a,c)=>a+c[1],0)} cards`:(ARCH[d.id]||['',d.source||''])[1];}
 function colorsOfDeck(d){const n={W:0,U:0,B:0,R:0,G:0};for(const [nm,k] of d.cards){const df=DB[nm];if(!df||df.types.includes('Land'))continue;const cl=df.colors||[];if(cl.length>2||df.pitch||df.alt==='fow')continue;for(const c of cl)n[c]+=k;}
@@ -4507,33 +4514,23 @@ function pipsHTML(d){return `<span class="dpips" aria-label="Colors: ${colorsOfD
 function recFor(id,vs){try{const r=JSON.parse(localStorage.getItem('ld_record')||'{}');const e=r[id];if(!e)return null;if(vs){const v=e.vs[vs];return v?v.g:null;}return e.g;}catch(e){return null;}}
 function artOfDeck(d){const s=sigOf(d);const prev=ART_CARD;ART_CARD={name:s,print:d.prints&&d.prints[s]?d.prints[s][0]:undefined};try{return artImg(s,'art_crop');}finally{ART_CARD=prev;}}
 function renderSetup(){const decks=allDecks();if(!decks.some(d=>d.id===chosenDeck))chosenDeck=decks[0].id;
-  const tile=(d,nm,on,del)=>{const g=nm==='deck'?recFor(d.id):recFor(chosenDeck,d.id);const a=archOf(d);
-    return `<label class="deck${on?' on':''}" data-arch="${a}" data-q="${esc((d.name+' '+a+' '+d.cards.map(c=>c[0]).join(' ')).toLowerCase())}"><input type="radio" name="${nm}" value="${esc(d.id)}" ${on?'checked':''}><span class="dart">${artOfDeck(d)}</span>
-      ${g&&(g[0]+g[1])?`<span class="rb" title="${nm==='deck'?'Your record with this deck':'Your record against this deck'}">${g[0]}–${g[1]}</span>`:''}
-      <span class="dtx"><span class="drow"><span class="tag ${a}">${a}</span>${pipsHTML(d)}</span><b>${esc(d.name)}</b><small>${esc(blurbOf(d))}</small></span>${del?`<button class="btn del" data-del="${esc(d.id)}" aria-label="Delete ${esc(d.name)}">Delete</button>`:''}</label>`;};
-  $('#deckList').innerHTML=decks.map(d=>tile(d,'deck',chosenDeck===d.id,d.custom)).join('');
-  $('#aiList').innerHTML=`<label class="deck rnd${chosenAI==='random'?' on':''}" data-arch="All" data-q="random"><input type="radio" name="aideck" value="random" ${chosenAI==='random'?'checked':''}><span class="dart"><span class="qm">?</span></span><span class="dtx"><span class="drow"><span class="tag">Surprise</span></span><b>Random opponent</b><small>Any of ${AI_CHOICES.length} meta decks, hidden until the game ends</small></span></label>`+
-    AI_CHOICES.map(id=>PRESETS.find(x=>x.id===id)).filter(Boolean).map(d=>tile(d,'aideck',chosenAI===d.id)).join('');
+  // one dropdown per side, grouped by archetype
+  const groups=(list,sel)=>{const by={};for(const d of list){const a=archOf(d);(by[a]=by[a]||[]).push(d);}
+    return [...ARCH_ORDER,'Custom'].filter((a,i,arr)=>by[a]&&arr.indexOf(a)===i).map(a=>`<optgroup label="${a==='Custom'?'Your imported decks':a}">${by[a].map(d=>{const g=sel==='deck'?recFor(d.id):recFor(chosenDeck,d.id);
+      return `<option value="${esc(d.id)}"${(sel==='deck'?chosenDeck:chosenAI)===d.id?' selected':''}>${esc(d.name)}${g&&(g[0]+g[1])?`  (${g[0]}–${g[1]})`:''}</option>`;}).join('')}</optgroup>`).join('');};
+  $('#deckList').innerHTML=groups(decks,'deck');
+  $('#aiList').innerHTML=`<option value="random"${chosenAI==='random'?' selected':''}>Random opponent</option>`+groups(AI_CHOICES.map(id=>PRESETS.find(x=>x.id===id)).filter(Boolean),'aideck');
+  const you=decks.find(d=>d.id===chosenDeck);$('#delDeck').hidden=!(you&&you.custom);$('#delDeck').dataset.del=you&&you.custom?you.id:'';
   $('#modeList').innerHTML=[['single','Single game','One game, then play again'],['bo3','Best of three','Sideboard between games; the loser chooses play or draw']].map(([v,l,s])=>`<label class="mode${chosenMode===v?' on':''}" title="${s}"><input type="radio" name="mode" value="${v}" ${chosenMode===v?'checked':''}><b>${l}</b><small>${s}</small></label>`).join('');
   const names=Object.keys(DB).filter(n=>!DB[n].noImport).sort();$('#supported').innerHTML=`<summary>Supported cards (${names.length})</summary><p>${names.map(esc).join(' · ')}</p>`;
-  renderHero();renderBrowse();}
+  renderHero();}
 function renderHero(){const decks=allDecks();const you=decks.find(d=>d.id===chosenDeck)||decks[0];const opp=chosenAI==='random'?null:PRESETS.find(d=>d.id===chosenAI);
   const g=recFor(you.id);const gv=opp?recFor(you.id,opp.id):null;
   $('#heroYou').innerHTML=`<span class="hart">${artOfDeck(you)}</span><span class="change">Change</span><span class="hwho">You play</span><span class="hnm">${esc(you.name)}</span><span class="meta"><span class="tag ${archOf(you)}">${archOf(you)}</span>${pipsHTML(you)}${g&&(g[0]+g[1])?`<span class="recmini">${g[0]}–${g[1]}</span>`:''}</span>`;
   $('#heroOpp').innerHTML=opp?`<span class="hart">${artOfDeck(opp)}</span><span class="change">Change</span><span class="hwho">Against</span><span class="hnm">${esc(opp.name)}</span><span class="meta">${gv&&(gv[0]+gv[1])?`<span class="recmini">${gv[0]}–${gv[1]} vs this</span>`:''}${pipsHTML(opp)}<span class="tag ${archOf(opp)}">${archOf(opp)}</span></span>`
     :`<span class="qbig" aria-hidden="true">?</span><span class="change">Change</span><span class="hwho">Against</span><span class="hnm">Random opponent</span><span class="meta"><span>Any of ${AI_CHOICES.length} decks, revealed after the game</span></span>`;
-  $('#heroYou').classList.toggle('active',setupTab==='you');$('#heroOpp').classList.toggle('active',setupTab==='opp');}
-function renderBrowse(){const you=setupTab==='you';$('#deckList').hidden=!you;$('#aiList').hidden=you;
-  for(const t of document.querySelectorAll('.tab')){const on=t.dataset.tab===setupTab;t.classList.toggle('on',on);t.setAttribute('aria-selected',on);}
-  const list=you?$('#deckList'):$('#aiList');const tiles=[...list.querySelectorAll('.deck')];
-  const count=a=>tiles.filter(t=>a==='All'||t.dataset.arch===a||(a==='Yours'&&t.dataset.arch==='Custom')).length;
-  $('#archChips').innerHTML=ARCH_ORDER.filter(a=>a==='All'||count(a)).map(a=>`<button class="fchip${archFilter===a?' on':''}" data-arch="${a}" type="button">${a}<span class="n">${count(a)}</span></button>`).join('');
-  let shown=0;for(const t of tiles){const okA=archFilter==='All'||t.dataset.arch===archFilter||(archFilter==='Yours'&&t.dataset.arch==='Custom')||t.dataset.arch==='All';const okQ=!deckQuery||t.dataset.q.includes(deckQuery);t.hidden=!(okA&&okQ);if(!t.hidden)shown++;}
-  $('#noDecks').hidden=shown>0;}
-document.addEventListener('click',e=>{const tb=e.target.closest('.tab[data-tab]');if(tb){setupTab=tb.dataset.tab;archFilter='All';renderHero();renderBrowse();return;}
-  const ch=e.target.closest('.fchip[data-arch]');if(ch){archFilter=ch.dataset.arch;renderBrowse();return;}
-  const hp=e.target.closest('[data-pickfor]');if(hp){setupTab=hp.dataset.pickfor;archFilter='All';renderHero();renderBrowse();const b=$('.browse');if(b)b.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});}});
-document.addEventListener('input',e=>{if(e.target.id==='deckSearch'){deckQuery=e.target.value.trim().toLowerCase();renderBrowse();}});
+  }
+document.addEventListener('click',e=>{const hp=e.target.closest('[data-pickfor]');if(hp){const sel=$(hp.dataset.pickfor==='you'?'#deckList':'#aiList');if(sel){sel.focus();try{sel.showPicker&&sel.showPicker();}catch(x){}}}});
 document.addEventListener('change',e=>{if(e.target.name==='deck'){chosenDeck=e.target.value;renderSetup();}if(e.target.name==='aideck'){chosenAI=e.target.value;try{localStorage.setItem('ld_ai',chosenAI);}catch(x){}renderSetup();}});
 document.addEventListener('click',e=>{const d=e.target.closest('[data-del]');if(d){e.preventDefault();const s=store();save({decks:(s.decks||[]).filter(x=>x.id!==d.dataset.del)});if(chosenDeck===d.dataset.del)chosenDeck='sns';renderSetup();}});
 function checkImport(){const r=parseList($('#importText').value);const out=$('#importResult');
@@ -4543,7 +4540,7 @@ function checkImport(){const r=parseList($('#importText').value);const out=$('#i
   if(r.sideUnknown.length)h+=`<p class="bad">Sideboard cards not implemented yet (left out): ${r.sideUnknown.map(([n,c])=>`${c} ${esc(n)}`).join(', ')}.</p>`;
   if(!r.unknown.length&&!r.errs.length)h+=`<p class="good">All ${r.total} cards are supported${r.side.length?`, plus a ${r.side.reduce((a,c)=>a+c[1],0)}-card sideboard`:''}. Ready to save.</p>`;
   out.innerHTML=h;$('#saveDeck').disabled=!!(r.unknown.length||r.errs.length);return r;}
-let chosenAI='random';try{chosenAI=localStorage.getItem('ld_ai')||'random';}catch(e){}
+let chosenAI='random';
 function startMatch(){newMatch();}
 function initSetup(){renderSetup();
   $('#importText').addEventListener('input',checkImport);
