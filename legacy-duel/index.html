@@ -2324,8 +2324,18 @@ function equipAb(cost,label){return{label:label||`Equip ${cost}`,cost:{mana:cost
   targets:[{label:'target creature you control',k:'perm',f:(x,it)=>isCreature(x)&&it&&x.ctl===it.controller&&x!==it.source}],
   effect:async it=>{const t=T1(it,0);const e=it.source;if(t&&onBF(e)&&onBF(t.q)&&t.q.ctl===e.ctl){e.attachedTo=t.q.id;log(`${cn(e)} is attached to ${cn(t.q)}`);}},
   ai:(p,q)=>{if(q.attachedTo>0&&byId(q.attachedTo))return null;const cr=G.bf.filter(x=>x.ctl===p&&isCreature(x)&&x!==q).sort((a,b)=>power(b)-power(a))[0];return cr?{targets:[[{k:'perm',id:cr.id}]]}:null;}};}
+// the computer's tutor choice: the finisher when it's lethal, fuel when it's going off, else the missing combo piece
+function aiTutorPick(p,f){const byName=n=>f.find(c=>c.name===n);const pl=P(p);const foe=P(opp(p)).life;const storm=castN(p);
+  const pool=(pl.pool||[]).length+G.bf.filter(q=>q.ctl===p&&isLand(q)&&!q.tapped).length;
+  const tend=byName('Tendrils of Agony'),gs=byName('Grapeshot');
+  if(tend&&(storm+1)*2>=foe&&pool>=4)return tend;if(gs&&storm+1>=foe&&pool>=2)return gs;
+  const adn=byName('Ad Nauseam');if(adn&&pl.life>=10&&!pl.hand.some(c=>c.name==='Ad Nauseam'))return adn;
+  if(tend&&storm>=4)return tend;
+  const pieces=['Show and Tell','Emrakul, the Aeons Torn','Atraxa, Grand Unifier','Doomsday',"Thassa's Oracle",'Reanimate','Entomb','Natural Order','Sneak Attack','Painter\'s Servant','Grindstone','Aluren','Acererak the Archlich','Balustrade Spy','Dread Return','Tendrils of Agony'];
+  for(const n of pieces){if(pl.hand.some(c=>c.name===n))continue;const c=byName(n);if(c&&(n!=='Tendrils of Agony'||storm>=2))return c;}
+  return f.slice().sort((a,b)=>cardValue(b)-cardValue(a))[0];}
 async function tutorToHand(p,filter,label,src){const pl=P(p);const f=pl.lib.filter(filter);let pick=null;
-  if(f.length){if(isHuman(p)){const r=await HOOKS.ui.cards({title:src||'Search your library',text:`You may choose ${label}.`,cards:f,min:0,max:1,zeroLabel:'Find nothing'});pick=r&&r[0];}else pick=f.slice().sort((a,b)=>cardValue(b)-cardValue(a))[0];}
+  if(f.length){if(isHuman(p)){const r=await HOOKS.ui.cards({title:src||'Search your library',text:`You may choose ${label}.`,cards:f,min:0,max:1,zeroLabel:'Find nothing'});pick=r&&r[0];}else pick=aiTutorPick(p,f);}
   if(pick){toZone(pick,'hand');log(`${who(p)} reveal${isHuman(p)?'':'s'} ${cn(pick)} and put${isHuman(p)?'':'s'} it into ${isHuman(p)?'your':'their'} hand`);}else log(`${who(p)} find${isHuman(p)?'':'s'} nothing`);shuffleLib(p);}
 async function destroyLandOffer(t,src,untapped){const c=t.ctl;if(destroy(t)===false)return;log(`${cn(t)} is destroyed by ${src}`);
   const b=P(c).lib.filter(x=>DEF(x).supers.includes('Basic')&&DEF(x).types.includes('Land'));let pick=null;
@@ -3985,6 +3995,13 @@ function candidates(p){const out=[];let acts=[];try{acts=playableActions(p,false
         if(ab2.ai){try{plan=ab2.ai(p,q)||{};}catch(e){plan={};}if(plan===false)return false;}
         if(ab2.targets&&!plan.targets){const tg=[];for(const s of ab2.targets){const legal=legalTargets(s,{kind:'ability',source:q,controller:p});if(!legal.length){if((s.min??1)>0)return false;tg.push([]);continue;}tg.push(aiTargetsPick(p,s,legal));}plan.targets=tg;}
         return await activateAbility(p,q,a.i,plan);}});}}
+  // Lion's Eye Diamond: crack it for three of a color; or cast Infernal Tutor and crack it in response (hellbent)
+  for(const led of G.bf.filter(q=>q.ctl===p&&NM(q)==="Lion's Eye Diamond")){const abs=manaAbs(led);const i=abs.findIndex(a=>a.discardHand);if(i<0)continue;
+    const cols=[...new Set(P(p).hand.flatMap(c=>DEF(c).colors||[]))].filter(c=>'WUBRG'.includes(c));if(!cols.length)cols.push('B');
+    for(const c of cols){out.push({label:`crack Lion's Eye Diamond for ${c}${c}${c}`,run:async()=>{const q=G.bf.find(x=>x.id===led.id);if(!q)return false;activateMana(q,i,[c,c,c].map(sym=>({sym})));await settle();return true;}});
+      const tut=P(p).hand.find(x=>x.name==='Infernal Tutor');
+      if(tut)out.push({label:`cast Infernal Tutor, crack Lion's Eye Diamond for ${c}${c}${c} in response`,run:async()=>{const t=byIdAny(tut.id);if(!t)return false;const ok=await castSpell(p,t,{mode:'normal'}).catch(()=>false);if(!ok)return false;
+        const q=G.bf.find(x=>x.id===led.id);if(q)activateMana(q,i,[c,c,c].map(sym=>({sym})));return true;}});}}
   // crack every fetchland at once (mana for the next play)
   const fetches=G.bf.filter(q=>q.ctl===p&&!q.tapped&&(DEF(q).abilities||[])[0]&&/^Search for/.test(DEF(q).abilities[0].label)&&abilityOK(p,q,DEF(q).abilities[0]));
   if(fetches.length&&P(p).life>3)out.push({label:'crack fetchlands',run:async()=>{let any=false;for(const f of fetches){const q=G.bf.find(x=>x.id===f.id);if(q&&abilityOK(p,q,DEF(q).abilities[0])){if(await activateAbility(p,q,0,{}))any=true;await resolveAll();}}return any;}});
