@@ -4761,15 +4761,26 @@ function permActions(q){if(!G||q.ctl!==0||!G.wait)return[];const out=[];
   manaAbs(q).forEach((ab,i)=>{if(ab.tap&&(q.tapped||(isCreature(q)&&!canTapCreature(q))))return;ab.opts.forEach(o=>out.push({k:'mana',i,units:o,label:`${ab.tapElves?`Tap ${ab.tapElves} untapped Elves: `:''}${ab.discardHand?'Discard your hand, sacrifice: ':''}Add ${o.map(s=>`{${s}}`).join('')}${ab.restrict?` (${ab.restrict==='temple'?'colorless Eldrazi only':ab.restrict==='creature'?'creature spells only':`${q.chosenType} creature spells only`})`:''}${ab.pain?` — deals ${ab.pain} damage to you`:''}${ab.sac?' — sacrifice it':''}`}));});
   (DEF(q).abilities||[]).forEach((ab,i)=>{if(abilityOK(0,q,ab)){const co=ab.cost||{};out.push({k:'ab',i,label:`${co.mana?pips(co.mana)+' ':''}${co.tap?'{T} ':''}${ab.label}`});}});
   return out;}
+// clicking a land you just tapped by mistake untaps it, as long as its mana is still unspent in your pool
+const TAPS=new Map();
+function canUndoTap(q){const t=TAPS.get(q.id);return !!t&&q.tapped&&G.bf.includes(q)&&t.turn===G.turnNo&&t.step===G.step&&t.units.every(u=>P(0).pool.includes(u));}
+function undoTap(q){const t=TAPS.get(q.id);if(!t)return false;TAPS.delete(q.id);const pool=P(0).pool;
+  if(!q.tapped||q.ctl!==0||!G.bf.includes(q)||t.turn!==G.turnNo||t.step!==G.step||!t.units.every(u=>pool.includes(u)))return false;
+  for(const u of t.units)pool.splice(pool.indexOf(u),1);q.tapped=false;log(`You untap ${cn(q)} (mana returned)`,'me');try{SFX.click&&SFX.click();}catch(e){}render();return true;}
 async function onPermClick(q,pick){const u=G.ui;
   if(u&&u.mode==='attack'){if(u.cands.has(q.id)){u.sel.has(q.id)?u.sel.delete(q.id):u.sel.add(q.id);render();}return;}
   if(u&&u.mode==='block'){if(u.cands.has(q.id)){if(u.pairs.has(q.id)){u.pairs.delete(q.id);u.pick=null;}else u.pick=u.pick===q.id?null:q.id;render();return;}
     if(u.atk.has(q.id)&&u.pick){const b=byId(u.pick);if(!canBlock(b,q)){toast(`${NM(b)} can't block ${NM(q)} (flying)`);return;}u.pairs.set(u.pick,q.id);u.pick=null;render();}return;}
+  if(G.wait&&!G.busy&&undoTap(q))return;
   if(!G.wait||G.busy)return;const acts=permActions(q);if(!acts.length)return;
   let a=acts[0];if(pick!=null)a=acts[pick];else if(acts.length>1){const v=await ui.choose({title:NM(q),card:q.card,options:acts.map((x,k)=>({label:x.label,value:k,html:true})),cancel:true});if(v==null)return;a=acts[v];}
   if(a.k==='mana'){const ab=manaAbs(q)[a.i];let extra=null;
     if(ab.tapElves){const el=G.bf.filter(c=>c.ctl===0&&isElf(c)&&!c.tapped);const r=await ui.cards({title:NM(q),text:`Tap ${ab.tapElves} untapped Elves you control.`,cards:el,min:ab.tapElves,max:ab.tapElves,cancel:true});if(!r)return;extra={tapList:r};}
-    activateMana(q,a.i,a.units.map(s=>({sym:s,restrict:ab.restrict||null,ctype:q.chosenType})),extra);await settle();render();}
+    const before=new Set(P(0).pool),st=G.stack.length,life=P(0).life,wasT=q.tapped;
+    activateMana(q,a.i,a.units.map(s=>({sym:s,restrict:ab.restrict||null,ctype:q.chosenType})),extra);await settle();
+    const added=P(0).pool.filter(u=>!before.has(u));
+    if(ab.tap&&!wasT&&q.tapped&&!ab.sac&&!ab.pain&&!ab.tapElves&&!ab.discardHand&&G.bf.includes(q)&&G.stack.length===st&&P(0).life===life&&added.length)TAPS.set(q.id,{units:added,turn:G.turnNo,step:G.step});
+    render();}
   else humanAct(()=>activateAbility(0,q,a.i,null));}
 function handCard(id){return [...P(0).hand,...P(0).exile,...P(0).gy,...P(1).exile].find(x=>x.id===id);}
 function handOpts(c){const opts=[];const md=DEF(c).mdfc;if(canPlayLand(0,c))opts.push({label:md?`Play ${md} (land)`:`Play ${c.name}`,value:'land'});if((md||!canPlayLand(0,c))&&castable(0,c))opts.push({label:`Cast ${DEF(c).name}`,value:'cast'});
@@ -4798,14 +4809,14 @@ let ZOOM=null;
 function openZoom(z){ZOOM=z;const el=$('#zoom');let acts='';
   if(z.kind==='hand'){const c=handCard(z.id);if(!c){closeZoom();return;}const opts=G.wait&&!G.busy?handOpts(c):[];
     acts=opts.length?opts.map((o,k)=>`<button class="btn${k===0?' prim':''}" data-z="${k}">${esc(o.label)}</button>`).join(''):`<p>${esc(handWhyNot(c))}</p>`;z.opts=opts;z.c=c;}
-  else if(z.kind==='perm'){const q=byId(z.pid);if(!q){closeZoom();return;}const pa=G.wait&&!G.busy?permActions(q):[];z.opts=pa;z.q=q;
+  else if(z.kind==='perm'){const q=byId(z.pid);if(!q){closeZoom();return;}const pa=G.wait&&!G.busy?permActions(q):[];if(G.wait&&!G.busy&&canUndoTap(q))pa.unshift({k:'undo',label:'Untap (return its mana)'});z.opts=pa;z.q=q;
     acts=pa.map((o,k)=>`<button class="btn${k===0?' prim':''}" data-z="${k}">${o.label}</button>`).join('');}
   el.innerHTML=`<div class="zcard">${bigCard(z.name,z.pid&&G?byId(z.pid):null)}</div><div class="zacts">${acts}<button class="btn ghost" data-z="close">Close</button></div>`;el.hidden=false;}
 function closeZoom(){ZOOM=null;const el=$('#zoom');el.hidden=true;el.innerHTML='';}
 document.addEventListener('click',e=>{if(!ZOOM)return;const b=e.target.closest('[data-z]');
   if(!b){if(e.target.id==='zoom'||!e.target.closest('.zacts'))closeZoom();e.stopPropagation();return;}
   e.stopPropagation();const z=ZOOM;const v=b.dataset.z;closeZoom();if(v==='close')return;SFX.click();
-  if(z.kind==='hand'){const o=z.opts[+v];if(o)doHand(z.c,o.value);}else if(z.kind==='perm'){if(z.opts[+v])onPermClick(z.q,+v);}},true);
+  if(z.kind==='hand'){const o=z.opts[+v];if(o)doHand(z.c,o.value);}else if(z.kind==='perm'){const o=z.opts[+v];if(o&&o.k==='undo')undoTap(z.q);else if(o)onPermClick(z.q,+v-(z.opts[0]&&z.opts[0].k==='undo'?1:0));}},true);
 // long press anywhere on a card (hand, board, stack, choice windows) shows it large
 let LP=null,LPfired=false;
 document.addEventListener('touchstart',e=>{const n=e.target.closest('[data-name]');if(!n||n.closest('#zoom'))return;LPfired=false;clearTimeout(LP);
