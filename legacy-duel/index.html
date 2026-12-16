@@ -167,6 +167,18 @@ input[type=text]{width:100%;min-height:44px;background:#080d15;color:var(--ink);
  </div>
 </section>
 <style>
+
+#known{position:fixed;left:16px;bottom:18px;z-index:25;width:200px;max-height:46vh;display:flex;flex-direction:column;background:rgba(10,16,26,.9);border:1px solid rgba(242,184,75,.45);border-radius:14px;box-shadow:0 14px 40px rgba(0,0,0,.5);backdrop-filter:blur(6px);overflow:hidden}
+#known[hidden]{display:none}
+#known .kh{display:flex;justify-content:space-between;align-items:center;padding:9px 10px 7px 12px;font:700 11px/1 Inter;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);border-bottom:1px solid rgba(255,255,255,.08)}
+#known .kx{background:none;border:0;color:#9fb0c6;font-size:18px;line-height:1;cursor:pointer;padding:0 4px}#known .kx:hover{color:#fff}
+#known ul{list-style:none;margin:0;padding:6px 6px;overflow:auto}
+#known li{font:600 13.5px/1.3 Inter;color:#eef3f9;padding:5px 7px;border-radius:7px;cursor:default}#known li:hover,#known li:focus{background:rgba(255,255,255,.08);outline:none}
+#known li b{color:var(--gold)}
+#known .kf{margin:0;padding:7px 12px 10px;font:12px/1.35 Inter;color:#9fb0c6;border-top:1px solid rgba(255,255,255,.06)}#known .kf span{opacity:.7}
+#known.maybe{border-color:rgba(160,175,200,.4)}#known.maybe .kh{color:#c9d6e6}#known.maybe li{color:#c9d3df;font-style:italic}
+body:not(.ingame) #known{display:none}
+@media(max-width:900px){#known{width:160px;bottom:auto;top:110px;max-height:30vh}}
 /* ---- main page ---- */
 .fmtwrap{position:relative;display:inline-block}
 .fmtbtn{font:inherit;color:var(--gold);background:none;border:0;border-bottom:3px dashed rgba(242,184,75,.45);padding:0 .1em;cursor:pointer;line-height:1.05;display:inline-flex;align-items:baseline;gap:.15em}
@@ -896,7 +908,7 @@ function draw(i,n=1,o={}){const pl=P(i);if(n<=0)return;
     if(pl.drawn===3)for(const t of G.bf)if(t.ctl===i&&NM(t)==='Tamiyo, Inquisitive Student')trig(i,t,'Third card drawn: transform Tamiyo',async()=>{if(onBF(t))await transformTamiyo(t);});}}
 function bowmastersTrig(b){trig(b.ctl,b,'Deal 1 damage to any target, then amass Orcs 1',async it=>{const t=T1(it,0);if(t)damage(t,1,srcOf(b));await amass(b.ctl,1);},{tspecs:[{label:'any target',k:'any'}],ai:(i,legal)=>aiPingTarget(b.ctl,legal)});}
 async function amass(p,n){let army=G.bf.find(q=>q.ctl===p&&hasSub(q,'Army'));if(!army){await makeToken(p,'Orc Army',1);army=G.bf.filter(q=>q.ctl===p&&hasSub(q,'Army')).pop();}if(army){army.counters.p1p1=(army.counters.p1p1||0)+n;log(`${who(p)} amass${isHuman(p)?'':'es'} Orcs ${n}`);}}
-function shuffleLib(i){shuffleArr(P(i).lib);}
+function shuffleLib(i){shuffleArr(P(i).lib);P(i).shuffles=(P(i).shuffles||0)+1;}
 // a card already taken off the library goes to the graveyard the proper way (triggers, Rest in Peace, Wheel)
 function gainLife(p,n){if(n>0){P(p).life+=n;log(`${who(p)} gain${isHuman(p)?'':'s'} ${n} life`);}}
 function gyFromLib(c){P(c.owner).lib.push(c);toZone(c,'gy');}
@@ -1127,7 +1139,7 @@ function spellCost(p,card,mode,x,kick){const hv=DEF(card).halves&&DEF(card).halv
   c.g+=G.bf.filter(q=>NM(q)==='Sphere of Resistance').length;
   if(!d.types.includes('Creature'))c.g+=G.bf.filter(q=>NM(q)==='Thalia, Guardian of Thraben').length;
   if(G.active!==p)c.g+=3*G.bf.filter(q=>NM(q)==='Defense Grid').length;
-  if(/^phy\d$/.test(mode)&&d.phy){const k=+mode[3];c[d.phy.c]=Math.max(0,c[d.phy.c]-k);}
+  if(/^phy\d$/.test(mode)&&d.phy){let k=+mode[3];if(c.h)c.h=c.h.filter(h=>{if(k>0&&h.includes('P')){k--;return false;}return true;});c[d.phy.c]=Math.max(0,c[d.phy.c]-k);}
   if(z0(card)!=='hand'&&mode!=='free')c.g=Math.max(0,c.g-G.bf.filter(q=>q.ctl===p&&NM(q)==='Bilbo, Thief in the Night').length);
   c.g+=castN(p)*G.bf.filter(q=>NM(q)==='Damping Sphere').length;
   if(G.bf.some(q=>NM(q)==='Trinisphere'&&!q.tapped)){const tot=costTotal(c);if(tot<3)c.g+=3-tot;}
@@ -3525,7 +3537,7 @@ D({name:'Transmute Artifact',cost:'{U}{U}',type:'Sorcery',text:'Sacrifice an art
       if(!ok){const cost=parseCost(`{${diff}}`);const ctx={kind:'tax'};const sol=solve(p,cost,ctx);if(sol){let pay=true;if(isHuman(p))pay=await HOOKS.ui.choose({title:'Transmute Artifact',text:`Pay {${diff}} to put ${pick.name} onto the battlefield?`,card:pick,options:[{label:`Pay {${diff}}`,value:true},{label:"Don't pay",value:false}]});if(pay){payMana(p,sol,cost,ctx);ok=true;}}}
       if(ok){await putOntoBattlefield(pick,p);log(`${who(p)} put${isHuman(p)?'':'s'} ${cn(pick)} onto the battlefield`);}else{toZone(pick,'gy');log(`${cn(pick)} goes to the graveyard`);}}
     shuffleLib(p);}}});
-D({name:'Phyrexian Metamorph',cost:'{3}{U/P}',type:'Artifact Creature — Phyrexian Shapeshifter',pt:[0,0],phy:{c:'U',n:1},text:'({U/P} can be paid with either {U} or 2 life.)\nYou may have this creature enter as a copy of any artifact or creature on the battlefield, except it\'s an artifact in addition to its other types.',
+D({name:'Phyrexian Metamorph',cost:'{3}{U/P}',phy:{c:'U',n:1},type:'Artifact Creature — Phyrexian Shapeshifter',pt:[0,0],phy:{c:'U',n:1},text:'({U/P} can be paid with either {U} or 2 life.)\nYou may have this creature enter as a copy of any artifact or creature on the battlefield, except it\'s an artifact in addition to its other types.',
   asEnters:async q=>{const p=q.ctl;const el=G.bf.filter(x=>x!==q&&(isArt(x)||isCreature(x))&&!(x.card&&x.card.token)&&DB[NM(x)]);if(!el.length)return;let t=null;
     if(isHuman(p)){const r=await HOOKS.ui.cards({title:'Phyrexian Metamorph',text:'You may have it enter as a copy of an artifact or creature.',cards:el.map(x=>x.card),min:0,max:1,zeroLabel:'No copy (it dies as a 0/0)'});t=r&&r[0]&&el.find(x=>x.card===r[0]);}
     else t=el.slice().sort((a,b)=>permValue(b)-permValue(a))[0];
@@ -4803,7 +4815,7 @@ function drawModal(){const o=M;const el=$('#modal');hidePreview();el.className='
   else{const valid=o.sel.length>=o.min&&o.sel.length<=o.max&&(!o.validate||o.validate(o.sel));
     body=`<div class="grid${o.view||o.zoneView?' view':''}">${o.cards.map((c,k)=>{const i=o.sel.indexOf(c);return cardHTML(c,{sel:i>=0,num:o.ordered&&i>=0?i+1:0,cls:'pick',tag:o.zoneView&&k===0&&o.cards.length>1?'Newest':''}).replace(/^<div class="slot/,`<div data-k="${k}" class="slot`);}).join('')}</div>
      <div class="mbtns">${o.max>0?`<button class="btn prim" data-m="ok" ${valid?'':'disabled'}>${esc(o.ok||'Confirm')}${o.max>1?` (${o.sel.length})`:''}</button>`:''}${o.min===0&&o.max>0&&o.zeroLabel?`<button class="btn" data-m="zero">${esc(o.zeroLabel)}</button>`:''}
-     ${(o.extra||[]).map((x,k)=>`<button class="btn${x.primary?' prim':''}" data-x="${k}">${esc(x.label)}</button>`).join('')}</div>`;}
+     ${(o.extra||[]).map((x,k)=>`<button class="btn${x.primary?' prim':''}" data-x="${k}">${esc(x.label)}</button>`).join('')}${o.max===0&&!(o.extra||[]).length&&!o.cancel?`<button class="btn prim" data-m="zero">${esc(o.ok||'Close')}</button>`:''}</div>`;}
   el.innerHTML=`<div class="mbox" role="dialog" aria-modal="true"><div class="mh"><h2>${esc(o.title||'')}</h2><button class="btn ghost" data-m="peek">${o.peek?'Show choice':'See board'}</button></div>${o.text?`<p class="mt">${esc(o.text)}</p>`:''}${body}${o.cancel?'<button class="btn ghost cancel" data-m="cancel">Cancel</button>':''}</div>`;}
 document.addEventListener('click',e=>{const t=e.target;
   if(M&&t.closest('#modal')){const k=t.closest('[data-k]'),m=t.closest('[data-m]'),x=t.closest('[data-x]');
@@ -5308,6 +5320,39 @@ function groupSwaps(list){const m=new Map();for(const n of list)m.set(n,(m.get(n
   box.querySelector('.sbhead').after(div);}catch(e){console.error(e);}};}
 document.addEventListener('click',e=>{if(!e.target.closest('[data-sbapply]')||!MATCH)return;const r=sbSuggest();MATCH.youCur={cards:r.cards.map(c=>c.slice()),side:r.side.map(c=>c.slice())};SFX.click();renderSB();toast('Sideboard suggestion applied');});
 renderRecord();
+
+// ===================== cards you've seen in the opponent's hand =====================
+// Any effect that shows you their hand (Gitaxian Probe, Thoughtseize, Duress, Grief, Thought-Knot Seer, Cabal Therapy…)
+// records it. A card drops off the list when it leaves their hand for a public place (cast, discarded, exiled).
+// If they put cards from hand back on top of their library (Brainstorm), you no longer know which are still in hand,
+// so the list turns to "maybe". A shuffle of their library drops the ones that might have gone back.
+let KNOWN=null;
+function knowHand(o){if(!G||o!==1||!isHuman(0))return;const pl=P(1);
+  KNOWN={game:G,turn:G.turnNo,shuf:pl.shuffles||0,muddy:false,entries:pl.hand.map(c=>({c,name:c.name,zone:'hand',maybe:false}))};renderKnown();}
+function updateKnown(){if(!KNOWN)return;if(KNOWN.game!==G){KNOWN=null;return;}const pl=P(1);const shuffled=(pl.shuffles||0)!==KNOWN.shuf;
+  for(const e of KNOWN.entries){const z=zoneOf(e.c);
+    if(z==='hand'&&pl.hand.includes(e.c)){e.zone='hand';continue;}
+    if(z==='lib'&&pl.lib.includes(e.c)){if(e.zone==='hand'){KNOWN.muddy=true;}e.zone='lib';if(shuffled)e.gone=true;continue;}
+    e.gone=true;}
+  if(KNOWN.muddy)for(const e of KNOWN.entries)e.maybe=true;
+  KNOWN.shuf=pl.shuffles||0;KNOWN.entries=KNOWN.entries.filter(e=>!e.gone);
+  if(!KNOWN.entries.length)KNOWN=null;}
+function renderKnown(){let el=$('#known');if(!el){el=document.createElement('aside');el.id='known';el.setAttribute('aria-label','Cards you have seen in your opponent\'s hand');document.body.appendChild(el);}
+  updateKnown();if(!KNOWN||!document.body.classList.contains('ingame')){el.hidden=true;return;}el.hidden=false;
+  const inHand=P(1).hand.length;const sure=KNOWN.entries.filter(e=>!e.maybe&&e.zone==='hand').length;
+  const counts=new Map();for(const e of KNOWN.entries){const k=e.name;counts.set(k,(counts.get(k)||0)+1);}
+  const rows=[...counts].sort((a,b)=>a[0].localeCompare(b[0])).map(([n,k])=>`<li data-name="${esc(n)}" tabindex="0">${k>1?`<b>${k}×</b> `:''}${esc(n)}</li>`).join('');
+  el.innerHTML=`<div class="kh"><span>Seen in their hand</span><button type="button" class="kx" aria-label="Hide this list" title="Hide">×</button></div>
+    <ul>${rows}</ul><p class="kf">${KNOWN.muddy?`They put cards back since you looked (e.g. Brainstorm): these <b>may</b> still be in hand.`:`${sure} of the ${inHand} cards in their hand`}<br><span>Seen turn ${Math.ceil(KNOWN.turn/2)}</span></p>`;
+  el.classList.toggle('maybe',KNOWN.muddy);}
+// any dialog that shows cards from their hand means you've seen it
+{const _c=ui.cards;ui.cards=o=>{try{if(G&&o&&o.cards&&o.cards.some(c=>P(1).hand.includes(c)))knowHand(1);}catch(e){}return _c(o);};HOOKS.ui=ui;}
+// …and so does every "Opponent reveals: …" in the log (some effects reveal without a choice to make)
+let knownLog=0;
+{const _r=HOOKS.render;HOOKS.render=function(){const r=_r.apply(this,arguments);try{if(G){if(knownLog>G.log.length)knownLog=0;for(const e of G.log.slice(knownLog)){const m=(e.msg||'').replace(/<[^>]+>/g,'');const mm=m.match(/Opponent reveals: (.*)$/);if(mm){const names=mm[1].split(', ');const h=P(1).hand;if(h.length&&h.every(c=>names.includes(c.name)))knowHand(1);}}knownLog=G.log.length;}renderKnown();}catch(e){console.error(e);}return r;};}
+document.addEventListener('click',e=>{if(e.target.closest('#known .kx')){KNOWN=null;renderKnown();}});
+document.addEventListener('mouseover',e=>{const li=e.target.closest('#known li[data-name]');if(li&&typeof showPreview==='function')try{showPreview(li.dataset.name,null,li);}catch(x){}});
+document.addEventListener('mouseout',e=>{if(e.target.closest('#known li[data-name]')&&typeof hidePreview==='function')hidePreview();});
 
 // ===================== Read a paper deck from photos, and keep exact printings =====================
 const LANGS={en:'English',ja:'Japanese',de:'German',fr:'French',it:'Italian',es:'Spanish',pt:'Portuguese',ru:'Russian',ko:'Korean',zhs:'Chinese (simplified)',zht:'Chinese (traditional)',ph:'Phyrexian'};
