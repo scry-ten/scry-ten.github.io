@@ -66,7 +66,9 @@ h1 span{display:block;font:600 16px/1.4 "Source Sans 3",sans-serif;color:var(--s
 @media(max-width:760px){.game{grid-template-columns:minmax(0,1fr)}.cardbox{max-width:min(360px,calc(56svh * .716));margin:0 auto;width:100%}}
 .cardbox{position:relative}
 .card{position:relative;aspect-ratio:63/88;border-radius:4.6%/3.4%;overflow:hidden;background:#0b0f18;box-shadow:0 18px 50px #000a,0 0 0 1px #ffffff14;container-type:inline-size;isolation:isolate}
-.card>img.base{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:filter .9s ease,transform .9s ease;transform:scale(1.08)}
+.card>img.base{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scale(1.08);visibility:hidden}
+.card.ready>img.base{visibility:visible}
+.card.anim>img.base{transition:filter .9s ease,transform .9s ease}
 .card[data-s="0"]>img.base{filter:blur(7cqw) grayscale(1) contrast(.75) brightness(.8)}
 .card[data-s="1"]>img.base,.card[data-s="2"]>img.base,.card[data-s="3"]>img.base,.card[data-s="4"]>img.base,.card[data-s="5"]>img.base,.card[data-s="6"]>img.base{filter:blur(2.6cqw) saturate(1.15)}
 .card.done>img.base{filter:none;transform:none}
@@ -356,14 +358,17 @@ async function start(m){
   mode=m;busy=true;$('mDaily').setAttribute('aria-pressed',m==='daily');$('mEndless').setAttribute('aria-pressed',m==='endless');$('fmtWrap').hidden=m!=='endless';
   const prevName=G&&G.c&&G.c.name;
   G={stage:0,tries:[],over:false,won:false,c:null,day:today()};
-  card.classList.remove('done');$('load').hidden=false;$('loadTxt').textContent='Shuffling the library…';$('msg').textContent='';$('msg').className='msg';$('guess').value='';closeSugg();
+  card.classList.remove('done','ready','anim');$('base').removeAttribute('src');$('artImg').removeAttribute('src');$('load').hidden=false;$('loadTxt').textContent='Shuffling the library…';$('msg').textContent='';$('msg').className='msg';$('guess').value='';closeSugg();
   render();
   try{
     let c;
     if(m==='daily')c=await pickDaily(G.day);
     else{c=nextP?await nextP.catch(()=>null):null;nextP=null;if(!c||!isLegal(c.raw,S.fmt)||c.name===prevName)c=await pickRandom(S.fmt,prevName);}
     await Promise.all([loadImg(c.img),loadImg(c.art)]);
-    G.c=c;dress(c);
+    G.c=c;dress(c);render();
+    try{await $('base').decode();}catch(e){}
+    void card.offsetWidth;card.classList.add('ready');
+    requestAnimationFrame(()=>requestAnimationFrame(()=>card.classList.add('anim')));
     if(m==='daily'){const d=S.daily[G.day];if(d&&d.name===c.name){G.stage=d.stage;G.tries=d.tries||[];G.won=d.won;G.over=true;$('msg').textContent='You have played today’s card. Endless is open any time.';}}
     $('load').hidden=true;
     if(m==='endless')nextP=pickRandom(S.fmt,c.name).then(async n=>{loadImg(n.img);loadImg(n.art);return n;});
