@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Clairvoyance</title>
+<meta name="description" content="A Magic: The Gathering guessing game. A blurred card comes into focus one clue at a time: colour, mana cost, set symbol, artist, rules text, art. Name it in as few reveals as you can.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#101a2b;--mat:#17253b;--line:#2b3d5a;--ink:#eef1f6;--soft:#a9b6cc;--hit:#2f8f4e;--miss:#a8432c;--gold:#d9a93a;--parch:#efe6cf;--pink:#22201a;--accent:#e3532f}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:radial-gradient(ellipse at 30% -10%,#2a3f6e 0,var(--bg) 62%) fixed,var(--bg);color:var(--ink);font:16px/1.5 "Source Sans 3",system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+button,input,select{font:600 16px "Source Sans 3",system-ui,sans-serif;color:var(--ink)}
+button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--mat);cursor:pointer}
+button:hover{border-color:#4a6290}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+a{color:#f0c36a}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.nav{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:10px max(4vw,16px);border-bottom:1px solid var(--line);background:#0b1422cc}
+.nav a{color:var(--soft);text-decoration:none;font-weight:600;padding:10px 0}
+.nav a:hover{color:var(--ink)}
+.nav a.here{color:var(--ink);font-family:Cinzel,Georgia,serif;font-weight:900;font-size:18px}
+.nav .sp{flex:1}
+.nav .sm{display:none}
+@media(max-width:640px){.nav{gap:4px 14px}.nav .lg{display:none}.nav .sm{display:inline}.nav .sp{flex-basis:100%;height:0}}
+.nav button{min-height:40px;padding:0 14px;font-size:15px}
+.wrap{max-width:1080px;margin:0 auto;padding:clamp(18px,3vw,36px) max(4vw,16px) 48px}
+header{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px 24px;margin-bottom:22px}
+h1{font:900 clamp(34px,6vw,52px)/1.05 Cinzel,Georgia,serif;margin:0}
+h1 span{display:block;font:600 16px/1.4 "Source Sans 3",sans-serif;color:var(--soft);margin-top:6px}
+.modes{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.modes button[aria-pressed=true]{background:var(--gold);color:#1b1407;border-color:var(--gold)}
+.fmt{display:flex;align-items:center;gap:8px;color:var(--soft);font-size:14px}
+.fmt[hidden]{display:none}
+.fmt select{min-height:44px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--mat)}
+</style>
+<nav class="nav" aria-label="Games">
+  <a href="../">Scry Ten</a>
+  <a class="here" href="./" aria-current="page">Clairvoyance</a>
+  <a href="../grimoire/"><span class="lg">The Daily Grimoire crossword</span><span class="sm">Grimoire</span></a>
+  <a href="../legacy-duel/"><span class="lg">Malfegor Legacy Showdown</span><span class="sm">Showdown</span></a>
+  <span class="sp"></span>
+  <button id="bHow" type="button">How to play</button>
+  <button id="bStats" type="button">Stats</button>
+</nav>
+<div class="wrap">
+<header>
+  <h1>Clairvoyance<span>A blurred card comes into focus one clue at a time. Name it before it's fully revealed.</span></h1>
+  <div class="modes">
+    <button id="mDaily" type="button" aria-pressed="true">Daily</button>
+    <button id="mEndless" type="button" aria-pressed="false">Endless</button>
+    <label class="fmt" id="fmtWrap" hidden>Format
+      <select id="fmt"><option value="any">Legacy, Vintage or Commander</option><option value="legacy">Legacy</option><option value="vintage">Vintage</option><option value="commander">Commander</option></select>
+    </label>
+  </div>
+</header>
+<style>
+.game{display:grid;grid-template-columns:minmax(0,400px) minmax(0,1fr);gap:clamp(18px,4vw,44px);align-items:start}
+@media(max-width:760px){.game{grid-template-columns:minmax(0,1fr)}.cardbox{max-width:min(360px,calc(56svh * .716));margin:0 auto;width:100%}}
+.cardbox{position:relative}
+.card{position:relative;aspect-ratio:63/88;border-radius:4.6%/3.4%;overflow:hidden;background:#0b0f18;box-shadow:0 18px 50px #000a,0 0 0 1px #ffffff14;container-type:inline-size;isolation:isolate}
+.card>img.base{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:filter .9s ease,transform .9s ease;transform:scale(1.08)}
+.card[data-s="0"]>img.base{filter:blur(7cqw) grayscale(1) contrast(.75) brightness(.8)}
+.card[data-s="1"]>img.base,.card[data-s="2"]>img.base,.card[data-s="3"]>img.base,.card[data-s="4"]>img.base,.card[data-s="5"]>img.base,.card[data-s="6"]>img.base{filter:blur(2.6cqw) saturate(1.15)}
+.card.done>img.base{filter:none;transform:none}
+.card.done .ov{opacity:0!important;transform:scale(.96)!important}
+.ov{position:absolute;opacity:0;transform:translateY(6px) scale(.97);transition:opacity .5s,transform .5s;pointer-events:none}
+.ov.on{opacity:1;transform:none}
+.cost{top:4.3%;right:5.5%;display:flex;gap:.6cqw;padding:1cqw 1.4cqw;border-radius:99px;background:#0b0f18d9;box-shadow:0 0 0 1px #fff3}
+.cost img{width:6.2cqw;height:6.2cqw;display:block}
+.cost .none{font:600 3.6cqw/6.2cqw "Source Sans 3",sans-serif;color:#dfe6f2;padding:0 1cqw}
+.art{left:8%;right:8%;top:11.4%;height:43.5%;border-radius:1cqw;overflow:hidden;box-shadow:0 0 0 .8cqw #0b0f18,0 4px 12px #0008}
+.art img{width:100%;height:100%;object-fit:cover;display:block}
+.tline{left:6%;right:6%;top:56.2%;height:6.4%;display:flex;align-items:center;padding:0 2.4cqw;border-radius:1.2cqw;background:linear-gradient(#f6eedb,#e2d5b6);color:var(--pink);font:700 3.9cqw/1 "Source Sans 3",sans-serif;box-shadow:0 0 0 .5cqw #0b0f18}
+.tline span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding-right:9cqw}
+.setsym{right:7.4%;top:56.6%;width:8cqw;height:5.6%;display:grid;place-items:center;border-radius:99px}
+.setsym:not(.withline){background:#0b0f18d9;box-shadow:0 0 0 1px #fff3;width:10cqw;right:6.4%}
+.setsym svg,.setsym img{width:6.4cqw;height:6.4cqw;display:block}
+.setsym img{filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff)}
+.tbox{left:7%;right:7%;top:63.6%;bottom:11.6%;padding:2.2cqw 2.8cqw;border-radius:.8cqw;background:#f3ecdb;color:var(--pink);font:400 4.2cqw/1.22 "Source Sans 3",sans-serif;box-shadow:0 0 0 .5cqw #0b0f18;overflow:hidden;display:flex;flex-direction:column;justify-content:center}
+.tbox p{margin:0 0 .5em}.tbox p:last-child{margin:0}
+.tbox img{width:1em;height:1em;vertical-align:-.12em;margin:0 .03em}
+.tbox .me{font-style:italic;background:#d8c9a6;border-radius:.3em;padding:0 .25em}
+.tbox .empty{color:#776d58;font-style:italic;text-align:center}
+.tbox i{color:#5b5446}
+.artist{left:6.5%;bottom:3.4%;padding:.6cqw 2cqw;border-radius:99px;background:#0b0f18d9;color:#f3f5fa;font:600 3.5cqw/1.3 "Source Sans 3",sans-serif;max-width:62%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pt{right:5.5%;bottom:3%;padding:.8cqw 2.6cqw;border-radius:1.4cqw;background:linear-gradient(#f6eedb,#d9caa6);color:var(--pink);font:900 5cqw/1 Cinzel,Georgia,serif;box-shadow:0 0 0 .5cqw #0b0f18}
+.load{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:10%;color:var(--soft);font-weight:600;background:radial-gradient(circle at 50% 40%,#22324f,#0b0f18)}
+.load[hidden]{display:none}
+.load i{display:block;width:46px;height:46px;margin:0 auto 12px;border-radius:50%;border:4px solid #ffffff22;border-top-color:var(--gold);animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(1turn)}}
+.card.done{animation:pop .7s ease}
+@keyframes pop{40%{transform:scale(1.03)}}
+.cap{margin:12px 0 0;text-align:center;color:var(--soft);font-size:14px}
+
+.panel{display:flex;flex-direction:column;gap:18px}
+.score{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.score b{font:900 clamp(40px,7vw,60px)/1 Cinzel,Georgia,serif;color:var(--gold)}
+.score span{color:var(--soft)}
+.ladder{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.ladder li{display:grid;grid-template-columns:28px minmax(0,1fr) auto;align-items:center;gap:10px;padding:7px 12px;border-radius:10px;background:#ffffff08;color:var(--soft)}
+.ladder li .n{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700;background:#ffffff12}
+.ladder li .p{font-weight:700;font-variant-numeric:tabular-nums}
+.ladder li.past{color:var(--ink)}
+.ladder li.past .n{background:var(--line)}
+.ladder li.now{background:#d9a93a22;color:var(--ink);box-shadow:inset 0 0 0 1px #d9a93a88}
+.ladder li.now .n{background:var(--gold);color:#1b1407}
+.ladder li.won{background:#2f8f4e33;box-shadow:inset 0 0 0 1px var(--hit)}
+.ladder li.won .n{background:var(--hit);color:#fff}
+.bar{display:flex;gap:8px;flex-wrap:wrap}
+.bar[hidden]{display:none}
+.field{position:relative;flex:1 1 260px}
+.field input{width:100%;min-height:50px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:#0b1422;font-size:17px}
+.field input:focus{border-color:var(--gold);outline:none;box-shadow:0 0 0 3px #d9a93a44}
+#sugg{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:5;margin:0;padding:4px;list-style:none;background:#0e182a;border:1px solid var(--line);border-radius:12px;max-height:280px;overflow:auto;box-shadow:0 14px 30px #000a}
+#sugg:empty{display:none}
+#sugg li{padding:10px 12px;border-radius:8px;cursor:pointer}
+#sugg li[aria-selected=true],#sugg li:hover{background:#d9a93a2e}
+#sugg mark{background:none;color:var(--gold);font-weight:700}
+.go{background:var(--gold);color:#1b1407;border-color:var(--gold);min-height:50px;padding:0 22px}
+.skip{min-height:50px}
+.tries{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}
+.tries li{padding:4px 10px;border-radius:99px;background:#a8432c33;box-shadow:inset 0 0 0 1px #a8432c99;font-size:14px;text-decoration:line-through;text-decoration-color:#ffffff66}
+.tries li.sk{background:#ffffff0d;box-shadow:inset 0 0 0 1px var(--line);text-decoration:none;color:var(--soft)}
+.msg{min-height:1.5em;margin:0;color:var(--soft)}
+.msg.bad{color:#ff9b85}
+.end{padding:18px;border-radius:14px;background:var(--mat);border:1px solid var(--line)}
+.end[hidden]{display:none}
+.end h2{margin:0 0 4px;font:900 26px/1.15 Cinzel,Georgia,serif}
+.end p{margin:0 0 12px;color:var(--soft)}
+.end .row{display:flex;gap:8px;flex-wrap:wrap}
+.end a.sf{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);text-decoration:none;font-weight:600}
+</style>
+<main class="game">
+  <div class="cardbox">
+    <div class="card" id="card" data-s="0" role="img" aria-label="Mystery Magic card">
+      <img class="base" id="base" alt="">
+      <div class="ov art" id="oArt"><img id="artImg" alt=""></div>
+      <div class="ov tline" id="oType"><span id="typeTxt"></span></div>
+      <div class="ov setsym" id="oSet"></div>
+      <div class="ov tbox" id="oText"></div>
+      <div class="ov cost" id="oCost"></div>
+      <div class="ov artist" id="oArtist"></div>
+      <div class="ov pt" id="oPT"></div>
+      <div class="load" id="load"><div><i></i><span id="loadTxt">Shuffling the library…</span></div></div>
+    </div>
+    <p class="cap" id="cap"></p>
+  </div>
+  <section class="panel" aria-label="Your guesses">
+    <div class="score"><b id="pts">100</b><span id="ptsLbl">points if you name it now</span></div>
+    <div class="bar" id="bar">
+      <div class="field">
+        <input id="guess" type="text" autocomplete="off" spellcheck="false" placeholder="Name the card, e.g. Force of Will" aria-label="Card name" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="sugg">
+        <ul id="sugg" role="listbox"></ul>
+      </div>
+      <button id="submit" class="go" type="button">Guess</button>
+      <button id="skip" class="skip" type="button">Reveal next</button>
+    </div>
+    <p class="msg" id="msg" aria-live="polite"></p>
+    <ul class="tries" id="tries" aria-label="Wrong guesses"></ul>
+    <div class="end" id="end" hidden>
+      <h2 id="endH"></h2>
+      <p id="endP"></p>
+      <div class="row">
+        <button id="share" type="button">Copy result</button>
+        <a class="sf" id="sfLink" href="https://scryfall.com" target="_blank" rel="noopener">See it on Scryfall</a>
+        <button id="next" class="go" type="button">Next card</button>
+      </div>
+    </div>
+    <ol class="ladder" id="ladder" aria-label="Reveal order"></ol>
+  </section>
+</main>
+<style>
+dialog{max-width:min(560px,92vw);border:1px solid var(--line);border-radius:16px;background:#132036;color:var(--ink);padding:22px 24px}
+dialog::backdrop{background:#03070fcc}
+dialog h2{margin:0 0 10px;font:900 26px/1.15 Cinzel,Georgia,serif}
+dialog ol{padding-left:1.3em}dialog li{margin:4px 0}
+dialog form{text-align:right;margin-top:12px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;text-align:center;margin:8px 0 16px}
+.stats b{display:block;font:900 28px/1.1 Cinzel,Georgia,serif;color:var(--gold)}
+.stats span{font-size:13px;color:var(--soft)}
+.dist{display:grid;gap:4px}
+.dist div{display:grid;grid-template-columns:110px minmax(0,1fr);gap:8px;align-items:center;font-size:14px;color:var(--soft)}
+.dist i{display:block;height:20px;border-radius:4px;background:var(--gold);min-width:22px;font:700 12px/20px "Source Sans 3";font-style:normal;color:#1b1407;text-align:right;padding-right:6px}
+.dist i.z{background:#ffffff1a;color:var(--soft)}
+footer{max-width:1080px;margin:0 auto;padding:0 max(4vw,16px) 40px;color:var(--soft);font-size:13px}
+</style>
+<dialog id="dHow">
+  <h2>How to play</h2>
+  <p>A Magic card from Legacy, Vintage and Commander starts out blurred past recognition. Each wrong guess, or each press of <b>Reveal next</b>, brings in one more clue:</p>
+  <ol id="howList"></ol>
+  <p>Name it sooner for more points. Wrong guesses cost a reveal, so a guess is worth it when you have a real idea. Every player gets the same Daily card; Endless deals a new one each round, filtered to the format you choose.</p>
+  <form method="dialog"><button>Got it</button></form>
+</dialog>
+<dialog id="dStats">
+  <h2>Your stats</h2>
+  <div class="stats" id="statNums"></div>
+  <div class="dist" id="statDist"></div>
+  <form method="dialog"><button>Close</button></form>
+</dialog>
+<footer>
+  <p>Clairvoyance is unofficial Fan Content permitted under the <a href="https://company.wizards.com/en/legal/fancontentpolicy">Fan Content Policy</a>. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC. Card data and images from <a href="https://scryfall.com">Scryfall</a>.</p>
+</footer>
+<script>
+const POOL={"a":["Brainstorm","Chain Lightning","Dark Confidant","Daze","Delver of Secrets","Dockside Extortionist","Emrakul, the Aeons Torn","Force of Negation","Force of Will","Griselbrand","Jeweled Lotus","Lightning Bolt","Lion's Eye Diamond","Mana Crypt","Murktide Regent","Ponder","Preordain","Show and Tell","Snapcaster Mage","Stifle","Swords to Plowshares","Tarmogoyf","Thoughtseize","True-Name Nemesis","Wasteland","Ad Nauseam","Ancient Tomb","Atraxa, Grand Unifier","Burning Wish","Cabal Ritual","Chalice of the Void","City of Traitors","Dark Ritual","Doomsday","Echo of Eons","Fireblast","Goblin Guide","Grim Lavamancer","Infernal Tutor","Karn, the Great Creator","Lotus Petal","Metalworker","Omniscience","Price of Progress","Sneak Attack","Sphere of Resistance","Tendrils of Agony","Thassa's Oracle","Thorn of Amethyst","Trinisphere","Aether Vial","Batterskull","Cavern of Souls","Deathrite Shaman","Eidolon of the Great Revel","Endurance","Ephemerate","Flickerwisp","Fury","Grief","Kaldra Compleat","Kird Ape","Mishra's Bauble","Monastery Swiftspear","Mother of Runes","Nimble Mongoose","Phyrexian Revoker","Prismatic Ending","Recruiter of the Guard","Solitude","Stoneforge Mystic","Subtlety","Thalia, Guardian of Thraben","Umezawa's Jitte","Wild Nacatl","Animate Dead","Archon of Cruelty","Baleful Strix","Bazaar of Baghdad","Collective Brutality","Entomb","Exhume","Golgari Grave-Troll","Hymn to Tourach","Ice-Fang Coatl","Ichorid","Liliana of the Veil","Narcomoeba","Oko, Thief of Crowns","Pox","Prized Amalgam","Reanimate","Shardless Agent","Sinkhole","Smallpox","Stinkweed Imp","The Rack","Unmask","Uro, Titan of Nature's Wrath","Urza's Saga","Allosaurus Shepherd","Bridge from Below","Cabal Therapy","Craterhoof Behemoth","Crop Rotation","Dark Depths","Dread Return","Exploration","Field of the Dead","Gaea's Cradle","Glimpse of Nature","Heritage Druid","Karakas","Life from the Loam","Manabond","Maze of Ith","Mishra's Factory","Mox Diamond","Natural Order","Nettle Sentinel","Painter's Servant","Quirion Ranger","Rishadan Port","Thespian's Stage","The Tabernacle at Pendrell Vale","Blue Elemental Blast","Containment Priest","Counterspell","Dragon's Rage Channeler","Flusterstorm","Goblin Welder","Grindstone","Hydroblast","Imperial Recruiter","Jace, the Mind Sculptor","Leyline of the Void","Mana Drain","Mental Misstep","Mox Opal","Narset, Parter of Veils","Palace Jailer","Pyroblast","Red Elemental Blast","Relic of Progenitus","Skyclave Apparition","Spell Pierce","Spell Snare","Surgical Extraction","Teferi, Time Raveler","Tormod's Crypt","Barrowgoyf","Blood Moon","Chrome Mox","Counterbalance","Elvish Reclaimer","Fable of the Mirror-Breaker","Goblin Lackey","Goblin Matron","Hexdrinker","Hullbreaker Horror","Jace, Wielder of Mysteries","Laelia, the Blade Reforged","Magus of the Moon","Minsc & Boo, Timeless Heroes","Nethergoyf","Orcish Bowmasters","Psychic Frog","Ragavan, Nimble Pilferer","Seasoned Dungeoneer","Sensei's Divining Top","Sheoldred, the Apocalypse","Sylvan Library","Undermountain Adventurer","White Plume Adventurer","Wrenn and Six","Basalt Monolith","Eldrazi Temple","Eye of Ugin","Food Chain","Goblin Piledriver","Goblin Recruiter","Goblin Ringleader","Goblin Warchief","Grim Monolith","Hermit Druid","Knight of the Reliquary","Krenko, Mob Boss","Lingering Souls","Lord of Atlantis","Mana Vault","Master of the Pearl Trident","Matter Reshaper","Merfolk Trickster","Mind Twist","Muxus, Goblin Grandee","Reality Smasher","Scavenging Ooze","Silvergill Adept","Thought-Knot Seer","Tolarian Academy","Aetherflux Reservoir","Beast Within","Blood Artist","Bolas's Citadel","Chaos Warp","Cyclonic Rift","Deflecting Swat","Demonic Tutor","Doubling Season","Esper Sentinel","Eternal Witness","Fierce Guardianship","Grand Abolisher","Mystic Remora","Necropotence","Panharmonicon","Rhystic Study","Seedborn Muse","Smothering Tithe","Teferi's Protection","The One Ring","Toxic Deluge","Underworld Breach","Vampiric Tutor","Wrath of God","Force of Despair","Gush","Kozilek's Command","Lightning Greaves","Mox Amber","Phyrexian Arena","Skullclamp","Swiftfoot Boots","Sol Ring","Command Tower","Arcane Signet","Exotic Orchard","Reliquary Tower","Path to Exile","Path of Ancestry","Fellwar Stone","Rogue's Passage","Evolving Wilds","Cultivate","Thought Vessel","Blasphemous Act","Farseek","Bojuka Bog","Nature's Lore","Heroic Intervention","Rampant Growth","Terramorphic Expanse","Myriad Landscape","Mind Stone","An Offer You Can't Refuse","Birds of Paradise","Polluted Delta","Flooded Strand","Fabled Passage","Three Visits","Kodama's Reach","Misty Rainforest","Bloodstained Mire","Solemn Simulacrum","Windswept Heath","Wooded Foothills","Verdant Catacombs","Watery Grave","Scalding Tarn","Marsh Flats","Arcane Denial","Llanowar Elves","Arid Mesa","Negate","Commander's Sphere","Hallowed Fountain","Godless Shrine","Breeding Pool","Steam Vents","Swan Song","Generous Gift","Blood Crypt","Stomping Ground","Overgrown Tomb","Sacred Foundry","Sulfur Falls","Urborg, Tomb of Yawgmoth","Clifftop Retreat","Boseiju, Who Endures","Yavimaya, Cradle of Growth","Temple Garden","Dragonskull Summit","Glacial Fortress","Temple of the False God","Chromatic Lantern","Sunken Hollow","Isolated Chapel","Otawara, Soaring City","Cinder Glade","Talisman of Dominance","Garruk's Uprising","City of Brass","Feed the Swarm","Smoldering Marsh","Frantic Search","Hinterland Harbor","Faithless Looting","Drowned Catacomb","Prairie Stream","Vandalblast","Elvish Mystic","Deadly Rollick","Canopy Vista","Jeska's Will","Propaganda","Shivan Reef","Woodland Cemetery","Mana Confluence","Battlefield Forge","Sakura-Tribe Elder","Assassin's Trophy","Caves of Koilos","Talisman of Creativity","Enlightened Tutor","Talisman of Indulgence","Black Market Connections","Wayfarer's Bauble","Rootbound Crag","Victimize","Deadly Dispute","Sunpetal Grove","Roaming Throne","Talisman of Hierarchy","Talisman of Progress","Ashnod's Altar","War Room","Big Score","Underground River","Yavimaya Coast","Llanowar Wastes","Sulfurous Springs","Adarkar Wastes","Abrade","Delighted Halfling","Morphic Pool","Rejuvenating Springs","Anguished Unmaking","Talisman of Conviction","Pongify","Herald's Horn","Training Center","Reflecting Pool","Dimir Signet","Ghostly Prison","Luxury Suite","Windfall","Nykthos, Shrine to Nyx","Sea of Clouds","Mystical Tutor","Flawless Maneuver","Sink into Stupor","Spectator Seating","Vault of Champions","Rakdos Signet","Austere Command","Dreamroot Cascade","Izzet Signet","Worldly Tutor","Night's Whisper","Mystic Sanctuary","Undergrowth Stadium","Gemstone Caverns","Return of the Wildspeaker","Three Tree City","Boros Charm","Farewell","Command Beacon","Stormcarved Coast","Akroma's Will","Spire Garden","Hardened Scales","Tireless Provisioner","Idol of Oblivion","Orzhov Signet","Prismatic Vista","Buried Ruin","Thran Dynamo","Phyrexian Tower","Stroke of Midnight","Storm-Kiln Artist","Fell the Profane","Mosswort Bridge","Village Rites","Professional Face-Breaker","Patchwork Banner","Impact Tremors","Rapid Hybridization","Azorius Signet","Beast Whisperer","Fyndhorn Elves","Thrill of Possibility","Ornithopter of Paradise","Opt","Wild Growth","Dovin's Veto","Pitiless Plunderer","Terminate","Rhythm of the Wild","The Great Henge","Malakir Rebirth","Mirkwood Bats","Sign in Blood","Zulaport Cutthroat","Sword of the Animist","Mithril Coat","Explore","Rishkar's Expertise","Gray Merchant of Asphodel","Growth Spiral","Scute Swarm","Morbid Opportunist","Gamble","Takenuma, Abandoned Mire","Bloom Tender","Foundry Inspector","Everflowing Chalice","Archmage Emeritus","Harrow","Basilisk Collar","Viscera Seer","Boros Signet","Infernal Grasp","Academy Manufactor","Untimely Malfunction","Inventors' Fair","Withering Torment","Syr Konrad, the Grim","Unexpected Windfall","Exsanguinate","Jet Medallion","Diabolic Intent","Snap","Inspiring Call","Darksteel Citadel","Etali, Primal Storm","Faerie Mastermind","Aetherize","Reality Shift","Witch Enchanter","Mana Geyser","Ruby Medallion","Finale of Devastation","Seething Song","Authority of the Consuls","Braids, Arisen Nightmare","Seat of the Synod","Avenger of Zendikar","Shadowspear","Phyrexian Altar","The Ozolith","Urza's Incubator","Skyshroud Claim","Phyrexian Metamorph","Dryad of the Ilysian Grove","Sun Titan","Bala Ged Recovery","Guardian Project","Rakdos Charm","Lotus Cobra","Bastion of Remembrance","Harmonize","Azusa, Lost but Seeking","Decanter of Endless Water","Whispersilk Cloak","Loran of the Third Path","Reclamation Sage","Kindred Discovery","Sevinne's Reclamation","Anger","Putrefy","Damn","Utopia Sprawl","Sapphire Medallion","Buried Alive","Land Tax","Consider","Goldspan Dragon","Great Furnace","Dawn's Truce","Blackblade Reforged","Anointed Procession","Spark Double","Shamanic Revelation","Eiganjo, Seat of the Empire","Pact of Negation","Branching Evolution","Go for the Throat","Nature's Claim","Rampaging Baloths","Vanquisher's Banner","Forgotten Ancient","Helm of the Host","Silence","Toski, Bearer of Secrets","Damnation","Dauthi Voidwalker","Kutzil, Malamet Exemplar","Evolution Sage","Despark","Selvala, Heart of the Wilds","Etherium Sculptor","Kami of Whispered Hopes","Fanatic of Rhonas","Parallel Lives","Lotho, Corrupt Shirriff","Guttersnipe","Warren Soultrader","Mystic Forge","Walking Ballista","Gilded Lotus","Cursed Mirror","Demand Answers","Minas Tirith","Snakeskin Veil","Pearl Medallion","Psychosis Crawler","Dispatch","Welcoming Vampire","Enduring Vitality","Academy Ruins","Unnatural Growth","Mondrak, Glory Dominus","Simian Spirit Guide","Hall of Heliod's Generosity","Sram, Senior Edificer","Geier Reach Sanitarium","Living Death","Bident of Thassa","Ohran Frostfang","Soul Warden","Disciple of Freyalise","Tamiyo's Safekeeping","Expedition Map","Ghalta, Primal Hunger","Conjurer's Closet","Treasure Vault","Goblin Bombardment","Entish Restoration","Fabricate","Supreme Verdict","Chandra's Ignition","Ancient Den","Commander's Plate","Accursed Marauder","Rise of the Dark Realms","Voice of Victory","Redirect Lightning","Tatyova, Benthic Druid","Faeburrow Elder","Bender's Waterskin","Culling the Weak","Adeline, Resplendent Cathar","Vito, Thorn of the Dusk Rose","Talisman of Curiosity","Bedevil","Diabolic Tutor","Maskwood Nexus","Avacyn's Pilgrim","Read the Bones","Blasphemous Edict","Bolt Bend","Ramunap Excavator","Birgi, God of Storytelling","Sanguine Bond","Terror of the Peaks","Oracle of Mul Daya","Talisman of Resilience","Liquimetal Torque","Blind Obedience","Overwhelming Stampede","Valakut Awakening","Crypt Ghast","Massacre Wurm","The Meathook Massacre","Chord of Calling","Veil of Summer","Exquisite Blood","Relic of Legends","Felidar Retreat","Hexing Squelcher","Wishclaw Talisman","Clever Concealment","Unwinding Clock","Gitaxian Probe","Burnished Hart","Ripples of Undeath","Green Sun's Zenith","The Reaver Cleaver","Pinnacle Monk","Ignoble Hierarch","Hedron Archive","Elemental Bond","Imperial Seal","Displacer Kitten","Laboratory Maniac","Sword of Feast and Famine","Return the Favor","Mindbreak Trap","Second Harvest","Cathars' Crusade","Springleaf Drum","Goblin Anarchomancer","Scrawling Crawler","Marionette Apprentice","Worn Powerstone","Mayhem Devil","Brotherhood Regalia","Conduit of Worlds","Saw in Half","Beastmaster Ascension","Unbreakable Formation","Curiosity","Grave Pact","Wheel of Fortune","Icetill Explorer","Emerald Medallion","Mortify","Reprieve","Growing Rites of Itlimoc","Teferi's Ageless Insight","Darksteel Mutation","Selfless Spirit","Talisman of Impulse","Puresteel Paladin","Champion of Lambholt","Ghostly Flicker","Six","Crucible of Worlds","Culling Ritual","Cloud Key","Emry, Lurker of the Loch","Tibalt's Trickery","Carrion Feeder","Opposition Agent","Corrupted Conviction","Mulldrifter","Arbor Elf","Hydroelectric Specimen","Mangara, the Diplomat","Strionic Resonator","Minamo, School at Water's Edge","Bitterblossom","Stitcher's Supplier","Realmwalker","Trouble in Pairs","Banner of Kinship","Vault of Whispers","Elas il-Kor, Sadistic Pilgrim","Ophiomancer","Aftermath Analyst","Elspeth, Storm Slayer","Tribute to the World Tree","Shizo, Death's Storehouse","Ancient Copper Dragon","Archdruid's Charm","Boggart Trawler","Torment of Hailfire","Greater Good","Goreclaw, Terror of Qal Sisma","Dig Through Time","Harmonic Prodigy","Gravecrawler","Caretaker's Talent","Imp's Mischief","Noxious Revival","Wizard Class","Open the Armory","Thundering Falls","Abundant Countryside","Stock Up","Prismari Charm","Raph & Mikey, Troublemakers","Eldrazi Linebreaker","Glaring Fleshraker","It That Heralds the End","Wastescape Battlemage","Xander's Lounge","Dryad Arbor","Personal Tutor","Flow State","Edge of Autumn","Misdirection","Street Wraith","Tamiyo, Inquisitive Student","Dark Matter Manipulator","Emperor of Bones","Brazen Borrower","Bitter Triumph","Chart a Course","Fatal Push","Snuff Out","Hogaak, Arisen Necropolis","Moonshadow","Mockingbird","Kaito, Bane of Nightmares","Quantum Riddler","Phelia, Exuberant Shepherd","Leyline Binding","Up the Beanstalk","Pithing Needle","Once Upon a Time","The Theorist, Jace Beleren","Phlage, Titan of Fire's Fury","Forth Eorlingas!","Lórien Revealed","Tune the Narrative","Wrath of the Skies","Snow-Covered Forest","Birchlore Rangers","Elvish Visionary","Priest of Titania","Wirewood Symbiote","Collector Ouphe","Progenitus","Cephalid Illusionist","Nomads en-Kor","Step Through","Shuko","Loki, God of Mischief","Bloodghast","Hedron Crab","Vengevine","Careful Study","Altar of Dementia","Ajani, Nacatl Pariah","Amped Raptor","Guide of Souls","Ocelot Pride","Agate Instigator","Static Prison","Sand Scout","Lazotep Quarry","Sunbaked Canyon","Deafening Silence","Erode","Shatterskull Smashing","Sundering Eruption","Broadside Bombardiers","Pyrogoyf","Disruptor Flute","Fiery Confluence","White Orchid Phantom","Lion Sash","Meteor Sword","Pre-War Formalwear","Overlord of the Balemurk","Cloak and Dagger, Entwined","Lich's Relic","Salt Vampire","Damping Sphere","Yorion, Sky Nomad","Duress","Chandra, Chill of Compliance","Unholy Heat","Cori-Steel Cutter","Karn, Argent Defender","Obsidian Charmaw","Brotherhood's End","Consign to Memory","Ghost Quarter","Walk-In Closet","Soul-Guide Lantern","Skateboard","Malevolent Rumble","Blast Zone","Force of Vigor","Choke","Drop of Honey","Dismember","Null Rod","Massacre","Carpet of Flowers","Rest in Peace","Ensnaring Bridge","Lavinia, Azorius Renegade","Mycosynth Lattice","Grafdigger's Cage","Torpor Orb","Planar Nexus","Haywire Mite","Ugin, Eye of the Storms","Faerie Macabre","Engineered Explosives","Petrified Hamlet","Badgermole Cub","Giant's Boulder","Sewer-veillance Cam","Eldrazi Confluence","Agatha's Soul Cauldron","Carnivorous Cultivator","Liquimetal Coating","Chromatic Star","Legion Extruder","Arena of Glory","Goblin Engineer","Kappa Cannoneer","Talon Gates of Madara","Phyrexian Dragon Engine","Manifold Key","Urza's Bauble","Nihil Spellbomb","Meltdown","Warping Wail","Boomerang Basics","Triumph of Saint Katherine","Tezzeret, Cruel Captain","Defense Grid","Acererak the Archlich","Aluren","Formidable Speaker","Sylvan Safekeeper","Voltaic Key","Bilbo, Thief in the Night","Flagstones of Trokair","Urza's Workshop","Grist, the Hunger Tide","Pinnacle Emissary","Portable Hole","Perilous Snare","Celestial Purge","Temur Sabertooth","Beseech the Mirror","Gaddock Teeg","Paradox Engine","Clarion Conqueror","Gaea's Will","Pyrite Spellbomb","Stony Silence","Doorkeeper Thrull","Extinguisher Battleship","Melded Moxite","Sire of Seven Deaths","Vibrance","Thundertrap Trainer","Wight of the Reliquary","Elvish Spirit Guide","Sheoldred's Edict","Pyroclasm","Mishra's Research Desk","Abrupt Decay","Twinshot Sniper","Ba Sing Se","Back to Basics","Peer into the Abyss","Shallow Grave","Into the Flood Maw","Invasion Submersible","Poxwalkers","Harbinger of the Seas","Empty the Warrens","Pyrokinesis","Song of Creation","Cursed Totem","Rip Apart","Sejiri Steppe","Shifting Woodland","Summon: Bahamut","Stronghold Gambit","Long Goodbye","Rough // Tumble","Cunning Wish","Dress Down","Galvanic Discharge","Mistrise Village","Runehorn Hellkite","Ghost Vacuum","Lost in the Maze","Echoing Truth","Alpha Deathclaw","Mole Man, Moloid Master","Canoptek Scarab Swarm","Eladamri, Korvecdal","Keen-Eyed Curator","Terminus","Hide on the Ceiling","Unlicensed Hearse","Chain of Vapor","Aether Spellbomb","Echoing Deeps","Leyline of Sanctity","Wear // Tear","Fire Magic","Caves of Chaos Adventurer","Scythecat Cub","Otherworldly Gaze","Silent Clearing","Stormchaser's Talent","Hullbreacher","Cityscape Leveler","Shared Summons","Void Mirror","Breakthrough","Cephalid Coliseum","Flame of Anor","Golgari Thug","Ox of Agonas","Riftstone Portal","Eumidian Hatchery","Ashen Rider","Chancellor of the Annex","Summoner's Pact","Orim's Chant","Legolas's Quick Reflexes","Malfunctioning Holodeck","Sublime Epiphany","Agadeem's Awakening","Secluded Courtyard","Wail of the Forgotten","Balustrade Spy","Shenanigans","Kiora's Dismissal","The Echoverse Fulcrum","Hapless Researcher","Avatar of Burgeoning Echoes","Lively Dirge","Manamorphose","Horizon Canopy","Memory's Journey","Chaos Defiler","Helm of Obedience","Debt to the Deathless","Reverent Silence","Stern Dismissal","Glistening Deluge","Outland Liberator","Noble Hierarch","Witherbloom Charm","Anthropological Mission","Koma, World-Eater","Patchwork Automaton","Unearth","Cloudpost","Glimmerpost","Cryptic Coat","Gemstone Mine","Witherbloom Apprentice","All Is Dust","Mai, Scornful Striker","Ruination","Meddling Mage","Bloodchief's Thirst","Gilded Drake","Harvester of Misery","Mystical Dispute","Plague Engineer","Archon of Emeria","Intuition","Necrodominance","Rite of Flame","Springheart Nantuko","Tishana's Tidebinder","Witherbloom Command","Anointed Peacekeeper","Violent Outburst","Wild Cantor","Grapeshot","Ashiok, Dream Render","Jegantha, the Wellspring","Serenity","Dead // Gone","Goblin Charbelcher","Price of Freedom","Crystal Vein","Dwarven Ruins","Howlsquad Heavy","Marwyn, the Preserver","Samut, Hazoret's Champion","Thought Monitor","Abhorrent Oculus","Creative Technique","Etali, Primal Conqueror","Goryo's Vengeance","Jack-o'-Lantern","Nurturing Peatland","Throes of Chaos","Trumpeting Carnosaur","Veteran Explorer","Apex Devastator","Borborygmos Enraged","Death Wish","Surge Node","Coveted Jewel","Transmute Artifact","Deep Space 9","Destroy the Evidence","Foundation Breaker","Disruptive Stormbrood","Wheel of Sun and Moon","Reforge the Soul","Sokenzan, Crucible of Defiance","Den of the Bugbear","Black Lotus","Mishra's Workshop","Strip Mine","Forbidden Orchard","Time Walk","Time Vault","Ancestral Recall","Merchant Scroll","Dark Petition","Demonic Consultation","Treasure Cruise","Steel Sabotage","Tinker","Paradoxical Outcome","Gifts Ungiven","Yawgmoth's Will","Brain Freeze","Extrapolate the Impossible","Silversmote Ghoul","Squee, Goblin Nabob","Master of Death","Shambling Shell","Creeping Chill","Gaea's Blessing","Hollow One","Basking Rootwalla","Blazing Rootwalla","Serum Powder","Ravenous Trap","Sickening Shoal","Snapback","Oath of Druids","Vexing Bauble","Lodestone Golem","Argentum Masticore","Wurmcoil Engine","The Fantasticar","Council of Reeds","Sowing Mycospawn","Thief of Existence","World Breaker","Echoes of Eternity","Spatial Contortion","Lurrus of the Dream-Den","Archon of Absolution","Troll of Khazad-dûm","Undercity Informer","Suplex","Seal of Cleansing","Hurkyl's Recall","Rebuild","Ancient Grudge","Virtue's Ruin","End of the Hunt","Vraska's Final Mercy","Unable to Scream","Overencumbered"],"g":["Emeritus of Conflict","Emeritus of Truce","Harmonized Trio","Grave Researcher","Emeritus of Woe","Emeritus of Ideation","Cabal Coffers","Bountiful Promenade","Karn's Bastion","Ash Barrens","Karplusan Forest","Shipwreck Marsh","Rockfall Vale","Brushland","Unclaimed Territory","Deserted Beach","Shattered Sanctum","Sundown Pass","Haunted Ridge","Overgrown Farmland","Rugged Prairie","Cascade Bluffs","Scavenger Grounds","Choked Estuary","Underground Sea","Temple of Epiphany","Flooded Grove","Fetid Heath","Temple of Silence","Foreboding Ruins","Temple of Enlightenment","Temple of Triumph","Jungle Shrine","Simic Growth Chamber","Darkwater Catacombs","Frostboil Snarl","Port Town","Volcanic Island","Deathcap Glade","Fortified Village","Skycloud Expanse","Furycalm Snarl","Temple of Mystery","Golgari Rot Farm","Tundra","Arcane Sanctum","Tropical Island","Twilight Mire","Ketria Triome","Jetmir's Garden","Mystic Monastery","Crumbling Necropolis","Badlands","Scrubland","Temple of Deceit","Spire of Industry","Nomad Outpost","Opulent Palace","Temple of Malady","Demolition Field","Dimir Aqueduct","Spara's Headquarters","Zagoth Triome","Game Trail","Frontier Bivouac","High Market","Seaside Citadel","Kessig Wolf Run","Raffine's Tower","Shineshadow Snarl","Undercity Sewers","Bayou","Orzhov Basilica","Plateau","Taiga","Urza's Cave","Sungrass Prairie","Shadowblood Ridge","Savannah","Tainted Wood","Izzet Boilerworks","Plaza of Heroes","Tainted Field","Vault of the Archangel","Raugrin Triome","Gruul Turf","Temple of Malice","Indatha Triome","Azorius Chancery","Underground Mortuary","Savai Triome","Blazemire Verge","Tainted Peak","Sandsteppe Citadel","Temple of Plenty","Bonders' Enclave","Rakdos Carnarium","Boros Garrison","Emergence Zone","Tainted Isle","Ziatora's Proving Ground","Necroblossom Snarl","Graven Cairns","Vineglimmer Snarl","Nesting Grounds","Mossfire Valley","Hedge Maze","Temple of Abandon","Raucous Theater","Shadowy Backstreet","Selesnya Sanctuary","Gloomlake Verge","Access Tunnel","Floodfarm Verge","Vernal Fen","Plaguecrafter","Fog","Cryptolith Rite","Incubation Druid","Borne Upon a Wind","The Earth Crystal","Simic Signet","All That Glitters","Ozolith, the Shattered Spire","Bontu's Monument","Sheltered Thicket","Reckless Fireweaver","Ruinous Ultimatum","Archaeomancer's Map","Trailblazer's Boots","Starting Town","Savage Lands","Consecrated Sphinx","Sea Gate Restoration","Distant Melody","Commercial District","Meticulous Archive","Midnight Clock","Knight of the White Orchid","Windbrisk Heights","Bridgeworks Battle","Tireless Tracker","Sculpting Steel","Hushwood Verge","Dramatic Reversal","Intangible Virtue","Wood Elves","Sanctum Weaver","Krosan Grip","Mentor of the Meek","Canyon Slough","Black Market","Goblin Electromancer","Shared Animosity","Dualcaster Mage","Kindred Dominance","Pyretic Ritual","Ancient Greenwarden","Curse of Opulence","Aggravated Assault","Changeling Outcast","Sphere of Safety","Opal Palace","Fact or Fiction","Purphoros, God of the Forge","Chasm Skulker","Chain Reaction","Charcoal Diamond","Reflections of Littjara","Innkeeper's Talent","Archivist of Oghma","Narset's Reversal","Mortuary Mire","Grim Tutor","Muddle the Mixture","Riveteers Overlook","Tyvar's Stand","Thornspire Verge","Whip of Erebos","Howling Mine","Seize the Spoils","Hammer of Nazahn","Palladium Myr","Hellkite Tyrant","Terrasymbiosis","Castle Garenbrig","Castle Ardenvale","Avacyn, Angel of Hope","Chimil, the Inner Sun","Mirari's Wake","Veyran, Voice of Duality","Viridescent Bog","Champion's Helm","Overflowing Basin","Sheoldred, Whispering One","Lush Portico","Mossborn Hydra","Enduring Innocence","Warstorm Surge","Flare of Fortitude","Bleachbone Verge","Elves of Deep Shadow","Mystic Gate","Void Rend","Spelunking","Fire Diamond","Cloudshift","Collective Resistance","Loyal Apprentice","Oran-Rief, the Vastwood","Rising of the Day","Golgari Signet","Idyllic Tutor","Twinflame Tyrant","Aqueous Form","Kenrith's Transformation","Scoured Barrens","Imprisoned in the Moon","Revitalizing Repast","Valley Floodcaller","Elspeth, Sun's Champion","Sunbillow Verge","Leyline of Anticipation","Liliana, Dreadhorde General","Bloodchief Ascension","Kaya's Ghostform","Isochron Scepter","Vanquish the Horde","Steel Overseer","Eldritch Evolution","Reassembling Skeleton","Soul's Attendant","Elegant Parlor","Drannith Magistrate","Escape Tunnel","Ferrous Lake","Castle Locthwain","Fleshbag Marauder","Eladamri's Call","Inkshield","Springbloom Druid","Enduring Tenacity","Urza, Lord High Artificer","Sai, Master Thopterist","Spinerock Knoll","Irrigated Farmland","High Tide","Peregrin Took","Tocasia's Welcome","Bloodthirsty Conqueror","Ornithopter","Meteor Golem","The Soul Stone","The Fire Crystal","Aurelia, the Warleader","Colossus Hammer","Gilded Goose","Sunscorched Divide","Riverpyre Verge","Danitha Capashen, Paragon","Coruscation Mage","Ranger-Captain of Eos","Jungle Hollow","Return to Nature","Buster Sword","The World Tree","Niv-Mizzet, Parun","Talrand, Sky Summoner","Flowering of the White Tree","Clearwater Pathway","Nature's Rhythm","Mizzix's Mastery","Ayara, First of Locthwain","Brightclimb Pathway","Brash Taunter","Sky Diamond","Thrummingbird","High Fae Trickster","Enduring Curiosity","Urza's Tower","Yawgmoth, Thran Physician","Sunken Ruins","The Wind Crystal","Wonder","Ripples of Potential","Dragon Tempest","Urza's Mine","Gruul Signet","Urza's Power Plant","Sigarda's Aid","Evendo, Waking Haven","Ledger Shredder","Cankerbloom","Ashaya, Soul of the Wild","The Mycosynth Gardens","Forsaken Monument","Loot, Exuberant Explorer","Raise the Palisade","Aesi, Tyrant of Gyre Strait","Radiant Summit","Gyre Sage","Lotus Field","Fetid Pools","Tear Asunder","Witch's Cottage","Blightstep Pathway","Heraldic Banner","Elesh Norn, Grand Cenobite","Young Pyromancer","Splendid Reclamation","Delney, Streetwise Lookout","Nadier's Nightblade","Bloodletter of Aclazotz","Mesa Enchantress","Fiery Emancipation","Reconnaissance","Xorn","Riverglide Pathway","Kodama of the West Tree","Curse of the Swine","Expressive Iteration","Forgotten Cave","Rancor","Breach the Multiverse","Blade of Selves","Thousand-Year Elixir","Rite of Replication","Monument to Endurance","Padeem, Consul of Innovation","Thoughtcast","Fiery Islet","Needleverge Pathway","Myr Retriever","Boromir, Warden of the Tower","Darksteel Plate","Zuran Orb","Elvish Archdruid","Scrap Trawler","Disrupt Decorum","Tragic Slip","Rishkar, Peema Renegade","Wastewood Verge","Essence Flux","Serum Visions","Desolate Mire","Burgeoning","Descent into Avernus","The Gitrog Monster","Murder","Tempt with Discovery","Solphim, Mayhem Dominus","Tainted Pact","Temur Ascendancy","Reconnaissance Mission","Emeria, the Sky Ruin","Grim Hireling","Bristly Bill, Spine Sower","Promise of Loyalty","Warleader's Call","Throne of Eldraine","Archmage of Runes","Sword of Hearth and Home","Thopter Spy Network","City on Fire","Archway of Innovation","Vesuva","Bear Umbra","Myr Battlesphere","Field of Ruin","Shared Roots","Metallic Mimic","Bastion Protector","Cyberdrive Awakener","Krenko, Tin Street Kingpin","Resculpt","Pull from Tomorrow","Peregrine Drake","Omnath, Locus of Rage","Desperate Ritual","Old Gnawbone","Blightsteel Colossus","Fountainport","Excalibur, Sword of Eden","Solve the Equation","Cut a Deal","Ojer Taq, Deepest Foundation","Alhammarret's Archive","Tezzeret's Gambit","Approach of the Second Sun","Evolution Witness","Tataru Taru","Jaheira, Friend of the Forest","Sejiri Shelter","Eidolon of Blossoms","Strike It Rich","Moraug, Fury of Akoum","Phyrexian Reclamation","Devoted Druid","Stormcatch Mentor","Crashing Drawbridge","Taurean Mauler","Irenicus's Vile Duplication","Bloodfell Caves","Cabal Stronghold","Coat of Arms","Spirited Companion","Teleportation Circle","Ichor Wellspring","Caged Sun","Dispel","Cabaretti Courtyard","Blighted Woodland","Mask of Memory","Mechanized Production","Wilderness Reclamation","Archaeomancer","Karmic Guide","Angel of the Ruins","Inspiring Statuary","Willowrush Verge","Inexorable Tide","Defile","Cruel Celebrant","Mindcrank","Dusk // Dawn","Last March of the Ents","Genji Glove","Eerie Interlude","Annie Joins Up","Fumigate","Restoration Magic","Windborn Muse","Heliod, Sun-Crowned","Mines of Moria","Kardur, Doomscourge","Loxodon Warhammer","Serra Ascendant","Combat Celebrant","Torbran, Thane of Red Fell","Monologue Tax","Decimate","Moldervine Reclamation","Kodama of the East Tree","Mirror Entity","Gavony Township","Thriving Isle","Steelshaper's Gift","Talisman of Unity","Arcane Lighthouse","Rewind","Nettlecyst","Arasta of the Endless Web","Rivendell","Razorkin Needlehead","Combustible Gearhulk","Nyxbloom Ancient","Training Grounds","Pest Infestation","Dictate of Erebos","Midnight Reaper","Managorger Hydra","Noxious Gearhulk","Castle Vantress","Staff of Domination","Necromancy","Yahenni, Undying Partisan","Spellskite","Swarmyard","Syphon Mind","Abandoned Air Temple","Dismal Backwater","Herald of Secret Streams","Herd Heirloom","Scattered Groves","Krosan Verge","Sythis, Harvest's Hand","Three Steps Ahead","Hour of Reckoning","Enchantress's Presence","Witch's Clinic","Elesh Norn, Mother of Machines","Wind-Scarred Crag","Vivi Ornitier","Razortide Bridge","Roiling Regrowth","Jhoira, Weatherlight Captain","Destiny Spinner","Lathliss, Dragon Queen","Sakashima of a Thousand Faces","Unwind","Portal to Phyrexia","Jhoira's Familiar","Oketra's Monument","K'rrik, Son of Yawgmoth","Barren Moor","Spellseeker","Aura Shards","Charismatic Conqueror","Chatterfang, Squirrel General","Blossoming Sands","Karlach, Fury of Avernus","Blackcleave Cliffs","Hunter's Insight","Wayward Swordtooth","Setessan Champion","Door of Destinies","Slip Out the Back","Ghalta, Stampede Tyrant","Exemplar of Light","Tranquil Thicket","Swiftwater Cliffs","Ram Through","Marauding Blight-Priest","Selesnya Signet","Marvin, Murderous Mimic","Secret Rendezvous","Muldrotha, the Gravetide","The Reality Chip","Mesmeric Orb","Strix Serenade","Ugin, the Ineffable","Fertile Ground","The Darkness Crystal","Thriving Heath","Castle Embereth","Damning Verdict","Kozilek, Butcher of Truth","Prismari Command","Tranquil Cove","Not Dead After All","Wall of Omens","Drakuseth, Maw of Flames","Alchemist's Refuge","Marble Diamond","Well of Lost Dreams","Circle of Dreams Druid","Lumra, Bellow of the Woods","Anim Pakal, Thousandth Moon","Disenchant","Skrelv, Defector Mite","Gisela, Blade of Goldnight","Essence Warden","Thornwood Falls","Great Train Heist","Shalai, Voice of Plenty","Ethereal Armor","Cathartic Reunion","Vilis, Broker of Blood","Nezahal, Primal Tide","Cragcrown Pathway","Haven of the Spirit Dragon","Deflecting Palm","Firebrand Archer","Suture Priest","Plumb the Forbidden","Crackle with Power","Windcrag Siege","Fire-Lit Thicket","Seachrome Coast","Barkchannel Pathway","Lonely Sandbar","Grasp of Fate","Kalonian Hydra","Tekuthal, Inquiry Dominus","Grand Crescendo","Luminous Broodmoth","Flare of Duplication","Spore Frog","Glasspool Mimic","Vindicate","Nightscape Familiar","Sodden Verdure","Mirrormade","Enduring Courage","Grim Haruspex","Augur of Autumn","Secure the Wastes","Hengegate Pathway","Spymaster's Vault","Twilight Prophet","Ravenous Chupacabra","Fiery Inscription","Concealed Courtyard","Fireshrieker","Tyrite Sanctum","Midgar, City of Mako // Reactor Raid","Thriving Grove","Silent Arbiter","Moonshaker Cavalry","Silverbluff Bridge","Uthros, Titanic Godcore","Revel in Riches","Titania, Protector of Argoth","Wan Shi Tong, Librarian","Triumph of the Hordes","Waterlogged Grove","Soul Shatter","Dreamtide Whale","Branchloft Pathway","Requisition Raid","The Black Gate","Homeward Path","Brainsurge","Sephiroth, Fabled SOLDIER","Millikin","Kambal, Profiteering Mayor","Dragon's Hoard","Mikokoro, Center of the Sea","Sphere Grid","Magus of the Wheel","The Shire","Painful Quandary","Kediss, Emberclaw Familiar","Steel Hellkite","Ezuri's Predation","Akroma's Memorial","Thriving Bluff","Cascading Cataracts","Magda, Brazen Outlaw","Neheb, the Eternal","Electro, Assaulting Battery","Darkbore Pathway","Forge Anew","Clever Impersonator","Captain Lannery Storm","Shrine of the Forsaken Gods","Tarrian's Soulcleaver","Marwyn, the Nurturer","Siren Stormtamer","Mount Doom","Umbral Collar Zealot","Artisan of Kozilek","Zopandrel, Hunger Dominus","Shark Typhoon","Thriving Moor","Notion Thief","Exalted Sunborn","Flux Channeler","Insatiable Avarice","Arachnogenesis","Junji, the Midnight Sky","Xenagos, God of Revels","Legion Leadership","Wheel of Misfortune","Amphibian Downpour","Lethal Scheme","Vraska, Betrayal's Sting","Expedite","Light Up the Stage","Bane of Progress","Archangel of Thune","Rustvale Bridge","Silver Myr","Secret Tunnel","Kogla, the Titan Ape","Weftstalker Ardent","Sterling Grove","Twinflame","Primal Vigor","Migration Path","Liberator, Urza's Battlethopter","Patriar's Seal","Amulet of Vigor","Chromatic Orrery","Starfield Mystic","Vorinclex, Monstrous Raider","Bushwhack","Sheltered by Ghosts","Waste Not","Fracture","Scourge of the Throne","Archfiend of Ifnir","Cleansing Nova","Organic Extinction","Iron Myr","Duelist's Heritage","Archon of Sun's Grace","Slayers' Stronghold","Full Throttle","Valakut, the Molten Pinnacle","Topiary Stomper","Scapeshift","Kambal, Consul of Allocation","Explosive Vegetation","Past in Flames","Aven Mindcensor","Nuka-Cola Vending Machine","Rosie Cotton of South Lane","Astral Cornucopia","Balefire Dragon","Dakmor Salvage","Hedge Shredder","Ruin Crab","Defense of the Heart","Undying Malice","Krark-Clan Ironworks","Maestros Theater","Valgavoth, Terror Eater","Pollywog Prodigy","Rune-Scarred Demon","Elenda, the Dusk Rose","Stump Stomp","Haliya, Guided by Light","Vibrant Cityscape","Alexios, Deimos of Kosmos","Saryth, the Viper's Fang","Tendershoot Dryad","Wandering Archaic","Mahadi, Emporium Master","Flare of Malice","Dragonspeaker Shaman","Conqueror's Flail","Kiki-Jiki, Mirror Breaker","Jadar, Ghoulcaller of Nephalia","Vigor","Dreadhorde Invasion","Martial Coup","Sylvan Scrying","Experimental Augury","Thassa, Deep-Dwelling","Enter the Enigma","Guildless Commons","Key to the City","Keeper of the Accord","Mirage Mirror","Simic Ascendancy","Molten Gatekeeper","Mikaeus, the Unhallowed","Ulamog, the Ceaseless Hunger","Whir of Invention","Timeless Witness","Sword of Fire and Ice","Awaken the Woods","Staff of Compleation","Pristine Talisman","Finale of Revelation","Palantír of Orthanc","Dragonlord's Servant","Brokers Hideout","Shimmer Myr","Dolmen Gate","Persist","Atsushi, the Blazing Sky","Lindblum, Industrial Regency // Mage Siege","Sephara, Sky's Blade","Teysa Karlov","Scroll Rack","Grave Titan","Enthusiastic Mechanaut","Baral, Chief of Compliance","Leyline Axe","Genesis Wave","Skirk Prospector","Third Path Iconoclast","Haunted Mire","Brass's Bounty","Asceticism","Kinnan, Bonder Prodigy","Cavern-Hoard Dragon","Colossal Majesty"],"b":{"Flooded Strand":"b4e3d844-d3b4-41d8-921d-c1cb3af343f8","Polluted Delta":"0f7585c8-9e21-4eef-afc1-2852de23db2f","Bloodstained Mire":"68c72226-6f52-4322-8b14-18737293dfa0","Wooded Foothills":"cdad38f7-9dfa-4f1b-9fac-41ab2b253f53","Windswept Heath":"7a7c5941-9c8a-4a40-9efb-a84f05c58e53","Marsh Flats":"2e2d59f5-369c-4f16-b0b9-3850d769d1f9","Scalding Tarn":"b8d6378f-21d9-43e4-80ee-d383bf31f8fc","Verdant Catacombs":"b856e2f2-444b-45a0-ae76-9011960193a1","Arid Mesa":"152ddaab-83dd-4f74-bd7f-8a14c1a9d0f2","Misty Rainforest":"25eb3f16-d2af-4d06-aae4-474a3005e42f","Thundering Falls":"da1792e4-2170-42ae-a335-fde6f5ef8932","Ancient Tomb":"f77d5b90-5ea1-403e-ab85-3040e1da933b","City of Traitors":"a7a8b6b8-b95f-4014-b17a-a6d44d965995","Eldrazi Temple":"00372c7a-2e83-4a26-9642-0d092dfcf861","Cavern of Souls":"0b773b4e-7af3-4836-8c7f-3897f968a33e","Abundant Countryside":"37478625-dd07-476d-bd9b-b2e0d71ac0d1","Eye of Ugin":"a49e324f-8727-4ab5-aa76-c3c3c8725602","Wasteland":"9f883c77-d5e1-400a-a45b-06654877248e","Lotus Petal":"b2279cb1-089f-4c41-ae96-41837ed57822","Chrome Mox":"90bbc0fa-4810-490d-bda7-a8fd4aaa01c4","Chalice of the Void":"4a894dab-1beb-4418-be64-34c6c0c54361","Sneak Attack":"8fb31436-4b39-421e-a7e0-cdf172823665","Omniscience":"5b04f5e9-6728-45be-af2e-b2584cb67e1c","Show and Tell":"4b851c17-55ed-4671-b471-dc7b34944432","Brainstorm":"2890c2ee-e989-43e5-ac4b-683c52bd6527","Ponder":"ba6b6fc5-5077-4812-b8e9-906783dbaf67","Stock Up":"6ec11b1a-0b42-4ecb-8f0b-81d18bf5627f","Force of Will":"53ed5673-728f-4da3-ad18-3bd72032e815","Force of Negation":"bc5376cb-82f6-43c7-bf8b-43515791e082","Daze":"a9b037f1-3298-4ba8-92a8-0843f6e497d7","Spell Pierce":"eef1f68a-b27c-4e81-9a3c-dccb86771bec","Flusterstorm":"308cab5e-a374-4077-bf82-2e89f5279ba9","Prismari Charm":"8f6c2a5e-fe13-407c-aadd-c9caf2884ff1","Lightning Bolt":"b9399b98-a545-47b2-99bb-6d8251d9ae76","Swords to Plowshares":"8f6597c9-8271-49c7-b4f6-9265f5d95f99","Thoughtseize":"ea5ec419-8392-4f1b-9557-5404ba632bf1","Pyroblast":"2dea1e46-9786-429f-ad57-d608c006f508","Red Elemental Blast":"33887af0-680d-45a5-944f-a4480958094c","Emrakul, the Aeons Torn":"4e8b085d-f66e-47e8-bc77-a551f1136ee8","Atraxa, Grand Unifier":"be326fe9-4ed8-4f64-934c-9955edea5fdb","Raph & Mikey, Troublemakers":"20882daf-a2ae-40ec-a363-8d564a2f3b2a","Thought-Knot Seer":"396dc9ce-bf25-4f51-9b07-baea8bfa1718","Reality Smasher":"00449fad-6b06-40b1-8179-cbc86acec907","Eldrazi Linebreaker":"f67774a1-f5f8-4b7b-871d-88a1b5e57d27","Glaring Fleshraker":"80c2a3c7-1486-4ff9-88ec-79ec67a437f8","It That Heralds the End":"c8c47679-0fac-466f-be3c-794f23576e55","Wastescape Battlemage":"6bc119b8-429c-4ab6-adba-b65b03810e98","Kozilek's Command":"9e4b508a-9204-4bed-8b80-9ac35c187efe","Xander's Lounge":"9412a7ce-ffaa-4224-8434-c326280283a8","Dryad Arbor":"5c4fb7f9-a551-4253-a46e-f6284d355388","Dark Ritual":"6739a5bb-5ed7-4f15-affb-4170239d997a","Consider":"f80f726b-471c-4bc1-8fd7-66db5207e4ce","Personal Tutor":"1edc3917-fded-4773-8f8d-62bd861c1131","Flow State":"47d6093b-b1b6-4956-8bfd-02cce899f832","Edge of Autumn":"03998e86-ef67-4329-b106-61252f3f532a","Doomsday":"0e14c264-d2ce-414c-b2aa-4d3e1433d5a7","Misdirection":"581ad59c-29e9-4498-a6fd-33bf21e8e7c4","Street Wraith":"1d645f8b-8aad-4633-b021-dc8ed870d8e8","Thassa's Oracle":"cb3b9de4-0d31-431f-b060-69a33e9d9c85","Lion's Eye Diamond":"63bacc32-d6ba-420c-9b49-299c08e5fb39","Tamiyo, Inquisitive Student":"cdf8c817-3fdf-4121-96b6-869f9c0e496d","Dark Matter Manipulator":"5fd4f195-ee14-4aff-91b0-7ed5b552fd35","Emperor of Bones":"df9d9075-2d1e-4848-b661-816d539e05eb","Archon of Cruelty":"10be3e37-da93-476c-8da3-57bed77df2d7","Brazen Borrower":"d42a57b2-fbe9-4024-a593-f6dc711a2e9d","Bitter Triumph":"bbd32228-41dc-48d9-8394-d84b367097ae","Chart a Course":"233beaac-37a4-4824-8f31-438b6bfe794b","Fatal Push":"06f7cc6d-c26c-466d-9659-90902f6b3559","Snuff Out":"18a3cca1-e50e-49b6-9e1a-f86640e3b177","Reanimate":"3e560cb9-3036-46a2-a5c7-edb04d0095b7","Animate Dead":"f9e02314-bb21-48d0-b0c9-2824583b9c6f","Stitcher's Supplier":"a28c7fe5-bc61-4fc2-acb9-810f2e4ec682","Hogaak, Arisen Necropolis":"0049e68d-0caf-474f-9523-dad343f1250a","Moonshadow":"485a801c-0e10-4943-8456-852aacb24d9d","Orcish Bowmasters":"881b6202-6d02-489b-b79c-62142c42ed1f","Mockingbird":"5ed827d1-a374-48b4-8b65-abec9044de85","Kaito, Bane of Nightmares":"14901700-881a-4c79-b162-aeeb1579757e","Nethergoyf":"e4246003-e1c5-4ad2-8035-9bcb727c0d2b","Dauthi Voidwalker":"c94a3780-74aa-4e1d-b08e-951db045b22f","Mishra's Bauble":"a7fb9b43-7309-4ab9-ba86-6bf62dec10f3","Quantum Riddler":"2b0e16d5-a3e5-4e58-9f97-3d967618f015","Murktide Regent":"ad631a35-61f6-4b22-80aa-49ec480f2b63","Phelia, Exuberant Shepherd":"95505d46-fc4f-4e2d-8e08-380d392b74a4","Leyline Binding":"5d587b65-8c90-41e3-96e0-ecb3bbfb0ac7","Up the Beanstalk":"7d258f3a-adb2-4426-be97-52d1e2b5064e","Karakas":"31d2422a-bb7d-4cdd-9aac-e5a936a4be3b","Prismatic Vista":"ebe7ddb9-ac1c-4c42-a7c7-8683c7ba448d","Bojuka Bog":"763fee38-68bf-4c2f-837f-bd5077138368","Simian Spirit Guide":"234b53a3-cf34-46dd-a556-653e2348c5da","Goblin Bombardment":"d9f1f94b-ab3e-4adb-b72a-89f3ea9f5859","Pithing Needle":"9cc7bed9-863a-46a4-85db-4c5608542363","Cabal Therapy":"0a5df970-c6ba-4824-b8ba-67244aec2b82","Once Upon a Time":"ec275844-6ed6-4d05-9c02-b5a566a7fd5d","Snapcaster Mage":"cbcec142-ba44-4d66-a1cc-9f98870a69d5","Teferi, Time Raveler":"f7eb4cc4-b79a-4ac8-ba33-ceeb55012022","The Theorist, Jace Beleren":"df84f2d5-51ae-4fec-a9c1-e791f972173a","Phlage, Titan of Fire's Fury":"d08742bb-d980-4912-a2fd-b8edac1fe554","Forth Eorlingas!":"06c053d3-028e-4961-93a5-5b7bb5a8601c","Lórien Revealed":"0ce44270-a684-4489-9077-521456e6dfaa","Prismatic Ending":"8d047ce8-1efd-462a-88c3-db761fef7e16","Tune the Narrative":"40b13321-98f1-4e8c-802d-65498e43ec24","Wrath of the Skies":"c11c36d8-2e0c-4ad9-91b7-9564ad1777c3","Snow-Covered Forest":"3995734f-5fa2-4039-af64-0bca88741089","Gaea's Cradle":"25b0b816-0583-44aa-9dc5-f3ff48993a51","Heritage Druid":"b2a6bfbc-24e9-4309-8490-0f0dbe74aae6","Birchlore Rangers":"489501ea-61ca-486a-8d38-46dde1396c5e","Nettle Sentinel":"3f290ed2-d1a8-4a90-a3a7-8240652dc109","Elvish Visionary":"6d2f4a37-453f-4a2c-bfba-2d1227394c90","Priest of Titania":"eb11921b-1b28-483f-a707-4de21a6daa31","Quirion Ranger":"320fdf89-e158-41c5-b0bf-fee9dec36a75","Wirewood Symbiote":"854f1d22-1416-4012-979c-35152ff520bd","Allosaurus Shepherd":"543e99bd-04dc-4bf9-87df-86a810135dfe","Collector Ouphe":"085107a2-c1ec-473c-81d8-23e5a7197776","Craterhoof Behemoth":"0e172790-7ab4-4dea-9439-e3cedd3e5cab","Progenitus":"7fee7f2b-de71-4ab2-8104-5fb467b4100b","Glimpse of Nature":"1ddcd76b-a7a1-4ae6-bf4a-f929c6574bdc","Green Sun's Zenith":"b090cb9e-fcdd-4fc2-8e5d-b63511f83a13","Natural Order":"bfe3329c-7faa-4925-b9d2-075a1ab27e80","Cephalid Illusionist":"f6499403-1632-45ec-b5fd-9f3ab2cd6446","Nomads en-Kor":"8175c3fd-adc1-45f6-9767-0b76bb6332af","Narcomoeba":"0a05895a-f520-493d-bdae-5692cda58809","Dread Return":"0e2181c0-e0ff-4e5e-b59c-0e389642d45c","Pact of Negation":"3ab90299-547a-4538-a31c-f55afab10c50","Step Through":"716534cb-aa89-4de7-9aa5-8d8aa4422a6a","Shuko":"a88ed77e-5eae-4282-8f19-75dc8437f83d","Loki, God of Mischief":"ccd9eec2-87d1-4372-a308-8dcb17cdafc9","Voice of Victory":"1dea4d0f-5145-4a56-ba42-e7755670421f","Urza's Saga":"9ad231e2-f401-4670-b9ec-0d0aa7ea9bae","Bridge from Below":"5feaed81-008e-4ec1-852d-907c0897dff6","Bloodghast":"87089d28-46a7-4247-a784-c34b9f822172","Carrion Feeder":"c0e175cb-ffea-473f-8422-53273f263016","Gravecrawler":"55e62436-8e4a-48d0-bcb2-fa650b1aafbb","Hedron Crab":"eaa1db45-6e3a-4941-b55e-7a91a60ea1b6","Vengevine":"956238ab-52ff-4787-aebc-efd13b6a2468","Careful Study":"e897473b-b687-413c-a951-39bbefb1e451","Altar of Dementia":"908c9cc7-608c-43de-a6ea-06bc69a43f2f","Ajani, Nacatl Pariah":"e91ba1d4-3bca-45a2-ad9f-7abbcfe50dbd","Amped Raptor":"1ac0e78b-0fdd-44f9-8b7b-c4f28a32782e","Guide of Souls":"6a0789b8-529d-4766-8667-65abfb4ed3bb","Ocelot Pride":"efbc5ec8-91ac-4a59-8f4d-577dc2d350c1","Agate Instigator":"72de7010-3449-4fe1-bf2a-f4bd8feb74e9","Hexing Squelcher":"68618675-3e00-4b07-b1da-0e4be5700a1c","Static Prison":"dd16222e-349c-4a2b-a7c8-8eb35a8ab332","Sand Scout":"5dd3a550-de5c-4f4f-a55f-07c84d8c45f8","Lazotep Quarry":"22bf056b-24bb-4f32-93af-088817f42ce8","Sunbaked Canyon":"c36820fa-ee86-4206-9a0d-737a67cf5208","Deafening Silence":"98e44ae7-3363-45e9-970e-5789e7721305","Price of Progress":"d055f376-62ed-4478-a4b5-7739b5a570dd","Surgical Extraction":"114834d8-4da5-48b9-9ac7-5e3e4b7ddf2d","Erode":"a77c3277-a985-46b4-8036-2780a4ce16f6","Shatterskull Smashing":"bc7239ea-f8aa-4a6f-87bd-c35359635673","Sundering Eruption":"50686ac7-346c-43d1-bdaa-28d46a12ad93","Broadside Bombardiers":"e74176a0-52bb-407e-9cce-f26bf1eceb41","Fury":"d9193de8-4169-45d7-8b66-c2a416a92929","Pyrogoyf":"fa87bf1e-2062-4983-b1c4-98bffea69a4c","Blood Moon":"547e80f7-7ec3-4c72-ad51-3245d429af3c","Magus of the Moon":"1f685078-c9b3-42aa-be5a-be16be89ecc6","Trinisphere":"e7a515e9-9db7-40e6-b967-bf3c7d7f8d25","The One Ring":"10a4e202-b564-4ac8-8bdf-a2a563662563","Fable of the Mirror-Breaker":"3d4b9d4e-ab16-4d81-ac15-e84b351ef2dd","Leyline of the Void":"e012d4f3-c387-4910-981b-7532fd355296","Disruptor Flute":"5cad8671-4761-4014-a8a3-af45627e6e79","Fiery Confluence":"a7c9f8b3-9596-46a8-b636-a47312eb9503","White Orchid Phantom":"0ea8e1c7-031f-47cd-b854-ea2b746bd6c3","Lion Sash":"308c8834-e06e-452a-b82e-cb2b8fe0c304","Meteor Sword":"68b1c746-a4b8-4a45-9f0e-3962f0ae40e3","Loran of the Third Path":"450ec0a6-839b-4a35-a79b-ae358408a17c","Stoneforge Mystic":"11130547-391b-4fe7-8821-ef9514f6073f","Solitude":"0150e5a9-99d8-4d81-be9c-3a8e98a41758","Recruiter of the Guard":"bb9ad57f-cca2-4717-a951-cbe3c7782efe","Pre-War Formalwear":"db08975d-ae6e-43b2-8170-79f12149ad83","Skyclave Apparition":"95be5b75-5cef-45e2-8a51-1418e302f13b","Overlord of the Balemurk":"49993a18-f733-4d1f-b629-12fc45cbb327","Flickerwisp":"a595d04e-4cdb-49d1-a323-7b6d1e3ccbe9","Aether Vial":"b3205343-03f8-4ffd-8bbc-6df1ae5621b4","Witch Enchanter":"b7ba7d7e-c285-4e99-9ee1-135bf343677d","Cloak and Dagger, Entwined":"fa01d35f-1064-4a7c-9475-4504566df850","Lich's Relic":"b66b0007-e973-4854-ac84-b1017b14186c","Salt Vampire":"78faba81-01a3-489f-927e-1adaa8fe4436","Damping Sphere":"550860b4-887d-423a-8add-816c2a8da615","Yorion, Sky Nomad":"572f03c2-cd20-4e09-90a4-13bd291c5478","Duress":"25b9319e-1a6f-4e7e-b69d-1c0de558b14d","Chandra, Chill of Compliance":"549cd466-d726-4ac9-a9e8-c1cd3ecda998","Unholy Heat":"8288ca17-88b2-4ad4-9918-5624543e9048","Counterbalance":"3f4a8acd-1d49-4fa7-a88e-83cfe741de89","Cori-Steel Cutter":"470dd3c8-07c9-42ef-aa9e-3c73b23607ff","Dragon's Rage Channeler":"2429510d-ce59-472d-b0df-5e6b7cdf63af","Mystic Sanctuary":"285b5f42-17e2-4036-a309-8abd393c6263","Karn, Argent Defender":"7deb091c-6fa8-44b5-a580-c0289112b6cb","Hydroblast":"2ea09917-b3e6-4f5b-a69e-43d6c86b36fd","Obsidian Charmaw":"ee6d08be-a6fc-44a5-932d-b6a8705534c0","Brotherhood's End":"d4e7f3f0-765a-4660-a960-87caed438941","Consign to Memory":"ec9ffeac-ae49-465e-9dc5-976db8252fe6","Boseiju, Who Endures":"0055ea30-20fb-4324-a632-8fed87628f05","The Tabernacle at Pendrell Vale":"64bc9b1d-5818-4d9e-b771-e49af4ff9a5c","Crop Rotation":"3d68f607-b8a7-465c-a331-282a01916f5f","Ghost Quarter":"73b58a5d-1eed-41ca-a2ea-d17763e7e22d","Life from the Loam":"872ec926-8856-4d63-a4ae-b85eeb2a5c9d","Dark Depths":"ea979ce3-5ac3-4ca1-a28c-aa6071c32616","Expedition Map":"8bc6178b-16e7-4089-974f-7048b9632fc2","Thespian's Stage":"c1394924-511a-43db-b9cd-5fb1b64c6597","Sphere of Resistance":"c8e5546c-7f46-4eb5-a330-384d68ee75b0","Mox Diamond":"fadb218d-29e2-42d1-a7a1-1066741d63ad","Maze of Ith":"3ffb39a7-02b0-416a-8e2b-3c4741cde1cd","Walk-In Closet":"c2e9868b-da2a-474d-8560-8bc4eb672cd3","Yavimaya, Cradle of Growth":"f442758d-4fee-43fa-a2cb-d09c326da149","Exploration":"1c3fc61c-c26e-47f3-a1eb-f6f10f8469e2","Soul-Guide Lantern":"7193d154-a4a6-480f-b9f5-bdd321823567","Skateboard":"deadb6d8-3eea-4261-a07c-8536df89e85c","Malevolent Rumble":"a178cfe8-f9fa-4255-88d0-54a0bed079f5","Blast Zone":"bea9fa70-62d4-4afb-9317-8ee24914ffbd","Force of Vigor":"098e17a5-8725-4a00-9453-b355bf8d6ef2","Endurance":"0a454b43-27a0-4c9d-b317-c17e6c639287","Choke":"f4b586d8-3b8a-46ed-b2c3-b257bbbaf882","Drop of Honey":"26e090d4-e7fe-403c-9aca-05c1b45ed238"}};
+{
+const STAGES=[
+  ['Heavy blur','Shapes only, no colour'],
+  ['Colour','Less blur, the colour shows'],
+  ['Mana cost','Top right corner'],
+  ['Set symbol','In its rarity colour'],
+  ['Artist','Plus power and toughness'],
+  ['Rules text','With the type line'],
+  ['Card art','The art box, unblurred'],
+];
+const PTS=[100,80,60,45,30,20,10];
+const LAST=STAGES.length; // 7 = full card, round over
+const FORMATS=['legacy','vintage','commander'];
+const API='https://api.scryfall.com';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/&/g,' and ').replace(/[^a-z0-9]+/g,' ').trim();
+const ANS=POOL.a, BEST=POOL.b;
+const ALL=[...new Set([...ANS,...POOL.g])].sort((a,b)=>a.localeCompare(b));
+const ALLN=ALL.map(n=>[n,norm(n),norm(n.split(' // ')[0])]);
+const KNOWN=new Set(ALLN.flatMap(x=>[x[1],x[2]]));
+
+// ---------- saved stats ----------
+const KEY='clairvoyance-v1';
+let S={games:0,wins:0,pts:0,streak:0,best:0,dist:[0,0,0,0,0,0,0,0],daily:{},fmt:'any'};
+try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j)S=Object.assign(S,j);}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}};
+
+// ---------- dates ----------
+const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;};
+const dayNo=k=>{const [y,m,d]=k.split('-').map(Number);return Math.round((Date.UTC(y,m-1,d)-Date.UTC(2026,11,17))/864e5)+1;};
+function hash(n){let h=2166136261^n;for(let i=0;i<6;i++){h=Math.imul(h^(h>>>15),2246822519);h^=h>>>13;}return h>>>0;}
+
+// ---------- Scryfall ----------
+const cache=new Map();
+async function getJSON(url){const r=await fetch(url,{headers:{Accept:'application/json'}});if(!r.ok)throw new Error(r.status);return r.json();}
+function cardURL(name){const id=BEST[name];return id?`${API}/cards/${id}`:`${API}/cards/named?exact=${encodeURIComponent(name.split(' // ')[0])}`;}
+const isLegal=(c,f)=>{const L=c.legalities||{};const ok=v=>v==='legal'||v==='restricted';return f==='any'?FORMATS.some(x=>ok(L[x])):ok(L[f]);};
+async function fetchCard(name){
+  if(cache.has(name))return cache.get(name);
+  const p=getJSON(cardURL(name)).then(shape);cache.set(name,p);p.catch(()=>cache.delete(name));return p;}
+function shape(c){
+  const F=c.card_faces||[],one=!c.image_uris&&F.length?F[0]:null,src=one||c;
+  const img=(src.image_uris||{}),f0=F[0]||{};
+  return{raw:c,name:c.name,faces:F.map(f=>f.name),
+    img:img.large||img.normal,art:img.art_crop,
+    cost:one?one.mana_cost:(c.mana_cost??F.map(f=>f.mana_cost).filter(Boolean).join(' // ')),
+    type:one?one.type_line:(c.type_line||F.map(f=>f.type_line).join(' // ')),
+    text:one?(one.oracle_text||''):(c.oracle_text??F.map(f=>f.oracle_text||'').join('\n//\n')),
+    power:src.power??(one?null:f0.power),tough:src.toughness??(one?null:f0.toughness),loyalty:src.loyalty,defense:src.defense,
+    artist:src.artist||c.artist||f0.artist||'Unknown',set:c.set,setName:c.set_name,rarity:c.rarity,uri:c.scryfall_uri,legal:c.legalities};}
+const setIcons=new Map();
+function setIcon(code){
+  if(!setIcons.has(code))setIcons.set(code,getJSON(`${API}/sets/${code}`).then(async s=>{
+    const u=s.icon_svg_uri;try{const t=await fetch(u).then(r=>r.ok?r.text():Promise.reject());
+      const d=new DOMParser().parseFromString(t,'image/svg+xml').documentElement;
+      if(d.nodeName.toLowerCase()!=='svg')throw 0;d.querySelectorAll('script,foreignObject').forEach(x=>x.remove());
+      [...d.attributes].forEach(a=>{if(/^on/i.test(a.name))d.removeAttribute(a.name);});return{svg:d.outerHTML};}
+    catch(e){return{url:u};}}).catch(()=>null));
+  return setIcons.get(code);}
+const loadImg=src=>new Promise(res=>{if(!src)return res(false);const i=new Image();const t=setTimeout(()=>res(false),12000);i.onload=()=>{clearTimeout(t);res(true)};i.onerror=()=>{clearTimeout(t);res(false)};i.src=src;});
+
+// ---------- picking a card ----------
+async function pickDaily(k){
+  const n=ANS.length;let i=hash(dayNo(k))%n;const stride=7919%n||1;
+  for(let t=0;t<25;t++,i=(i+stride)%n){try{const c=await fetchCard(ANS[i]);if(isLegal(c.raw,'any')&&c.img)return c;}catch(e){if(t>2)throw e;}}
+  throw new Error('none');}
+async function pickRandom(f,avoid){
+  let fails=0;
+  for(let t=0;t<30;t++){const n=ANS[Math.floor(Math.random()*ANS.length)];if(n===avoid)continue;
+    try{const c=await fetchCard(n);if(isLegal(c.raw,f)&&c.img)return c;}catch(e){if(++fails>3)throw e;}}
+  throw new Error('none');}
+
+// ---------- rendering clues ----------
+const sym=s=>`https://svgs.scryfall.io/card-symbols/${encodeURIComponent(s.replace(/\//g,''))}.svg`;
+const symImg=s=>`<img src="${sym(s)}" alt="{${esc(s)}}">`;
+function costHTML(cost){
+  if(!cost)return '<span class="none">No mana cost</span>';
+  return cost.split(' // ').map(part=>(part.match(/\{[^}]+\}/g)||[]).map(t=>symImg(t.slice(1,-1))).join('')).join('<span class="none">//</span>');}
+function textHTML(c){
+  if(!c.text.trim())return '<div class="empty">No rules text</div>';
+  const names=[c.name,...c.faces];
+  for(const n of [c.name,...c.faces]){const short=n.split(',')[0];if(short!==n&&short.length>3)names.push(short);}
+  const words=[...new Set(names)].filter(Boolean).sort((a,b)=>b.length-a.length).map(n=>esc(n).replace(/[.*+?^${}()|[\]\\]/g,'\\$&'));
+  const re=words.length?new RegExp(`(?<![\\w'])(?:${words.join('|')})(?![\\w])`,'g'):null;
+  return c.text.split('\n').map(line=>{
+    let h=esc(line);if(re)h=h.replace(re,'<span class="me">this card</span>');
+    h=h.replace(/\([^)]*\)/g,m=>`<i>${m}</i>`).replace(/\{([^}]+)\}/g,(m,s)=>symImg(s));
+    return line==='//'?'<p style="text-align:center">— // —</p>':`<p>${h}</p>`;}).join('');}
+function maskType(c){let t=c.type;for(const n of [c.name,...c.faces])if(n)t=t.split(n).join('this card');return t;}
+function fitText(){const b=$('oText');let s=4.2;b.style.fontSize=s+'cqw';while(b.scrollHeight>b.clientHeight+1&&s>2.3){s-=.15;b.style.fontSize=s+'cqw';}}
+const RAR={common:['#15171c','#e9edf4'],uncommon:['#b9c7d6','#1b2430'],rare:['#e3b341','#2a1c00'],mythic:['#f2702d','#2a0e00'],special:['#a77bd6','#1d0f2b'],bonus:['#a77bd6','#1d0f2b']};
+
+// ---------- state ----------
+let G=null,mode='daily',busy=false,nextP=null;
+const card=$('card');
+function ptsFor(stage){return PTS[stage]??0;}
+function render(){
+  const s=G?G.stage:0,over=G&&G.over;
+  card.dataset.s=Math.min(s,6);card.classList.toggle('done',!!over);
+  const on=(id,v)=>$(id).classList.toggle('on',!!v);
+  const c=G&&G.c;
+  on('oCost',c&&s>=2);on('oSet',c&&s>=3);on('oArtist',c&&s>=4);on('oPT',c&&s>=4&&$('oPT').textContent);
+  on('oType',c&&s>=5);on('oText',c&&s>=5);on('oArt',c&&s>=6);
+  $('oSet').classList.toggle('withline',s>=5);
+  card.setAttribute('aria-label',over&&c?`${c.name}, by ${c.artist}`:`Mystery Magic card, ${STAGES[Math.min(s,6)][0].toLowerCase()} stage`);
+  // ladder
+  $('ladder').innerHTML=STAGES.map(([t,d],i)=>{
+    const cls=over&&G.won&&i===G.stage?'won':(!over&&i===s?'now':(i<s||over&&i<=s?'past':''));
+    return `<li class="${cls}"><span class="n">${i+1}</span><span><b>${t}</b> · ${d}</span><span class="p">${PTS[i]}</span></li>`;}).join('')+
+    `<li class="${over&&!G.won?'past':''}"><span class="n">★</span><span><b>Full card</b> · The grand reveal</span><span class="p">0</span></li>`;
+  // score line
+  if(!G||!G.c){$('pts').textContent='—';$('ptsLbl').textContent='';}
+  else if(over){$('pts').textContent=G.won?ptsFor(G.stage):0;$('ptsLbl').textContent=G.won?'points scored':'points this round';}
+  else{$('pts').textContent=ptsFor(s);$('ptsLbl').textContent=s===6?'points: last chance before the full reveal':'points if you name it now';}
+  $('tries').innerHTML=(G?G.tries:[]).map(t=>t?`<li>${esc(t)}</li>`:'<li class="sk">Revealed</li>').join('');
+  const dis=!G||!G.c||over||busy;
+  $('guess').disabled=dis;$('submit').disabled=dis;$('skip').disabled=dis;
+  $('skip').textContent=s>=6?'Show the card':'Reveal next';
+  $('cap').textContent=G&&G.c?(mode==='daily'?`Daily card #${dayNo(G.day)}`:`Endless · ${$('fmt').selectedOptions[0].textContent}`):'';
+  // end panel
+  $('end').hidden=!over;$('bar').hidden=!!over;
+  if(over){const c=G.c;
+    $('endH').textContent=G.won?`${c.name}!`:`It was ${c.name}`;
+    $('endP').textContent=G.won?`You named it on reveal ${G.stage+1} of 7 for ${ptsFor(G.stage)} points.${G.stage===0?' Pure clairvoyance.':''}`:`${c.setName} · illustrated by ${c.artist}. No points this time.`;
+    $('sfLink').href=c.uri||'https://scryfall.com';
+    $('next').textContent=mode==='daily'?'Play Endless':'Next card';}
+}
+function dress(c){
+  $('base').src=c.img;$('artImg').src=c.art||'';
+  $('oCost').innerHTML=costHTML(c.cost);
+  $('oArtist').textContent='Illus. '+c.artist;
+  const pt=c.power!=null&&c.tough!=null?`${c.power}/${c.tough}`:(c.loyalty?`Loyalty ${c.loyalty}`:(c.defense?`Defense ${c.defense}`:''));
+  $('oPT').textContent=pt;
+  $('typeTxt').textContent=maskType(c);
+  $('oText').innerHTML=textHTML(c);fitText();
+  const r=RAR[c.rarity]||RAR.common,o=$('oSet');o.innerHTML='';o.title='';
+  setIcon(c.set).then(ic=>{if(!G||G.c!==c||!ic)return;
+    if(ic.svg){o.innerHTML=ic.svg;const sv=o.querySelector('svg');sv.setAttribute('aria-hidden','true');sv.querySelectorAll('*').forEach(e=>{e.removeAttribute('fill');});
+      sv.style.fill=r[0];sv.style.stroke=r[1];sv.style.strokeWidth='1.3';sv.style.paintOrder='stroke';sv.setAttribute('overflow','visible');}
+    else o.innerHTML=`<img src="${esc(ic.url)}" alt="">`;});
+}
+async function start(m){
+  mode=m;busy=true;$('mDaily').setAttribute('aria-pressed',m==='daily');$('mEndless').setAttribute('aria-pressed',m==='endless');$('fmtWrap').hidden=m!=='endless';
+  const prevName=G&&G.c&&G.c.name;
+  G={stage:0,tries:[],over:false,won:false,c:null,day:today()};
+  card.classList.remove('done');$('load').hidden=false;$('loadTxt').textContent='Shuffling the library…';$('msg').textContent='';$('msg').className='msg';$('guess').value='';closeSugg();
+  render();
+  try{
+    let c;
+    if(m==='daily')c=await pickDaily(G.day);
+    else{c=nextP?await nextP.catch(()=>null):null;nextP=null;if(!c||!isLegal(c.raw,S.fmt)||c.name===prevName)c=await pickRandom(S.fmt,prevName);}
+    await Promise.all([loadImg(c.img),loadImg(c.art)]);
+    G.c=c;dress(c);
+    if(m==='daily'){const d=S.daily[G.day];if(d&&d.name===c.name){G.stage=d.stage;G.tries=d.tries||[];G.won=d.won;G.over=true;$('msg').textContent='You have played today’s card. Endless is open any time.';}}
+    $('load').hidden=true;
+    if(m==='endless')nextP=pickRandom(S.fmt,c.name).then(async n=>{loadImg(n.img);loadImg(n.art);return n;});
+  }catch(e){
+    $('loadTxt').innerHTML='Couldn’t reach Scryfall for card data.<br><button type="button" id="retry" style="margin-top:12px">Try again</button>';
+    $('retry').onclick=()=>start(mode);
+  }
+  busy=false;render();if(G.c&&!G.over&&matchMedia('(hover:hover)').matches)$('guess').focus();
+}
+function advance(label){
+  G.tries.push(label);
+  if(G.stage>=6){G.stage=6;finish(false);return;}
+  G.stage++;render();}
+function finish(won){
+  G.over=true;G.won=won;
+  S.games++;S.dist[won?G.stage:7]++;
+  if(won){S.wins++;S.pts+=ptsFor(G.stage);S.streak++;S.best=Math.max(S.best,S.streak);}else S.streak=0;
+  if(mode==='daily')S.daily[G.day]={name:G.c.name,stage:G.stage,tries:G.tries,won};
+  const keys=Object.keys(S.daily).sort();while(keys.length>60)delete S.daily[keys.shift()];
+  save();render();
+}
+function isAnswer(g){const n=norm(g),c=G.c;return [c.name,...c.faces,c.name.split(' // ')[0]].some(x=>norm(x)===n);}
+function guess(){
+  if(!G||G.over||busy||!G.c)return;
+  const v=$('guess').value.trim();const m=$('msg');m.className='msg';
+  if(!v){m.textContent='Type a card name first.';return;}
+  if(isAnswer(v)){closeSugg();$('guess').value='';m.textContent='';finish(true);return;}
+  const n=norm(v);
+  if(!KNOWN.has(n)){m.className='msg bad';m.textContent=`“${v}” isn’t in the card list. Pick a name from the suggestions; this didn’t cost a reveal.`;return;}
+  if(G.tries.some(t=>t&&norm(t)===n)){m.className='msg bad';m.textContent='You already guessed that one.';return;}
+  const shown=ALLN.find(x=>x[1]===n||x[2]===n)[0];
+  $('guess').value='';closeSugg();
+  m.textContent=G.stage>=6?`Not ${shown}. Here's the card.`:`Not ${shown}. Next clue: ${STAGES[G.stage+1][0].toLowerCase()}.`;
+  advance(shown);
+}
+
+// ---------- autocomplete ----------
+let sel=-1,list=[];
+function closeSugg(){$('sugg').innerHTML='';$('guess').setAttribute('aria-expanded','false');sel=-1;list=[];}
+function suggest(){
+  const q=norm($('guess').value);if(q.length<2)return closeSugg();
+  const a=[],b=[];
+  for(const [n,k] of ALLN){if(k.startsWith(q))a.push(n);else if(k.includes(' '+q)||(q.length>2&&k.includes(q)))b.push(n);if(a.length>=8)break;}
+  list=[...a,...b].slice(0,8);sel=-1;
+  const raw=$('guess').value.trim(),L=raw.length;const hl=n=>{const i=n.toLowerCase().indexOf(raw.toLowerCase());return i>=0?esc(n.slice(0,i))+'<mark>'+esc(n.slice(i,i+L))+'</mark>'+esc(n.slice(i+L)):esc(n);};
+  $('sugg').innerHTML=list.map((n,i)=>`<li role="option" id="sg${i}" data-i="${i}" aria-selected="false">${hl(n)}</li>`).join('');
+  $('guess').setAttribute('aria-expanded',list.length?'true':'false');}
+function mark(){[...$('sugg').children].forEach((li,i)=>li.setAttribute('aria-selected',i===sel));$('guess').setAttribute('aria-activedescendant',sel>=0?'sg'+sel:'');const li=$('sugg').children[sel];if(li)li.scrollIntoView({block:'nearest'});}
+$('guess').addEventListener('input',suggest);
+$('guess').addEventListener('keydown',e=>{
+  if(e.key==='ArrowDown'&&list.length){e.preventDefault();sel=(sel+1)%list.length;mark();}
+  else if(e.key==='ArrowUp'&&list.length){e.preventDefault();sel=(sel-1+list.length)%list.length;mark();}
+  else if(e.key==='Enter'){e.preventDefault();if(sel>=0&&list[sel])$('guess').value=list[sel];else if(list.length===1)$('guess').value=list[0];guess();}
+  else if(e.key==='Escape')closeSugg();});
+$('sugg').addEventListener('mousedown',e=>{const li=e.target.closest('li');if(!li)return;e.preventDefault();$('guess').value=list[+li.dataset.i];closeSugg();guess();});
+$('guess').addEventListener('blur',()=>setTimeout(closeSugg,120));
+
+// ---------- buttons ----------
+$('submit').onclick=guess;
+$('skip').onclick=()=>{if(!G||G.over||busy)return;$('msg').className='msg';$('msg').textContent='';advance(null);};
+$('mDaily').onclick=()=>{if(mode!=='daily'||!G||!G.c)start('daily');};
+$('mEndless').onclick=()=>{if(mode!=='endless'||!G||!G.c)start('endless');};
+$('fmt').value=S.fmt;
+$('fmt').onchange=()=>{S.fmt=$('fmt').value;save();nextP=null;if(mode==='endless'&&(!G||!G.over)&&G&&G.c&&G.stage===0&&!G.tries.length)start('endless');else if(G&&G.over)render();};
+$('next').onclick=()=>start('endless');
+$('share').onclick=async()=>{
+  const sq=G.tries.map(t=>t?'🟥':'⬛').join('')+(G.won?'🟩':'');
+  const head=mode==='daily'?`Clairvoyance #${dayNo(G.day)}`:'Clairvoyance Endless';
+  const txt=`${head} · ${G.won?`${ptsFor(G.stage)} pts, reveal ${G.stage+1}/7`:'missed'}\n${sq}\nhttps://scry-ten.github.io/clairvoyance/`;
+  let ok=false;try{await navigator.clipboard.writeText(txt);ok=true;}catch(e){
+    const t=document.createElement('textarea');t.value=txt;document.body.appendChild(t);t.select();try{ok=document.execCommand('copy');}catch(_){}t.remove();}
+  $('share').textContent=ok?'Copied':'Couldn’t copy';setTimeout(()=>$('share').textContent='Copy result',1600);};
+$('howList').innerHTML=STAGES.map(([t,d],i)=>`<li><b>${t}</b>: ${d.toLowerCase()}. Worth ${PTS[i]} points.</li>`).join('')+'<li><b>Full card</b>: the grand reveal, 0 points.</li>';
+$('bHow').onclick=()=>$('dHow').showModal();
+$('bStats').onclick=()=>{
+  const avg=S.games?Math.round(S.pts/S.games):0;
+  $('statNums').innerHTML=[[S.games,'Played'],[S.games?Math.round(100*S.wins/S.games)+'%':'—','Named'],[avg,'Avg points'],[S.best,'Best streak']].map(([v,l])=>`<div><b>${v}</b><span>${l}</span></div>`).join('');
+  const mx=Math.max(1,...S.dist);
+  $('statDist').innerHTML=S.dist.map((v,i)=>`<div><span>${i<7?`Reveal ${i+1}`:'Missed'}</span><i class="${v?'':'z'}" style="width:${Math.max(6,100*v/mx)}%">${v}</i></div>`).join('');
+  $('dStats').showModal();};
+addEventListener('resize',()=>{if(G&&G.c)fitText();});
+if(!S.games)setTimeout(()=>$('dHow').showModal(),400);
+start('daily');
+}
+</script>
+</body>
+</html>
