@@ -75,6 +75,7 @@ body.ingame .mi.danger{margin-bottom:4px;border-bottom:1px solid var(--line);bor
    <label class="mi"><input type="checkbox" id="soundChk" checked> Sound effects</label>
    <label class="mi"><input type="checkbox" id="musicChk"> Background music</label>
    <button class="mi" id="logBtn">Game log</button>
+   <button class="mi" id="avAdjBtn" title="Drag a hero portrait to show their face; scroll or pinch to zoom">Adjust portraits</button>
    <button class="mi" id="realBtn" title="Switch between real card scans and the text frame">Card style: Real</button>
    <button class="mi" id="warnBtn" title="Ask before you target your own things with something harmful, or end your turn without playing a land">Misclick warnings: On</button><button class="mi" id="artBtn" title="Collector favourites: the most sought-after art for each card. Original: art from the card's first printing.">Card art: Collector favourites</button><button class="mi" id="foilBtn" title="Holographic foil shine on every card">Foil cards: Off</button><button class="mi" id="layoutBtn" title="Switch between the desktop and mobile layouts">Layout: Auto</button><button class="mi" id="fs">Full screen</button>
    <button class="mi" id="newGame">Leave to deck select</button>
@@ -1787,6 +1788,7 @@ function combatDamage(part){part=part||(()=>true);const dealt=[];
   for(const c of hitBy)if(G.initiative!==undefined&&G.initiative!==null&&G.initiative!==c){takeInitiative(c);}
   for(const c of hitBy)if(G.eorl[c]===G.turnNo&&G.monarch!==c){G.monarch=c;log(`${who(c)} become${vs(c,'s')} the monarch`);}
   for(const a of G.bf.filter(q=>q.attacking&&!q.blocked))if(DEF(a).onCombatDamage)DEF(a).onCombatDamage(a);
+  for(const a of G.bf.filter(q=>q.attacking&&!q.blocked&&power(q)>0&&hasSub(q,'Ninja')))for(const w of G.bf.filter(w=>w.ctl===a.ctl&&DEF(w).onNinjaHit))DEF(w).onNinjaHit(w,a);
   {const atkr=G.active;if(G.bf.some(q=>q.attacking&&!q.blocked&&q.ctl===atkr))for(const j of G.bf.filter(q=>NM(q)==='Coveted Jewel'&&q.ctl!==atkr)){j.ctl=atkr;j.tapped=false;draw(atkr,3);log(`${who(atkr)} draw${vs(atkr,'s')} three cards and gain${vs(atkr,'s')} control of Coveted Jewel`);}}}
 async function tryDredge(p){const pl=P(p);const ds=pl.gy.filter(c=>DEF(c).dredge&&pl.lib.length>=DEF(c).dredge);if(!ds.length)return false;let pick=null;
   if(isHuman(p))pick=await HOOKS.ui.choose({title:'Dredge',text:'Draw normally, or dredge a card back from your graveyard?',options:[{label:'Draw a card',value:null},...ds.map(c=>({label:`Dredge ${c.name} (mill ${DEF(c).dredge})`,value:c}))]});
@@ -4061,6 +4063,37 @@ PRESETS.push(
  {"id": "vstorm", "name": "Vintage Storm", "format": "vintage", "source": "Top-finishing list, Vintage, December 2026 (mtgtop8 deck 918003)", "cards": [["Black Lotus", 1], ["Bolas's Citadel", 1], ["Lion's Eye Diamond", 1], ["Lotus Petal", 1], ["Mana Crypt", 1], ["Mana Vault", 1], ["Mox Emerald", 1], ["Mox Jet", 1], ["Mox Pearl", 1], ["Mox Ruby", 1], ["Mox Sapphire", 1], ["Sensei's Divining Top", 1], ["Sol Ring", 1], ["The Fantasticar", 1], ["The One Ring", 1], ["Dark Ritual", 4], ["Force of Will", 4], ["Ancestral Recall", 1], ["Brainstorm", 1], ["Flusterstorm", 1], ["Mental Misstep", 1], ["Ponder", 4], ["Stock Up", 4], ["Beseech the Mirror", 3], ["Extrapolate the Impossible", 2], ["Demonic Tutor", 1], ["Gitaxian Probe", 1], ["Lórien Revealed", 1], ["Tendrils of Agony", 1], ["Time Walk", 1], ["Tinker", 1], ["Yawgmoth's Will", 1], ["Urza's Saga", 1], ["Karn, the Great Creator", 1], ["Underground Sea", 4], ["Polluted Delta", 2], ["Flooded Strand", 1], ["Island", 1], ["Misty Rainforest", 1], ["Swamp", 1], ["Tolarian Academy", 1]], "side": [["Beseech the Mirror", 1], ["Tendrils of Agony", 1], ["Council of Reeds", 2], ["Boomerang Basics", 1], ["Chain of Vapor", 1], ["Dark Petition", 1], ["Defense Grid", 1], ["Duress", 1], ["Hurkyl's Recall", 1], ["Liquimetal Coating", 1], ["Pithing Needle", 1], ["Rebuild", 1], ["Thoughtseize", 1], ["Tormod's Crypt", 1]]},
  {"id": "vspy", "name": "Landless Spy", "format": "vintage", "source": "Top-finishing list, Vintage, December 2026 (mtgtop8 deck 918007)", "cards": [["Balustrade Spy", 4], ["Narcomoeba", 4], ["Undercity Informer", 4], ["Boggart Trawler", 1], ["Thassa's Oracle", 1], ["Chrome Mox", 4], ["Black Lotus", 1], ["Goblin Charbelcher", 1], ["Grim Monolith", 1], ["Lotus Petal", 1], ["Mana Crypt", 1], ["Mana Vault", 1], ["Mox Emerald", 1], ["Mox Jet", 1], ["Mox Pearl", 1], ["Mox Ruby", 1], ["Mox Sapphire", 1], ["Sol Ring", 1], ["The Fantasticar", 1], ["Dark Ritual", 4], ["Fell the Profane", 4], ["Force of Will", 4], ["Pact of Negation", 4], ["Sink into Stupor", 4], ["Ancestral Recall", 1], ["Beseech the Mirror", 4], ["Cabal Therapy", 1], ["Demonic Tutor", 1], ["Dread Return", 1], ["Tinker", 1]], "side": [["Goblin Charbelcher", 3], ["Leyline of the Void", 4], ["The One Ring", 4], ["Council of Reeds", 2], ["Helm of Obedience", 1], ["Necropotence", 1]]});
 
+// ===================== UB Ninjas =====================
+// Cheap evasive creatures get in, then ninjutsu swaps them for a Ninja after blockers: Yuriko, Ingenious Infiltrator
+// and Kaito. List: Kahn_Sado, 3-1 at Mont Weekly Legacy, 23 Jul 2026 (two Archnemesis swapped for Daze).
+TK({name:'Servo',type:'Token Artifact Creature — Servo',colors:[],pt:[1,1],text:''});
+TK({name:'Thopter',type:'Token Artifact Creature — Thopter',colors:[],pt:[1,1],kw:['flying'],text:'Flying'});
+TK({name:'Construct (4/4)',type:'Token Artifact Creature — Construct',colors:[],pt:[4,4],text:''});
+D({name:'Changeling Outcast',cost:'{B}',type:'Creature — Shapeshifter',pt:[1,1],changeling:1,kw:['cantblock','unblockable'],
+  text:'Changeling (This card is every creature type.)\nChangeling Outcast can\'t block and can\'t be blocked.'});
+D({name:'Ornithopter',cost:'{0}',type:'Artifact Creature — Thopter',pt:[0,2],kw:['flying'],text:'Flying'});
+D({name:'Ingenious Infiltrator',cost:'{2}{U}{B}',type:'Creature — Vedalken Ninja',pt:[2,3],ninjutsu:'{U}{B}',
+  text:'Ninjutsu {U}{B}\nWhenever a Ninja you control deals combat damage to a player, draw a card.',
+  onNinjaHit:(w,a)=>trig(w.ctl,w,'Draw a card',async()=>draw(w.ctl,1))});
+D({name:'Yuriko, the Tiger\'s Shadow',cost:'{1}{U}{B}',type:'Legendary Creature — Human Ninja',pt:[1,3],ninjutsu:'{U}{B}',
+  text:'Commander ninjutsu {U}{B}\nWhenever a Ninja you control deals combat damage to a player, reveal the top card of your library and put that card into your hand. Each opponent loses life equal to that card\'s mana value.',
+  onNinjaHit:(w,a)=>trig(w.ctl,w,'Reveal the top card; your opponent loses life equal to its mana value',async()=>{const pl=P(w.ctl);const c=pl.lib.shift();if(!c)return;pl.hand.push(c);
+    const mv=DEF(c).mv||0;log(`${who(w.ctl)} reveal${vs(w.ctl,'s')} ${cn(c)} (mana value ${mv})`);if(mv>0)loseLife(1-w.ctl,mv);})});
+const servoOf=p=>G.bf.filter(x=>x.ctl===p&&NM(x)==='Servo');
+const thopterOf=(p,q)=>G.bf.filter(x=>x.ctl===p&&x!==q&&isCreature(x)&&hasSub(x,'Thopter')).sort((a,b)=>(b.token?1:0)-(a.token?1:0));
+D({name:'Retrofitter Foundry',cost:'{1}',type:'Artifact',
+  text:'{3}: Untap Retrofitter Foundry.\n{2}, {T}: Create a 1/1 colorless Servo artifact creature token.\n{1}, {T}, Sacrifice a Servo: Create a 1/1 colorless Thopter artifact creature token with flying.\n{T}, Sacrifice a Thopter: Create a 4/4 colorless Construct artifact creature token.',
+  abilities:[
+    {label:'Untap Retrofitter Foundry',cost:{mana:'{3}'},ok:q=>q.tapped,effect:async it=>{it.source.tapped=false;},ai:()=>false},
+    {label:'Create a 1/1 Servo',cost:{mana:'{2}',tap:1},effect:async it=>makeToken(it.controller,'Servo',1)},
+    {label:'Sacrifice a Servo: create a 1/1 flying Thopter',cost:{mana:'{1}',tap:1},ok:q=>servoOf(q.ctl).length>0,preCost:async(p,q)=>servoOf(p)[0]||null,effect:async it=>makeToken(it.controller,'Thopter',1)},
+    {label:'Sacrifice a Thopter: create a 4/4 Construct',cost:{tap:1},ok:q=>thopterOf(q.ctl,q).length>0,preCost:async(p,q)=>thopterOf(p,q)[0]||null,effect:async it=>makeToken(it.controller,'Construct (4/4)',1)}]});
+PRESETS.push({id:'ninjas',name:'UB Ninjas',source:'Kahn_Sado — 3-1, Mont Weekly Legacy, 23 Jul 2026 (mtggoldfish)',
+  cards:[['Island',2],['Otawara, Soaring City',2],['Polluted Delta',4],['Scalding Tarn',2],['Swamp',3],['Undercity Sewers',1],['Underground Sea',2],['Wasteland',3],
+    ['Baleful Strix',1],['Changeling Outcast',2],['Ingenious Infiltrator',2],['Orcish Bowmasters',3],['Ornithopter',4],['Tamiyo, Inquisitive Student',3],['Yuriko, the Tiger\'s Shadow',2],
+    ['Brainstorm',4],['Fatal Push',3],['Force of Negation',2],['Force of Will',4],['Sheoldred\'s Edict',1],['Daze',2],['Ponder',3],['Retrofitter Foundry',2],['Kaito, Bane of Nightmares',3]],
+  side:[['Barrowgoyf',2],['Flusterstorm',2],['Thoughtseize',3],['Back to Basics',2],['Leyline of the Void',4],['Null Rod',2]]});
+
 // ===================== AI (pilots Eldrazi Aggro; generic fallbacks for everything else) =====================
 const CARD_VALUE={'Show and Tell':10,'Sneak Attack':9.5,'Omniscience':9,'Force of Will':8.5,'Emrakul, the Aeons Torn':8,'Atraxa, Grand Unifier':8,'Raph & Mikey, Troublemakers':7,'Force of Negation':7.5,
   'Thought-Knot Seer':7,'Reality Smasher':7,'Chalice of the Void':6.5,'Kozilek\'s Command':6,'Brainstorm':6,'Stock Up':5.5,'Ponder':5,'Spell Pierce':5,'Flusterstorm':5,'Daze':5,'Lightning Bolt':5,'Swords to Plowshares':5.5,'Thoughtseize':5,'Prismari Charm':4.5,
@@ -4814,6 +4847,32 @@ function heldCounterCost(p){const cs=P(p).hand.filter(c=>{const d=DEF(c);return 
       if(await castSpell(p,c,{mode:'normal',targets,x:0}).catch(()=>false))return true;}}}catch(e){console.error('proactive',e);}
   return r;};}
 
+// ===================== Ninjutsu =====================
+// After blockers: if a cheap creature got through, swap it for the best Ninja in hand.
+// When a Ninja is in hand, evasive creatures attack even if they'd deal little damage themselves.
+const NINJA_PREF=['Yuriko, the Tiger\'s Shadow','Ingenious Infiltrator','Kaito, Bane of Nightmares'];
+function ninjasInHand(p){const pl=P(p);return pl.hand.filter(c=>DEF(c).ninjutsu&&solve(p,parseCost(DEF(c).ninjutsu),{kind:'ability'}));}
+function ninjaRank(c){const k=NINJA_PREF.indexOf(c.name);return k<0?9:k;}
+{const _pri=aiPriority;aiPriority=async function(p){
+  try{if(lvl(p)>=1&&G.active===p&&['blockers','damage'].includes(G.step)&&!G.stack.length&&!G.players[p].human){
+    const unb=G.bf.filter(q=>q.ctl===p&&q.attacking&&!q.blocked);const ninjas=ninjasInHand(p).filter(c=>!(DEF(c).types.includes('Legendary')&&G.bf.some(q=>q.ctl===p&&NM(q)===c.name)));
+    if(unb.length&&ninjas.length){ninjas.sort((a,b)=>ninjaRank(a)-ninjaRank(b));const nj=ninjas[0];
+      const back=unb.slice().sort((a,b)=>(permValue(a)+power(a)*.6+(a.token?-2:0))-(permValue(b)+power(b)*.6+(b.token?-2:0)))[0];
+      const gain=((DEF(nj).pt||[0])[0]||0)+(DEF(nj).onNinjaHit?2.5:0)+(nj.name==='Kaito, Bane of Nightmares'?2:0);
+      if(back&&!hasSub(back,'Ninja')&&gain>power(back)+0.5){if(await handAction(p,nj,'ninjutsu',{back}))return true;}}}}catch(e){console.warn('ninjutsu',e);}
+  return _pri(p);};}
+{const _atk=aiAttack;aiAttack=function(p,cands){const out=_atk(p,cands);try{if(lvl(p)<1||!ninjasInHand(p).length)return out;const set=new Set(out);const foe=1-p;
+    const foeFly=G.bf.some(q=>q.ctl===foe&&isCreature(q)&&!q.tapped&&(hasKw(q,'flying')||hasKw(q,'reach')));
+    for(const a of cands){if(set.has(a.id))continue;if(hasKw(a,'unblockable')||(hasKw(a,'flying')&&!foeFly))set.add(a.id);}
+    return [...set];}catch(e){return out;}};}
+// Don't hard-cast a Ninja before combat when an evasive creature could carry it in with ninjutsu instead.
+{const _cs=castSpell;castSpell=async function(p,c,plan){
+  try{if(c&&!SIMDEPTH&&G&&!G.players[p].human&&lvl(p)>=1&&DEF(c).ninjutsu&&G.active===p&&G.step==='main1'){
+    const foe=1-p;const foeFly=G.bf.some(q=>q.ctl===foe&&isCreature(q)&&!q.tapped&&(hasKw(q,'flying')||hasKw(q,'reach')));
+    const carrier=G.bf.some(q=>q.ctl===p&&isCreature(q)&&!q.tapped&&canAttack(q)&&(hasKw(q,'unblockable')||(hasKw(q,'flying')&&!foeFly)));
+    if(carrier)return false;}}catch(e){}
+  return _cs.apply(this,arguments);};}
+
 // ===================== Counter policy: is this spell worth a Force of Will? =====================
 // Every card the decks play, rated three ways:
 //   ALWAYS  — a must-counter: it wins the game, locks you out, or breaks parity on its own.
@@ -4871,6 +4930,7 @@ const CP_LET={
   'Dragon\'s Rage Channeler':'A one-drop threat.','Nethergoyf':'A one-drop threat.','Moonshadow':'A one-drop threat.','Ocelot Pride':'A one-drop.',
   'Guide of Souls':'A one-drop.','Mockingbird':'A small creature.','Wirewood Symbiote':'A one-drop.','Quirion Ranger':'A one-drop.',
   'Birds of Paradise':'A mana creature.','Ignoble Hierarch':'A mana creature.','Noxious Revival':'Small graveyard trick.',
+  'Ornithopter':'A 0/2 flier — answer it on the board.','Changeling Outcast':'A one-drop — answer it on the board.','Retrofitter Foundry':'A one-mana artifact — not worth two cards.',
   'Mox Pearl':'Vintage Mox — Mental Misstep it, don\'t Force it.','Mox Sapphire':'Vintage Mox.','Mox Jet':'Vintage Mox.','Mox Ruby':'Vintage Mox.','Mox Emerald':'Vintage Mox.',
   'Mox Opal':'Artifact mana.','Mana Vault':'One burst of mana.','Manifold Key':'Small artifact — unless they have Time Vault.','Voltaic Key':'Small artifact — unless they have Time Vault.',
   'Sensei\'s Divining Top':'Card selection.','Vexing Bauble':'Small artifact.','Soul-Guide Lantern':'Small hate artifact.','Pithing Needle':'Small hate artifact.',
@@ -4967,6 +5027,8 @@ const CP_DEPENDS={
   'Glaring Fleshraker':{why:'Grows their board every turn in Eldrazi decks — answer it early.',f:(it,p)=>danger(p,2)>=2?7.6:6},
   'Loki, God of Mischief':{why:'Part of the Cephalid combo — counter it if the combo is close.',f:()=>6.5},
   'Snapcaster Mage':{why:'Rebuys a spell — usually let it go.',f:()=>5.5},
+  'Ingenious Infiltrator':{why:'Usually comes in with ninjutsu, which can\'t be countered — hard-cast, it\'s a card-draw engine.',f:()=>6},
+  'Yuriko, the Tiger\'s Shadow':{why:'Hard-cast Yuriko is a card and damage engine — counter it if you can\'t block or kill it.',f:()=>6.5},
   'Sol Ring':{why:'Counter it on turn one or two — fast mana.',f:()=>G.turnNo<=4?7.6:4},'Mana Crypt':{why:'Counter it on turn one or two.',f:()=>G.turnNo<=4?7.6:4},
   'Black Lotus':{why:'Counter the spell it pays for.',f:()=>5},'Grim Monolith':{why:'Counter it early in artifact ramp.',f:()=>6},
 };
@@ -5032,7 +5094,7 @@ const SIDES={
  hogaak19:[['Thoughtseize',3],['Fatal Push',2],['Snuff Out',1],['Pithing Needle',2],['Collector Ouphe',2],['Force of Negation',2],['Spell Pierce',2],['Dauthi Voidwalker',1]]};
 for(const p of PRESETS)if(!p.side)p.side=SIDES[p.id]||[];
 // decks the computer can pilot, and the pool a random opponent is drawn from
-const AI_CHOICES=[...AI_DECKS,...['elves','cephalid','boros','stompy','dnt','urtempo','lands','aluren','welder','forge','storm','post','affinity','mardu','initiative','oops','painter','cradle','dragon'].filter(id=>!AI_DECKS.includes(id))];
+const AI_CHOICES=[...AI_DECKS,...['ninjas','elves','cephalid','boros','stompy','dnt','urtempo','lands','aluren','welder','forge','storm','post','affinity','mardu','initiative','oops','painter','cradle','dragon'].filter(id=>!AI_DECKS.includes(id))];
 // --- computer sideboarding: bring in cards that answer what the human deck does, take out what is weak against it ---
 function deckTraits(cards){const has=n=>cards.some(c=>c[0]===n);const cnt=f=>cards.reduce((a,[n,k])=>a+(DB[n]&&f(DB[n],n)?k:0),0);
   return{blue:cnt(d=>d.colors.includes('U'))>=12,creatures:cnt(d=>d.types.includes('Creature')),
@@ -5173,7 +5235,7 @@ HOOKS.render=()=>{if(!rq){rq=requestAnimationFrame(()=>{rq=0;render();});}};let 
 HOOKS.logged=()=>{};
 function zoneBtn(i,z,label){const n=P(i)[z].length;return `<button class="zone" data-zone="${i}:${z}" ${n?'':'disabled'}><span>${label}</span><b>${n}</b></button>`;}
 function poolHTML(i){const pl=P(i).pool;if(!pl.length)return'';return `<span class="pool" title="Mana pool">${pl.map(u=>`<i class="pip p-${u.sym}${u.restrict?' r':''}" title="${u.restrict?'Restricted mana from '+esc(u.src||''):'From '+esc(u.src||'')}">${u.sym}</i>`).join('')}</span>`;}
-const SIG={sns:'Emrakul, the Aeons Torn',eldrazi:'Thought-Knot Seer',doomsday:'Doomsday',hogaak:'Hogaak, Arisen Necropolis',reanimator:'Archon of Cruelty',dimir:'Murktide Regent',beans:'Up the Beanstalk',uwc:'Teferi, Time Raveler',elves:'Craterhoof Behemoth',cephalid:'Cephalid Illusionist',hogaak19:'Vengevine',boros:'Ocelot Pride',stompy:'Fable of the Mirror-Breaker',dnt:'Stoneforge Mystic',urtempo:'Dragon\'s Rage Channeler',lands:'Dark Depths',aluren:'Aluren',welder:'Goblin Welder',forge:'Mystic Forge',storm:'Tendrils of Agony',post:'Karn, the Great Creator',affinity:'Deep Space 9',mardu:'Ajani, Nacatl Pariah',initiative:'Seasoned Dungeoneer',oops:'Balustrade Spy',painter:'Painter\'s Servant',cradle:'Gaea\'s Cradle',dragon:'Broadside Bombardiers',vmud:'Mishra\'s Workshop',vhate:'Archon of Emeria',vbazaar:'Bazaar of Baghdad',vbug:'Psychic Frog',vblack:'Dark Ritual',veldrazi:'Thought-Knot Seer',vesper:'Ancestral Recall',vgrixis:'Time Walk',voath:'Oath of Druids',voutcome:'Paradoxical Outcome',vjewel:'Coveted Jewel',vbreach:'Underworld Breach',vdredge:'Ichorid',vdoom:'Doomsday',vstorm:'Black Lotus',vspy:'Balustrade Spy'};
+const SIG={ninjas:'Yuriko, the Tiger\'s Shadow',sns:'Emrakul, the Aeons Torn',eldrazi:'Thought-Knot Seer',doomsday:'Doomsday',hogaak:'Hogaak, Arisen Necropolis',reanimator:'Archon of Cruelty',dimir:'Murktide Regent',beans:'Up the Beanstalk',uwc:'Teferi, Time Raveler',elves:'Craterhoof Behemoth',cephalid:'Cephalid Illusionist',hogaak19:'Vengevine',boros:'Ocelot Pride',stompy:'Fable of the Mirror-Breaker',dnt:'Stoneforge Mystic',urtempo:'Dragon\'s Rage Channeler',lands:'Dark Depths',aluren:'Aluren',welder:'Goblin Welder',forge:'Mystic Forge',storm:'Tendrils of Agony',post:'Karn, the Great Creator',affinity:'Deep Space 9',mardu:'Ajani, Nacatl Pariah',initiative:'Seasoned Dungeoneer',oops:'Balustrade Spy',painter:'Painter\'s Servant',cradle:'Gaea\'s Cradle',dragon:'Broadside Bombardiers',vmud:'Mishra\'s Workshop',vhate:'Archon of Emeria',vbazaar:'Bazaar of Baghdad',vbug:'Psychic Frog',vblack:'Dark Ritual',veldrazi:'Thought-Knot Seer',vesper:'Ancestral Recall',vgrixis:'Time Walk',voath:'Oath of Druids',voutcome:'Paradoxical Outcome',vjewel:'Coveted Jewel',vbreach:'Underworld Breach',vdredge:'Ichorid',vdoom:'Doomsday',vstorm:'Black Lotus',vspy:'Balustrade Spy'};
 function sigOf(d){if(SIG[d.id])return SIG[d.id];const nl=d.cards.map(c=>c[0]).filter(n=>DB[n]&&!DB[n].types.includes('Land'));
   const score=n=>{const x=DB[n];return(x.supers.includes('Legendary')?20:0)+(x.types.includes('Creature')||x.types.includes('Planeswalker')?10:0)+((x.cost||'').match(/\{/g)||[]).length;};
   return nl.sort((a,b)=>score(b)-score(a))[0]||'Force of Will';}
@@ -5499,7 +5561,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('#fmtBtn');const 
 // ---- main page ----
 const ARCH={sns:['Combo','Show and Tell or Sneak Attack an Emrakul or Atraxa onto the table on turn two.'],eldrazi:['Aggro','Fast colorless threats off Ancient Tomb and Eldrazi Temple, backed by Chalice.'],
  doomsday:['Combo','Stack a five-card pile with Doomsday, then dig to Thassa\'s Oracle.'],hogaak:['Graveyard','Fill the graveyard and convoke out a turn-two Hogaak.'],reanimator:['Combo','Entomb or discard a fatty, then Reanimate it on turn one or two.'],
- dimir:['Tempo','Cheap threats, Force of Will and Daze; Murktide Regent closes it out.'],beans:['Midrange','Four-color value: Up the Beanstalk, Uro and free spells.'],uwc:['Control','Counter everything, sweep the board, win with planeswalkers.'],
+ dimir:['Tempo','Cheap threats, Force of Will and Daze; Murktide Regent closes it out.'],ninjas:['Tempo','Evasive one-drops sneak in, then ninjutsu swaps them for Yuriko, Infiltrator or Kaito.'],beans:['Midrange','Four-color value: Up the Beanstalk, Uro and free spells.'],uwc:['Control','Counter everything, sweep the board, win with planeswalkers.'],
  elves:['Combo','Mana elves into Natural Order or Craterhoof Behemoth for a single huge turn.'],cephalid:['Combo','Cephalid Illusionist plus Nomads en-Kor mills the whole library, then Thassa\'s Oracle.'],hogaak19:['Graveyard','The 2019 Bridgevine list that got Hogaak banned.'],
  boros:['Aggro','Hasty red-white creatures and burn; races everything.'],stompy:['Prison','Blood Moon, Chalice and big red threats off fast mana.'],dnt:['Aggro','Thalia, Stoneforge and Wasteland: taxing creatures with Yorion.'],
  urtempo:['Tempo','Delver, Murktide, Lightning Bolt and countermagic.'],lands:['Control','Dark Depths, Thespian\'s Stage and Wasteland lock from a deck of lands.'],aluren:['Combo','Aluren loops Acererak for the win; Show and Tell as backup.'],
@@ -6190,6 +6252,11 @@ dimir:{plan:'Cheap threats backed by Force of Will, Daze and removal. Trade one-
   lines:['Turn 1: Moonshadow or Nethergoyf; hold Daze up on turn two.','Kill their first threat with Fatal Push; counter their bomb with Force of Will.',
     'Brainstorm at the end of their turn, then fetch to shuffle.'],
   tips:['Don\'t Force cantrips.','Bowmasters at instant speed punishes their draw spells.']},
+ninjas:{plan:'Attack with cheap evasive creatures (Ornithopter, Changeling Outcast, Tamiyo), then after blockers use ninjutsu to swap one for Yuriko, Ingenious Infiltrator or Kaito. Every Ninja hit draws cards or drains life; Force of Will and Daze protect the tempo.',
+  mull:'Keep two lands with a one-drop carrier (Ornithopter or Changeling Outcast) and a Ninja, or a carrier plus Force of Will. Hold {U}{B} open on your attack turns.',
+  lines:['Turn 1: Ornithopter or Changeling Outcast (Ornithopter is free, so add a one-drop too).','Turn 2: attack with the carrier; after no blocks, ninjutsu Yuriko for {U}{B} — reveal the top card and drain for its mana value.',
+    'Keep the evasive carrier coming back: ninjutsu returns it to your hand, so replay it and repeat.','Retrofitter Foundry turns spare mana into flying Thopters to carry more Ninjas — or a 4/4 Construct late.'],
+  tips:['Don\'t hard-cast your Ninjas before combat if a carrier can sneak them in.','Kaito comes in with ninjutsu too, then stays as a planeswalker.','Yuriko reveals are random — Kaito or Force of Will hits for 4–5.']},
 beans:{plan:'Up the Beanstalk draws cards off free spells; Murktide Regent and Quantum Riddler close the game.',
   mull:'Two lands, a cantrip, and interaction or Beanstalk.',
   lines:['Turn 2: Up the Beanstalk, then cast Force of Will, Leyline Binding or Murktide for extra draws.','Leyline Binding with domain lands costs one mana.'],
@@ -6369,8 +6436,10 @@ const AV_LINES={smug:['Denied.','Your spell unravels.','Not in my presence.','I 
 .avname{position:absolute;left:50%;bottom:calc(var(--hud)*-.16);top:auto;transform:translateX(-50%);z-index:3;white-space:nowrap;font:400 calc(var(--hud)*.15)/1 "Marcellus SC",Cinzel,Georgia,serif;letter-spacing:.06em;color:#f6e6bd;
   background:linear-gradient(180deg,#5a3d16,#2b1c0a);border:1px solid #d6b062;border-radius:3px;padding:5px 12px;box-shadow:0 0 0 1px #000,0 4px 10px rgba(0,0,0,.6);
   clip-path:polygon(0 0,100% 0,96% 50%,100% 100%,0 100%,4% 50%)}
-.avpic{position:absolute;inset:-8%;background-size:cover;background-position:50% 22%;transform:scale(1.18);animation:avdrift 22s ease-in-out infinite alternate;will-change:transform}
-@keyframes avdrift{0%{transform:scale(1.18) translate(0,0)}50%{transform:scale(1.26) translate(-2%,1.5%)}100%{transform:scale(1.2) translate(2%,-1%)}}
+.avpic{position:absolute;inset:0;background-repeat:no-repeat;background-size:auto calc(var(--fz,2.1) * 100%);background-position:var(--fx,50%) var(--fy,18%);animation:avdrift 24s ease-in-out infinite alternate;will-change:transform}
+@keyframes avdrift{0%{transform:scale(1) translate(0,0)}50%{transform:scale(1.04) translate(-1%,.8%)}100%{transform:scale(1.02) translate(1%,-.6%)}}
+body.avadjust .avatar{cursor:grab;outline:2px dashed #ffe08a;outline-offset:6px}body.avadjust .avatar:active{cursor:grabbing}body.avadjust .avpic{animation:none}
+#avAdjBar{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:120;display:flex;gap:12px;align-items:center;padding:10px 14px;border-radius:10px;background:#1a130d;border:1px solid #c9a050;color:#f2dfae;font:400 15px/1.2 'Crimson Text',Georgia,serif;box-shadow:0 10px 30px rgba(0,0,0,.6)}#avAdjBar[hidden]{display:none}#avAdjBar button{font:400 14px/1 'Marcellus SC',Cinzel,Georgia,serif;letter-spacing:.08em;padding:8px 14px;border-radius:7px;border:1px solid #c9a050;background:linear-gradient(180deg,#f1d48e,#c29143);color:#26180a;cursor:pointer}
 .avshade{position:absolute;inset:0;border-radius:inherit;background:radial-gradient(circle at 50% 38%,transparent 52%,rgba(0,0,0,.55) 100%);pointer-events:none}
 .avaura{position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;background:radial-gradient(circle at 50% 50%,transparent 40%,var(--avacc) 100%)}
 .avring{position:absolute;inset:-14px;border-radius:50%;pointer-events:none;opacity:0;border:1.5px dashed var(--avacc);box-shadow:0 0 10px var(--avacc)}
@@ -6418,7 +6487,11 @@ function avEnsure(){if(!G||G.sim)return false;if(AV.g!==G){AV.g=G;AVSEED=(G.seed
   for(const s of AV.spec){const im=new Image();im.onerror=()=>{s.fail=true;try{render();}catch(e){}};im.src=s.url;}preloadDeckArt(G);}return true;}
 function avMoodNow(i){const m=AV.mood[i];if(m&&(m.dur===Infinity||performance.now()-m.t0<m.dur))return m;
   if(G&&!G.over&&G.priority===i&&!G.players[i].human&&!G.stack.length)return{m:'think',t0:0};return null;}
-function avInner(i){const s=AV.spec[i];const pic=s.fail?avCrest(s):`<span class="avpic" style="background-image:url('${s.url.replace(/'/g,'%27')}')"></span>`;
+// where each painting's face is (x%, y%, zoom). Defaults look at the upper middle; Menu → Adjust portraits saves your own.
+const AV_FOCUS={'Liliana of the Veil':[50,22,2.2],'Jace, the Mind Sculptor':[52,24,2.3],'Karn Liberated':[50,16,2],'Elspeth, Sun\'s Champion':[50,18,2.2],'Griselbrand':[50,14,1.9],
+  'Ugin, the Spirit Dragon':[40,20,1.7],'Emrakul, the Aeons Torn':[50,30,1.5],'Kozilek, Butcher of Truth':[50,26,1.6],'Ulamog, the Infinite Gyre':[50,26,1.6],'Polukranos, World Eater':[50,20,1.7]};
+function avFocusOf(name){let f=null;try{f=JSON.parse(localStorage.getItem('ld_avfocus')||'{}')[name];}catch(e){}return f||AV_FOCUS[name]||[50,18,2.1];}
+function avInner(i){const s=AV.spec[i];const f=avFocusOf(s.name);const pic=s.fail?avCrest(s):`<span class="avpic" data-name="${esc(s.name)}" style="background-image:url('${s.url.replace(/'/g,'%27')}');--fx:${f[0]}%;--fy:${f[1]}%;--fz:${f[2]}"></span>`;
   return `${pic}<span class="avaura"></span><span class="avshade"></span>`;}
 function avSet(i,m,dur,line,quiet){if(!avEnsure())return;AV.mood[i]={m,t0:performance.now(),dur:dur||1500};
   if(line){const arr=AV_LINES[line]||[line];AV.emote[i]={text:pickR(arr),t0:performance.now()};}
@@ -6446,6 +6519,31 @@ function avTrack(i){const L=P(i).life,d=L-AV.life[i];AV.life[i]=L;
 // counterspells
 {const _k=counterItem;counterItem=function(it,by,o){const was=G.stack.includes(it);const r=_k.apply(this,arguments);
   try{if(was&&AV.g&&G===AV.g&&!G.sim&&it&&it.controller!=null&&!G.stack.includes(it)){const c=it.controller;avSet(c,'angry',1800,'angry');avSet(1-c,'smug',1800,'smug');}}catch(e){}return r;};}
+
+// ---- Adjust portraits: drag to move, scroll or pinch to zoom; saved per character ----
+(function(){const bar=document.createElement('div');bar.id='avAdjBar';bar.hidden=true;bar.innerHTML='<span>Drag a portrait to show the face. Scroll or pinch to zoom.</span><button type="button" id="avAdjReset">Reset</button><button type="button" id="avAdjDone">Done</button>';
+  document.body.appendChild(bar);
+  const save=(name,f)=>{try{const m=JSON.parse(localStorage.getItem('ld_avfocus')||'{}');if(f)m[name]=f;else delete m[name];localStorage.setItem('ld_avfocus',JSON.stringify(m));}catch(e){}};
+  const on=()=>document.body.classList.contains('avadjust');
+  const setMode=v=>{document.body.classList.toggle('avadjust',v);bar.hidden=!v;};
+  document.addEventListener('click',e=>{if(e.target.closest('#avAdjBtn')){try{closeMenu();}catch(x){}setMode(true);}
+    if(e.target.closest('#avAdjDone')){setMode(false);try{render();}catch(x){}}
+    if(e.target.closest('#avAdjReset')){for(const s of AV.spec)if(s)save(s.name,null);try{render();}catch(x){}}
+    if(on()&&e.target.closest('.avatar')){e.stopPropagation();e.preventDefault();}},true);
+  let drag=null;const pts=new Map();
+  document.addEventListener('pointerdown',e=>{if(!on())return;const av=e.target.closest('.avatar');if(!av)return;const pic=av.querySelector('.avpic');if(!pic)return;e.preventDefault();e.stopPropagation();
+    pts.set(e.pointerId,{x:e.clientX,y:e.clientY});const name=pic.dataset.name;const f=avFocusOf(name).slice();const r=av.getBoundingClientRect();
+    drag={pic,name,f,x:e.clientX,y:e.clientY,w:r.width,h:r.height,dist:null};try{av.setPointerCapture(e.pointerId);}catch(x){}},true);
+  document.addEventListener('pointermove',e=>{if(!drag)return;pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(pts.size>=2){const [a,b]=[...pts.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);if(drag.dist)drag.f[2]=Math.max(1,Math.min(4,drag.f[2]*d/drag.dist));drag.dist=d;}
+    else{const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;
+      drag.f[0]=Math.max(0,Math.min(100,drag.f[0]-dx/drag.w*100/drag.f[2]));drag.f[1]=Math.max(0,Math.min(100,drag.f[1]-dy/drag.h*100/drag.f[2]));}
+    drag.pic.style.setProperty('--fx',drag.f[0]+'%');drag.pic.style.setProperty('--fy',drag.f[1]+'%');drag.pic.style.setProperty('--fz',drag.f[2]);},true);
+  const end=e=>{pts.delete(e.pointerId);if(drag&&!pts.size){save(drag.name,drag.f.map(v=>Math.round(v*10)/10));drag=null;}};
+  document.addEventListener('pointerup',end,true);document.addEventListener('pointercancel',end,true);
+  document.addEventListener('wheel',e=>{if(!on())return;const av=e.target.closest('.avatar');const pic=av&&av.querySelector('.avpic');if(!pic)return;e.preventDefault();
+    const f=avFocusOf(pic.dataset.name).slice();f[2]=Math.max(1,Math.min(4,f[2]*(e.deltaY<0?1.08:1/1.08)));pic.style.setProperty('--fz',f[2]);save(pic.dataset.name,f.map(v=>Math.round(v*10)/10));},{passive:false,capture:true});
+})();
 
 // ===================== Battlefields =====================
 // The table takes on the two heroes: the opponent's half shows their colour's realm, yours shows yours, and a
