@@ -4437,6 +4437,136 @@ let _searchOldMain=null;
       if(G!==g)throw new Error('abandoned');if(r!==null)return r;}
     return _pri2(p);};}
 
+// ===================== Defensive awareness =====================
+// The computer used to judge every spell on its own and never asked "am I about to lose?". It would die holding
+// Force of Will, Swords to Plowshares and Solitude. This layer works out how close it is to losing and, the closer
+// that is, the harder it fights: it counters what kills it, removes attackers, and uses discard against combo decks.
+// It applies on Normal and Hard; Casual keeps the old, easier behaviour.
+
+// cards that win the game (or nearly) the moment they resolve
+const BOMBS={'Natural Order':10,'Craterhoof Behemoth':11,'Progenitus':9,'Allosaurus Shepherd':7.5,'Grief':7,'Tendrils of Agony':11,'Grapeshot':8,
+  'Empty the Warrens':9,'Brain Freeze':9,'Doomsday':10,"Thassa's Oracle":10,'Show and Tell':10,'Sneak Attack':9.5,'Omniscience':9.5,'Reanimate':9,
+  'Animate Dead':8.5,'Entomb':7.5,'Exhume':9,'Goryo\'s Vengeance':9,'Necromancy':8.5,'Ad Nauseam':10,'Echo of Eons':9,'Necrodominance':9.5,
+  'Dread Return':8.5,'Living End':9,'Aluren':9,'Painter\'s Servant':8,'Grindstone':7.5,'Mystic Forge':8,'Urza\'s Saga':7,
+  'Underworld Breach':9.5,'Beseech the Mirror':9,'Glimpse of Nature':8,'Cephalid Illusionist':8,'Shuko':6.5,'Hogaak, Arisen Necropolis':9,
+  'Emrakul, the Aeons Torn':10,'Griselbrand':10,'Atraxa, Grand Unifier':9.5,'Archon of Cruelty':9,'Up the Beanstalk':6.5,'Oko, Thief of Crowns':8.5,
+  'Murktide Regent':8,'Reality Smasher':7.5,'Thought-Knot Seer':7.5,'Karn, the Great Creator':8.5,'Wurmcoil Engine':8,'Tinker':10,'Time Vault':10,
+  'Blood Moon':8,'Back to Basics':8,'Trinisphere':8,'Chalice of the Void':7.5,'The One Ring':8.5};
+const COMBO_CARDS=new Set(['Show and Tell','Sneak Attack','Doomsday',"Thassa's Oracle",'Tendrils of Agony','Grapeshot','Ad Nauseam','Natural Order','Craterhoof Behemoth',
+  'Reanimate','Animate Dead','Entomb','Exhume','Painter\'s Servant','Cephalid Illusionist','Aluren','Underworld Breach','Hogaak, Arisen Necropolis','Balustrade Spy',
+  'Echo of Eons','Necrodominance','Beseech the Mirror','Glimpse of Nature','Mystic Forge','Grindstone','Dread Return','Living End','Goryo\'s Vengeance','Tinker','Time Vault']);
+
+// does the opponent play a combo deck? (judged from their whole card pool, like knowing the archetype after game 1)
+function foeIsCombo(p){const f=P(opp(p));if(f._combo!=null)return f._combo;let n=0;
+  for(const z of ['hand','lib','gy','exile'])for(const c of f[z])if(COMBO_CARDS.has(c.name))n++;
+  for(const q of G.bf)if(q.ctl===f.idx&&COMBO_CARDS.has(NM(q)))n++;return f._combo=n>=3;}
+
+// damage the opponent's creatures can push through next turn, after we block with what we have
+function incomingDamage(p,extraPow=0){const foe=opp(p);
+  const atk=G.bf.filter(q=>q.ctl===foe&&isCreature(q)&&power(q)>0&&!hasKw(q,'defender')).sort((a,b)=>power(b)-power(a));
+  const blockers=G.bf.filter(q=>q.ctl===p&&isCreature(q));const used=new Set();let dmg=extraPow;
+  for(const a of atk){const b=blockers.find(b=>!used.has(b.id)&&canBlock(b,a));
+    if(b){used.add(b.id);if(hasKw(a,'trample'))dmg+=Math.max(0,power(a)-tough(b));}else dmg+=power(a);}
+  return dmg;}
+// 0 = safe, 1 = under pressure, 2 = dies in two turns, 3 = dies next turn
+function danger(p,extraPow=0){const life=P(p).life;const dmg=incomingDamage(p,extraPow);
+  let d=0;if(dmg>0){const t=Math.ceil(life/dmg);d=t<=1?3:t<=2?2:t<=3?1:0;}
+  if(life<=5)d=Math.max(d,1);
+  if(foeIsCombo(p)&&P(opp(p)).hand.length>=2&&G.turnNo>=3)d=Math.max(d,1);
+  return d;}
+
+// ---- counterspells: judge the spell by what it does to *us* ----
+{const _tv2=threatValue2;threatValue2=function(it,p){let v=_tv2(it,p);if(lvl(p)<1||(G.noDef&&G.noDef[p])||it.kind!=='spell'||it.uncounterable)return v;const d=SD(it);
+  if(NOT_WORTH.has(d.name))return v;   // cantrips stay cheap unless the old rules said otherwise
+  const name=d.name;if(BOMBS[name])v=Math.max(v,BOMBS[name]);
+  if(name==='Craterhoof Behemoth'&&G.bf.filter(q=>q.ctl===it.controller&&isCreature(q)).length>=3)v=Math.max(v,12);
+  const isCr=d.types.includes('Creature');const pw=isCr?((d.pt||[0])[0]||0):0;
+  if(isCr&&pw>0){const before=danger(p),after=danger(p,pw);
+    if(after>=3)v=Math.max(v,9.5);            // this creature makes the next attack lethal
+    else if(after>=2&&after>before)v=Math.max(v,8);
+    else if(after>before)v+=1.2;}
+  const dz=danger(p);
+  if(dz>=2&&(isCr||/damage|loses? \d+ life|\+\d+\/\+\d+|gets \+/i.test(d.text||'')))v+=1.5;
+  if(foeIsCombo(p)&&!isCr&&d.mv>=2&&!NOT_WORTH.has(name))v+=0.8;   // vs combo, the expensive non-creature spell is usually the engine
+  if(P(p).life<=3)v+=2;                     // nothing left to lose
+  return v;};}
+
+// ---- removal: any spell, or a flash Elemental (Solitude, Fury, Subtlety), that deals with a threat ----
+const ETB_REMOVAL={'Solitude':q=>isCreature(q),'Fury':q=>(isCreature(q)||isPW(q))&&tough(q)-q.dmg<=4,'Subtlety':q=>isCreature(q)||isPW(q),
+  'Skyclave Apparition':q=>!isLand(q)&&!q.token&&DEF(q).mv<=4};
+function removalPlans(p,q,sorcery){const me=P(p);const out=[];const sorc=sorcery&&isSorceryTime(p);
+  for(const c of me.hand){const d=DEF(c);if(!castable(p,c))continue;const instant=d.types.includes('Instant')||d.kw.includes('flash');if(!instant&&!sorc)continue;
+    const ms=costModes(p,c).filter(m=>m.ok&&timingOK(p,c,m.id));if(!ms.length)continue;
+    const etb=ETB_REMOVAL[d.name];
+    if(etb){if(!etb(q)||!canTarget(q,{kind:'spell',card:c,controller:p}))continue;
+      const m=ms.find(m=>m.id==='normal')||ms.find(m=>m.id==='pitch'||m.id==='evoke')||ms[0];
+      const col=d.pitch||'W';const pool=me.hand.filter(x=>x!==c&&DEF(x).colors.includes(col));
+      out.push({c,plan:{mode:m.id,alt:aiWorstCard(p,pool.length?pool:me.hand.filter(x=>x!==c))},cost:m.id==='normal'?1:2});continue;}
+    if(!d.spell||!d.spell.targets||d.spell.modes)continue;
+    let specs;try{specs=d.spell.targets({kind:'spell',card:c,controller:p,x:0});}catch(e){continue;}
+    if(!specs||!specs.length||specs[0].k!=='perm')continue;
+    const txt=d.text||'';if(!/destroy|exile|damage|-\d+\/-\d+|return .* to (its|their) owner|put .* on (the )?(top|bottom)/i.test(txt))continue;
+    if(/you control/i.test(specs[0].label||''))continue;
+    const legal=legalTargets(specs[0],{kind:'spell',card:c,controller:p,x:0});const ref=legal.find(r=>r.id===q.id);if(!ref)continue;
+    if(/damage/i.test(txt)&&!/destroy|exile/i.test(txt)){const mm=txt.match(/deals (\d+) damage/);if(!mm||+mm[1]<tough(q)-q.dmg)continue;}
+    if(c.name==='Fatal Push'&&DEF(q).mv>(G.leftBF&&G.leftBF[p]?4:2))continue;
+    const m=ms.find(m=>m.id==='normal')||ms[0];
+    out.push({c,plan:{mode:m.id,targets:[[ref]],x:0,alt:aiWorstCard(p,me.hand.filter(x=>x!==c))},cost:(PITCH_MODES.has(m.id)?2:1)+d.mv*0.1});}
+  return out.sort((a,b)=>a.cost-b.cost);}
+async function killThreat(p,q,sorcery){for(const o of removalPlans(p,q,sorcery)){if(await castSpell(p,o.c,o.plan).catch(()=>false))return true;}return false;}
+function threatScore(p,q){return permValue(q)+Math.max(0,power(q))*0.8+(isPW(q)?2:0)+(BOMBS[NM(q)]?BOMBS[NM(q)]*0.4:0);}
+function worstThreat(p){return G.bf.filter(q=>q.ctl!==p&&(isCreature(q)||isPW(q)||BOMBS[NM(q)])&&!isLand(q)).sort((a,b)=>threatScore(p,b)-threatScore(p,a))[0];}
+
+// ---- discard: strip the combo player (or anyone with a full grip) ----
+const DISCARD_SPELLS=['Thoughtseize','Inquisition of Kozilek','Duress','Cabal Therapy','Mind Twist','Hymn to Tourach','Unmask'];
+async function aiDiscard(p){const me=P(p),foe=opp(p),fh=P(foe).hand.length;if(!fh)return false;
+  const combo=foeIsCombo(p);if(!(combo||fh>=3||G.turnNo<=6))return false;
+  for(const n of DISCARD_SPELLS){const c=me.hand.find(x=>x.name===n&&castable(p,x));if(!c)continue;
+    if(n==='Thoughtseize'&&me.life<=4)continue;
+    if(n==='Duress'&&!P(foe).hand.some(x=>{const t=DEF(x).types;return !t.includes('Creature')&&!t.includes('Land');})&&!combo)continue;
+    const ms=costModes(p,c).filter(m=>m.ok&&timingOK(p,c,m.id));const m=ms.find(m=>m.id==='normal')||ms[0];if(!m)continue;
+    if(await castSpell(p,c,{mode:m.id,targets:[[{k:'player',i:foe}]],alt:aiWorstCard(p,me.hand.filter(x=>x!==c))}).catch(()=>false))return true;}
+  return false;}
+
+// ---- hook into the computer's turn ----
+{const _pri=aiPriority;aiPriority=async function(p){if(lvl(p)<1||(G.abl&&G.abl.defense)||(G.noDef&&G.noDef[p]))return _pri(p);const g=G;
+  try{
+    // their attack: if it is lethal (or close), remove attackers before blocks
+    if(!G.stack.length&&G.active!==p&&G.step==='attackers'){const atk=G.bf.filter(q=>q.attacking&&q.ctl!==p).sort((a,b)=>power(b)-power(a));
+      let inc=atk.reduce((s,a)=>s+Math.max(0,power(a)),0);const blk=G.bf.filter(q=>q.ctl===p&&isCreature(q)&&!q.tapped).length;
+      const unblocked=atk.slice(blk).reduce((s,a)=>s+Math.max(0,power(a)),0);
+      if(unblocked>=P(p).life||(inc>=P(p).life&&lvl(p)>=2)){
+        for(const a of atk){if(await killThreat(p,a,false))return true;}}}
+    // my main phase, empty stack: discard against combo, kill the thing that's killing me
+    if(!G.stack.length&&isSorceryTime(p)){
+      if(await aiDiscard(p))return true;
+      const t=worstThreat(p);const dz=danger(p);
+      if(t&&(dz>=2||(dz>=1&&threatScore(p,t)>=6)||threatScore(p,t)>=9)){if(await killThreat(p,t,true))return true;}}
+    // their end step: use instant-speed removal while we're under pressure
+    if(!G.stack.length&&G.active!==p&&G.step==='end'){const t=worstThreat(p);if(t&&(danger(p)>=1||threatScore(p,t)>=8)&&await killThreat(p,t,false))return true;}
+  }catch(e){if(G!==g)throw e;console.error('defense',e);}
+  return _pri(p);};}
+
+// ---- attacking: don't swing into a race we lose; keep enough blockers home ----
+{const _atk=aiAttack;aiAttack=function(p,cands){const out=_atk(p,cands);if(true||lvl(p)<1||(G.noDef&&G.noDef[p])||G.noAtk||!out.length)return out;   // switched off: in testing it made no difference
+  try{const foe=opp(p),myLife=P(p).life,foeLife=P(foe).life;
+    const atkSet=new Set(out);const sending=cands.filter(a=>atkSet.has(a.id));
+    const foeBlk=G.bf.filter(q=>q.ctl===foe&&isCreature(q)&&!q.tapped);
+    // our damage this turn (roughly: their blockers stop our biggest attackers)
+    const myDmg=sending.map(a=>Math.max(0,power(a))).sort((a,b)=>b-a).slice(foeBlk.length).reduce((s,x)=>s+x,0);
+    if(myDmg>=foeLife)return out;                                 // lethal: go
+    // their swing back if we attack with these: only creatures that stay home (and vigilance) can block
+    const home=G.bf.filter(q=>q.ctl===p&&isCreature(q)&&(!atkSet.has(q.id)||hasKw(q,'vigilance')));
+    const theirAtk=G.bf.filter(q=>q.ctl===foe&&isCreature(q)&&power(q)>0&&!hasKw(q,'defender')).sort((a,b)=>power(b)-power(a));
+    const back=bl=>{const used=new Set();let d=0;for(const a of theirAtk){const b=bl.find(b=>!used.has(b.id)&&canBlock(b,a));if(b)used.add(b.id);else d+=power(a);}return d;};
+    if(back(home)<myLife)return out;                              // safe to attack
+    // if even keeping everyone home doesn't save us, race all-out
+    if(back(G.bf.filter(q=>q.ctl===p&&isCreature(q)))>=myLife)return cands.filter(a=>power(a)>0).map(a=>a.id);
+    // we'd die on the crack-back: keep the best blockers home until we survive
+    const keep=sending.filter(a=>tough(a)>=1).sort((a,b)=>(tough(b)+power(b))-(tough(a)+power(a)));const res=new Set(out);
+    for(const k of keep){if(back(G.bf.filter(q=>q.ctl===p&&isCreature(q)&&(!res.has(q.id)||hasKw(q,'vigilance'))))<myLife)break;res.delete(k.id);}
+    return [...res];}catch(e){return out;}};}
+
 // ===================== sideboards =====================
 // Built only from implemented cards, in each deck's colours, along the lines of the decks' real sideboards.
 const SIDES={
