@@ -6081,6 +6081,164 @@ body.mob-port #tgtBar .tgtt,body.mob-land #tgtBar .tgtt{font-size:14px}body.mob-
 (function(){let pend=false;const mo=new MutationObserver(()=>{if(!TGT.on||pend)return;pend=true;requestAnimationFrame(()=>{pend=false;mo.disconnect();try{tgtPaint();}finally{watch();}});});
   const watch=()=>{const t=document.getElementById('table');if(t)mo.observe(t,{childList:true,subtree:true});};watch();})();
 
+// ---------- auto-loop: spot a repeating combo and repeat it for the player ----------
+// Records what the human does (cards played, permanents clicked, prompt answers).
+// When the board comes back to a position seen earlier in the same step, and something
+// changed in between (life, library, graveyard, tokens, counters...), the actions in
+// between are a loop. A bar offers to repeat it N times or until it stops working.
+const LOOP={tl:[],snaps:[],key:'',run:false,q:null,abort:'',cand:null,dismissed:'',pickFor:null};
+const loopTok=q=>!!(q.card&&q.card.token);
+function loopSig(){
+  const bf=G.bf.filter(q=>!loopTok(q)).map(q=>NM(q)+'|'+q.ctl+'|'+(q.tapped?1:0)+'|'+(q.attachedTo!=null?1:0)).sort().join(',');
+  return bf;}
+const loopHand=()=>P(ME).hand.map(c=>c.name);
+// every card that was in hand is still there (the loop may draw extra cards)
+function loopHandOK(start,now){const m=new Map();for(const n of now)m.set(n,(m.get(n)||0)+1);for(const n of start){const k=m.get(n)||0;if(!k)return false;m.set(n,k-1);}return true;}
+function loopProg(){const o=[];
+  for(const pl of G.players){for(const k of Object.keys(pl)){const v=pl[k];if(typeof v==='number')o.push(k+v);else if(Array.isArray(v))o.push(k+v.length);}}
+  o.push('t'+G.bf.filter(loopTok).length);
+  o.push('c'+G.bf.map(q=>q.counters?JSON.stringify(q.counters):'').join(''));
+  o.push('s'+(G.storm||0)+'/'+JSON.stringify(G.castN||{}).length);
+  return o.join(';');}
+function loopKey(){return G.turnNo+':'+G.step+':'+G.active;}
+function loopReset(){LOOP.tl=[];LOOP.snaps=[];LOOP.cand=null;}
+function loopRec(e){if(LOOP.run||!G||G.over)return;if(loopKey()!==LOOP.key){loopReset();LOOP.key=loopKey();}
+  LOOP.tl.push(e);if(LOOP.tl.length>200){const cut=LOOP.tl.length-200;LOOP.tl.splice(0,cut);LOOP.snaps=LOOP.snaps.map(s=>Object.assign({},s,{i:s.i-cut})).filter(s=>s.i>=0);}}
+// called whenever the human is back at priority with nothing on the stack
+function loopSnap(){if(LOOP.run||!G||G.over)return;if(loopKey()!==LOOP.key){loopReset();LOOP.key=loopKey();}
+  const i=LOOP.tl.length;const last=LOOP.snaps[LOOP.snaps.length-1];if(last&&last.i===i)LOOP.snaps.pop();
+  const s={i,sig:loopSig(),hand:loopHand(),prog:loopProg()};
+  // newest earlier snapshot with the same board, at least one action between, and some progress
+  let cand=null;
+  for(let k=LOOP.snaps.length-1;k>=0;k--){const o=LOOP.snaps[k];
+    if(o.sig===s.sig&&o.prog!==s.prog&&loopHandOK(o.hand,s.hand)&&LOOP.tl.slice(o.i,i).some(e=>e.t==='act'&&e.k!=='pass')){cand={from:o.i,to:i,seg:LOOP.tl.slice(o.i,i)};break;}}
+  LOOP.snaps.push(s);LOOP.cand=cand;}
+function loopDesc(seg){const acts=seg.filter(e=>e.t==='act'&&e.k!=='pass');
+  const txt=acts.map(e=>e.k==='hand'?(e.v==='cast'?'cast ':e.v==='land'?'play ':'')+e.name:e.name+(e.label?' ('+e.label.replace(/<[^>]*>/g,'').slice(0,40)+')':'')).join(' → ');
+  return txt.length>160?txt.slice(0,157)+'…':txt;}
+
+// ---- recording the player's actions ----
+{const _dh=doHand;doHand=function(c,v){if(G&&G.wait&&!G.busy)loopRec({t:'act',k:'hand',name:c.name,v});return _dh(c,v);};}
+{const _pc=onPermClick;onPermClick=async function(q,pick){
+  const ok=G&&G.wait&&!G.busy&&!(G.ui&&G.ui.mode)&&q.ctl===ME;
+  if(!ok||LOOP.run)return _pc(q,pick);
+  const acts=permActions(q);if(!acts.length)return _pc(q,pick);
+  const e={t:'act',k:'perm',name:NM(q),tok:loopTok(q),label:pick!=null&&acts[pick]?acts[pick].label:acts.length===1?acts[0].label:null};
+  if(pick==null&&acts.length>1)LOOP.pickFor={e,title:NM(q)};
+  const n=LOOP.tl.length;loopRec(e);
+  try{return await _pc(q,pick);}finally{LOOP.pickFor=null;
+    // the picker was cancelled: drop the action again
+    if(e.label==null&&acts.length>1&&LOOP.tl[n]===e)LOOP.tl.splice(n);}};}
+{const _hp=humanPass;humanPass=function(){if(G&&G.wait&&!G.busy&&G.stack.length)loopRec({t:'act',k:'pass'});return _hp();};}
+// the replay must not undo a mana tap by "clicking" a land again
+{const _ut=undoTap;undoTap=function(q){if(LOOP.run)return false;return _ut(q);};}
+
+// ---- recording / answering prompts (inner layer: online play sends whatever this returns) ----
+const loopRefName=v=>{try{if(v&&typeof v==='object'){if(v.k==='perm'){const q=byId(v.id);return q?NM(q)+'|'+(q.ctl===ME?'me':'op'):null;}
+  if(v.k==='player')return 'player|'+(v.i===ME?'me':'op');if(v.k==='stack'){const s=G.stack.find(x=>x.id===v.id);return s?'stack|'+(s.card?s.card.name:s.label||''):null;}
+  if(v.k==='card'){const c=findById(v.id);return c?'card|'+c.name:null;}}}catch(e){}return null;};
+// the next recorded answer of this kind before the next action; none → the player is asked as usual
+function loopNext(kind,title){const q=LOOP.q;if(!q)return null;let first=-1;
+  for(let k=q.pos;k<q.list.length;k++){const e=q.list[k];if(e.t!=='ans')break;if(e.kind!==kind)continue;
+    if(e.title===title||title==null){q.pos=k+1;return e;}if(first<0)first=k;}
+  if(first>=0){q.pos=first+1;return q.list[first];}return null;}
+{const _ch=ui.choose;ui.choose=async function(o){
+  if(LOOP.run&&LOOP.q&&!LOOP.abort){
+    if(LOOP.q.pick&&o.title===LOOP.q.pick.title){const lab=LOOP.q.pick.label;LOOP.q.pick=null;const op=(o.options||[]).find(x=>x.label===lab);if(op)return op.value;LOOP.abort='that ability is not available';return null;}
+    const e=loopNext('choose',o.title||'');
+    if(e){const ops=o.options||[];let op=e.ref&&ops.find(x=>loopRefName(x.value)===e.ref);
+      if(!op)op=ops.find(x=>x.label===e.label&&!e.ref);
+      if(!op&&e.cancel&&o.cancel)return null;
+      if(!op&&e.done)op=ops.find(x=>x.value==='done');
+      if(op)return op.value;}}
+  const r=await _ch.call(this,o);
+  if(!LOOP.run){
+    if(LOOP.pickFor&&o.title===LOOP.pickFor.title){const op=(o.options||[]).find(x=>x.value===r);if(op)LOOP.pickFor.e.label=op.label;LOOP.pickFor=null;return r;}
+    if(G&&!G.over){const op=(o.options||[]).find(x=>x.value===r);
+      loopRec({t:'ans',kind:'choose',title:o.title||'',label:op?op.label:null,ref:loopRefName(r),cancel:r==null,done:r==='done'});}}
+  return r;};}
+{const _cd=ui.cards;ui.cards=async function(o){
+  if(LOOP.run&&LOOP.q&&!LOOP.abort){const e=loopNext('cards',null);
+    if(e){if(e.none&&o.cancel)return null;const pool=(o.cards||[]).slice();const out=[];
+      for(const nm of e.names){const k=pool.findIndex(c=>(c.card?NM(c):c.name)===nm);if(k<0){out.length=0;break;}out.push(pool.splice(k,1)[0]);}
+      if(out.length===e.names.length&&out.length>=(o.min||0)&&(o.max==null||out.length<=o.max))return out;
+}}
+  const r=await _cd.call(this,o);
+  if(!LOOP.run&&G&&!G.over)loopRec(Array.isArray(r)||r==null?{t:'ans',kind:'cards',names:r?r.map(c=>c.card?NM(c):c.name):[],none:!r}:{t:'ans',kind:'other'});
+  return r;};}
+
+// ---- replaying ----
+const loopSleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function loopReady(){const t0=Date.now();
+  for(;;){if(!G||G.over)return false;if(LOOP.abort)return false;
+    if(G.wait&&!G.busy&&G.priority===ME&&!(G.ui&&G.ui.mode)&&!M)return true;
+    if(M||(typeof TGT!=='undefined'&&TGT.on))t0=Date.now();
+    if(Date.now()-t0>15000){LOOP.abort='the game stopped at an unexpected point';return false;}
+    await loopSleep(25);}}
+function loopFindHand(name){return [...P(ME).hand,...P(ME).exile,...P(ME).gy,...P(1-ME).exile].find(c=>c.name===name);}
+async function loopDo(e){
+  if(e.k==='pass'){humanPass();return true;}
+  if(e.k==='hand'){const c=loopFindHand(e.name);if(!c){LOOP.abort=`${e.name} is not available`;return false;}
+    const opts=handOpts(c);if(!opts.some(o=>o.value===e.v)){LOOP.abort=`you can't use ${e.name} that way right now`;return false;}doHand(c,e.v);return true;}
+  if(e.k==='perm'){const qs=G.bf.filter(q=>q.ctl===ME&&NM(q)===e.name&&loopTok(q)===!!e.tok);
+    // prefer one that can do the recorded thing
+    let q=null,idx=null;for(const x of qs){const acts=permActions(x);const k=e.label==null?(acts.length?0:-1):acts.findIndex(a=>a.label===e.label);if(k>=0){q=x;idx=k;break;}}
+    if(!q){LOOP.abort=`${e.name} can't do that right now`;return false;}
+    await onPermClick(q,idx);return true;}
+  return false;}
+async function loopRun(times){const c=LOOP.cand;if(!c||LOOP.run||!G||!G.wait||G.busy)return;
+  const seg=c.seg,startSig=loopSig();let done=0;LOOP.run=true;LOOP.abort='';loopBar();
+  const max=times||500;
+  try{for(;done<max;){
+      if(!await loopReady())break;
+      if(loopSig()!==startSig){LOOP.abort='the board changed';break;}
+      const before=loopProg();LOOP.q={list:seg,pos:0,pick:null};
+      for(let k=0;k<seg.length;k++){const e=seg[k];
+        if(!await loopReady())break;
+        if(e.t==='ans')continue;
+        LOOP.q.pos=k+1;LOOP.q.pick=e.k==='perm'&&e.label!=null?{title:e.name,label:e.label}:null;
+        if(!await loopDo(e))break;
+        await loopSleep(0);}
+      if(LOOP.abort||!G||G.over)break;
+      if(!await loopReady())break;
+      done++;loopBar(done,max);
+      if(loopProg()===before){LOOP.abort='the loop stopped doing anything';break;}
+      if(done%5===0)await loopSleep(16);}
+  }catch(err){console.error(err);LOOP.abort=LOOP.abort||'error: '+err.message;}
+  finally{LOOP.run=false;LOOP.q=null;}
+  const why=G&&G.over?'':LOOP.abort?(times&&done<times||!times?` Stopped because ${LOOP.abort}.`:''):'';
+  if(done)log(`${P(ME).name} repeat${vs(ME,'s')} the loop ${done} time${done===1?'':'s'}`,'me');
+  toast(done?`Repeated the loop ${done} time${done===1?'':'s'}.${why}`:`The loop could not be repeated.${why}`);
+  LOOP.abort='';loopReset();LOOP.key='';loopSnap();HOOKS.render();}
+
+// ---- the bar ----
+function loopBar(n,max){let b=document.getElementById('loopBar');
+  if(!b){b=document.createElement('div');b.id='loopBar';document.body.appendChild(b);
+    b.addEventListener('click',ev=>{const t=ev.target.closest('[data-loop]');if(!t)return;const v=t.dataset.loop;
+      if(v==='x'){LOOP.dismissed=LOOP.cand?LOOP.cand.seg.length+':'+loopSig():'';b.classList.remove('on');return;}
+      if(v==='stop'){LOOP.abort='you stopped it';return;}
+      if(v==='until')loopRun(0);else loopRun(+v);});}
+  if(LOOP.run){b.innerHTML=`<b>Repeating the loop…</b><span class="lp-n">${n||0}${max&&max<500?' / '+max:''}</span><button data-loop="stop">Stop</button>`;b.classList.add('on');return;}
+  const c=LOOP.cand;const show=c&&G&&!G.over&&G.wait&&!G.busy&&G.priority===ME&&!(G.ui&&G.ui.mode)&&!(typeof TGT!=='undefined'&&TGT.on)&&LOOP.dismissed!==c.seg.length+':'+loopSig();
+  if(!show){b.classList.remove('on');return;}
+  const html=`<div class="lp-t"><b>🔁 Loop found</b><span>${loopDesc(c.seg).replace(/</g,'&lt;')}</span></div><div class="lp-b"><button data-loop="5">×5</button><button data-loop="20">×20</button><button data-loop="100">×100</button><button data-loop="until" class="lp-main">Repeat until done</button><button data-loop="x" class="lp-x" title="Dismiss">✕</button></div>`;
+  if(b.dataset.h!==html){b.innerHTML=html;b.dataset.h=html;}b.classList.add('on');}
+{const _r=HOOKS.render;HOOKS.render=function(){const r=_r.apply(this,arguments);
+  try{if(G&&!LOOP.run&&G.wait&&!G.busy&&G.priority===ME&&!G.stack.length&&!(G.ui&&G.ui.mode))loopSnap();loopBar();}catch(e){console.error(e);}return r;};}
+{const st=document.createElement('style');st.textContent=`
+#loopBar{position:fixed;left:50%;bottom:calc(var(--handH,170px) + 14px);transform:translate(-50%,12px);z-index:60;display:none;align-items:center;gap:14px;
+  max-width:min(92vw,820px);padding:10px 14px;border-radius:12px;background:linear-gradient(180deg,#2a2114,#17120b);color:#f3e6c4;
+  border:1px solid #c9a45a;box-shadow:0 10px 30px #0009,0 0 0 1px #0006 inset;font:14px/1.3 'Crimson Text',Georgia,serif;opacity:0;transition:opacity .2s,transform .2s}
+#loopBar.on{display:flex;opacity:1;transform:translate(-50%,0)}
+#loopBar .lp-t{display:flex;flex-direction:column;min-width:0}#loopBar .lp-t b{font-family:'Marcellus SC',Georgia,serif;letter-spacing:.04em;color:#f6d27a}
+#loopBar .lp-t span{opacity:.85;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:420px}
+#loopBar .lp-b{display:flex;gap:6px;flex-shrink:0}
+#loopBar button{font:600 13px system-ui,sans-serif;padding:7px 10px;border-radius:8px;border:1px solid #6b5631;background:#2f2618;color:#f3e6c4;cursor:pointer}
+#loopBar button:hover{background:#3d311f}#loopBar .lp-main{background:linear-gradient(180deg,#f0b54a,#d98b1c);color:#2a1a05;border-color:#f6d27a}
+#loopBar .lp-x{padding:7px 9px;opacity:.7}#loopBar .lp-n{font:600 14px system-ui;color:#f6d27a;min-width:48px;text-align:center}
+@media (max-width:700px){#loopBar{flex-direction:column;align-items:stretch;gap:8px;bottom:calc(var(--handH,120px) + 8px)}#loopBar .lp-t span{max-width:none;white-space:normal}}
+`;document.head.appendChild(st);}
+
 // ===================== Pass and play =====================
 // Two people, one screen. The table is drawn from the point of view of whoever has to act. Whenever the game needs the
 // other player, a cover hides the hands until they take the device and tap "I'm ready".
@@ -6546,9 +6704,9 @@ function avEnsure(){if(!G||G.sim)return false;if(AV.g!==G){AV.g=G;AVSEED=(G.seed
 function avMoodNow(i){const m=AV.mood[i];if(m&&(m.dur===Infinity||performance.now()-m.t0<m.dur))return m;
   if(G&&!G.over&&G.priority===i&&!G.players[i].human&&!G.stack.length)return{m:'think',t0:0};return null;}
 // where each painting's face is (x%, y%, zoom). Defaults look at the upper middle; Menu → Adjust portraits saves your own.
-const AV_FOCUS={'Liliana of the Veil':[50,22,2.2],'Jace, the Mind Sculptor':[52,24,2.3],'Karn Liberated':[50,16,2],'Elspeth, Sun\'s Champion':[50,18,2.2],'Griselbrand':[50,14,1.9],
+const AV_FOCUS={'Liliana of the Veil':[50,22,2.2],'Jace, the Mind Sculptor':[50,30,1.5],'Jace Beleren':[50,26,1.6],'Tamiyo, the Moon Sage':[50,24,1.7],'Teferi, Hero of Dominaria':[50,22,1.7],'Venser, Shaper Savant':[50,24,1.7],'Karn Liberated':[50,16,2],'Elspeth, Sun\'s Champion':[50,18,2.2],'Griselbrand':[50,14,1.9],
   'Ugin, the Spirit Dragon':[40,20,1.7],'Emrakul, the Aeons Torn':[50,30,1.5],'Kozilek, Butcher of Truth':[50,26,1.6],'Ulamog, the Infinite Gyre':[50,26,1.6],'Polukranos, World Eater':[50,20,1.7]};
-function avFocusOf(name){let f=null;try{f=JSON.parse(localStorage.getItem('ld_avfocus')||'{}')[name];}catch(e){}return f||AV_FOCUS[name]||[50,18,2.1];}
+function avFocusOf(name){let f=null;try{f=JSON.parse(localStorage.getItem('ld_avfocus')||'{}')[name];}catch(e){}return f||AV_FOCUS[name]||[50,22,1.7];}
 function avInner(i){const s=AV.spec[i];const f=avFocusOf(s.name);const pic=s.fail?avCrest(s):`<span class="avpic" data-name="${esc(s.name)}" style="background-image:url('${s.url.replace(/'/g,'%27')}');--fx:${f[0]}%;--fy:${f[1]}%;--fz:${f[2]}"></span>`;
   return `${pic}<span class="avaura"></span><span class="avshade"></span>`;}
 function avSet(i,m,dur,line,quiet){if(!avEnsure())return;AV.mood[i]={m,t0:performance.now(),dur:dur||1500};
