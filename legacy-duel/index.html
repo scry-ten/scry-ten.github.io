@@ -3,7 +3,7 @@
 <title>Malfegor Legacy Showdown</title>
 <meta name="claude:search" content="A browser game for playing Magic: The Gathering Legacy against a computer opponent, with a full turn structure, priority passing, the stack and automatic stops when you can respond. Full-screen game table in the style of a digital card client: fanned hand, card-art avatars with life totals, a phase rail across the middle, a card stack on the right and a large action button. Includes eleven meta decks, AI opponents and decklist import that checks every card is supported.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Crimson+Pro:ital,wght@0,400;0,600;1,400&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Crimson+Pro:ital,wght@0,400;0,600;1,400&family=Crimson+Text:ital,wght@0,400;0,600;0,700;1,400&family=Marcellus&family=Marcellus+SC&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 /* VOICE: an arena at night: the board is lit, the chrome recedes, your move glows.
    IDEA: a digital card table: two halves meeting at a lit seam, hand fanned off the bottom edge, opponent's hand peeking from the top.
@@ -41,7 +41,8 @@ button{font:inherit;color:inherit}
 #printReview .pr input{width:46px;padding:6px;font-size:16px}#printReview select{width:100%;font-size:14px;padding:6px;margin-top:4px}
 #printReview .pr b{display:block}#printReview .warn{color:#ffb4a0}#printReview .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 #keyBox input{width:100%;margin:6px 0;font-size:16px;padding:8px}
-</style></head><body>
+</style>
+</head><body>
 <style>
 .top{display:flex;align-items:center;gap:14px;padding:10px max(2vw,14px);border-bottom:1px solid var(--line);background:rgba(6,10,16,.9);flex-wrap:wrap;position:relative;z-index:30}
 .brand{font:800 22px/1 Cinzel,serif;letter-spacing:1px;color:var(--gold);text-shadow:0 0 18px rgba(242,184,75,.35)}
@@ -807,13 +808,98 @@ body.mob-land #banner{font-size:34px}
 </div>
 <div id="fly" aria-hidden="true"></div><div id="zoom" hidden role="dialog" aria-label="Card"></div><div id="vig" aria-hidden="true"></div><div id="post" hidden role="dialog" aria-label="Game result"></div><div id="sbView" hidden role="dialog" aria-label="Sideboarding"></div><div id="preview" aria-hidden="true"></div><div id="banner" aria-live="polite"></div>
 <div id="modal"></div><div id="toast" role="status"></div>
+<style id="homeTheme">
+/* ===================== Home page: card-frame theme =====================
+   Marcellus SC stands in for Beleren (Magic's card-name font), Crimson Text for Plantin (its rules text).
+   Dark leather and parchment, bronze foil, and the five mana colours as accents. */
+:root{--parch:#efe4c8;--parch2:#cdbb94;--bronze:#b88a3e;--bronze2:#e8c77f;--bronze3:#7a531c;--leather:#120d09;--frame:#1d1610;--edge:#6b5230;
+  --mW:#f4ecd0;--mU:#3e86c9;--mB:#4a3d46;--mR:#cf4a30;--mG:#3f8f55;--title:"Marcellus SC","Marcellus",Cinzel,Cardo,Georgia,serif;--prose:"Crimson Text","Crimson Pro",Cardo,Georgia,serif}
+body:not(.ingame){background:
+  radial-gradient(1100px 480px at 50% -140px,rgba(232,199,127,.17),transparent 70%),
+  radial-gradient(800px 600px at -10% 110%,rgba(62,134,201,.09),transparent 60%),
+  radial-gradient(800px 600px at 110% 110%,rgba(207,74,48,.09),transparent 60%),
+  repeating-linear-gradient(135deg,rgba(255,240,210,.014) 0 2px,transparent 2px 7px),var(--leather)}
+.top .brand{font:400 23px/1 var(--title);letter-spacing:.06em;background:linear-gradient(180deg,#f7e2a8,#d0a04c 55%,#94672a);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 1px 0 rgba(0,0,0,.6))}
+.top .brand b{font-weight:400}
+body:not(.ingame) .top{background:linear-gradient(180deg,#1c150f,#130e0a);border-bottom:1px solid rgba(184,138,62,.35);box-shadow:0 1px 0 rgba(0,0,0,.6)}
+body:not(.ingame) #turnInfo{font:italic 400 17px/1 var(--prose);color:var(--parch2)}
+
+#setup{font-family:var(--prose);color:var(--parch)}
+#setup::before{background:radial-gradient(70% 55% at 15% 0%,rgba(232,199,127,.10),transparent 60%),radial-gradient(60% 50% at 90% 5%,rgba(207,74,48,.08),transparent 60%),transparent}
+body:not(.ingame) #menuBtn{font:400 14px/1 var(--title);letter-spacing:.12em;background:#21180f;border:1px solid var(--edge);color:var(--parch)}
+#setup .lede{font:400 19px/1.45 var(--prose);color:var(--parch2)}
+/* framed panels: dark border, bronze hairline, inner bevel — like a card frame */
+#setup .hero,#setup .card-panel{border-radius:16px;border:1px solid var(--edge);
+  background:linear-gradient(180deg,rgba(255,236,190,.035),transparent 40%),linear-gradient(180deg,#211910,#16100b);
+  box-shadow:inset 0 0 0 5px #100b07,inset 0 0 0 6px rgba(232,199,127,.38),inset 0 2px 30px rgba(0,0,0,.5),0 26px 70px rgba(0,0,0,.55)}
+#setup .hero{padding:clamp(24px,3.2vw,44px)}
+body[data-format=vintage] #setup .hero{background:radial-gradient(90% 120% at 100% 0%,rgba(140,90,200,.16),transparent 60%),linear-gradient(180deg,#211910,#16100b)}
+#setup .kicker{font:400 13px/1 var(--title);letter-spacing:.22em;color:var(--bronze2);margin-bottom:14px}
+#setup h1{font:400 clamp(36px,5vw,64px)/1 var(--title);letter-spacing:.02em;color:var(--parch);text-shadow:0 2px 0 #000,0 0 30px rgba(0,0,0,.6)}
+#setup h1 em,#setup .fmtbtn{background:linear-gradient(180deg,#fbe7b0 0%,#e2b65e 45%,#a87430 75%,#e9c67a 100%);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 2px 0 rgba(0,0,0,.7))}
+#setup .fmtbtn{border-bottom:2px solid rgba(232,199,127,.45)}#setup .fmtbtn .caret{color:var(--bronze2);-webkit-text-fill-color:var(--bronze2)}
+/* the five mana colours under the title */
+#setup .hero-copy h1::after{content:"";display:block;height:16px;width:136px;margin-top:16px;
+  background:radial-gradient(circle at 8px 8px,var(--mW) 0 6px,rgba(0,0,0,.7) 6.5px 7.5px,transparent 8px),radial-gradient(circle at 8px 8px,var(--mU) 0 6px,rgba(0,0,0,.7) 6.5px 7.5px,transparent 8px),
+   radial-gradient(circle at 8px 8px,var(--mB) 0 6px,rgba(0,0,0,.7) 6.5px 7.5px,transparent 8px),radial-gradient(circle at 8px 8px,var(--mR) 0 6px,rgba(0,0,0,.7) 6.5px 7.5px,transparent 8px),
+   radial-gradient(circle at 8px 8px,var(--mG) 0 6px,rgba(0,0,0,.7) 6.5px 7.5px,transparent 8px);
+  background-size:16px 16px;background-repeat:no-repeat;background-position:0 0,30px 0,60px 0,90px 0,120px 0}
+#setup .hero .lede{font:400 20px/1.45 var(--prose);color:var(--parch2);max-width:56ch}
+.fmtmenu{background:#1a130d;border:1px solid var(--edge);box-shadow:inset 0 0 0 1px rgba(232,199,127,.2),0 24px 60px rgba(0,0,0,.7)}
+.fmtmenu button b{font:400 21px/1.1 var(--title)}.fmtmenu button small{font:400 15px/1.3 var(--prose);color:var(--parch2)}
+.fmtmenu button[aria-checked=true]{background:rgba(232,199,127,.12);box-shadow:inset 0 0 0 1px rgba(232,199,127,.45)}.fmtmenu button[aria-checked=true] b{color:var(--bronze2)}
+
+/* the two decks, framed like cards */
+#setup .matchup .side{border-radius:14px;border:1px solid var(--edge);background:#140f0a;box-shadow:inset 0 0 0 4px rgba(0,0,0,.55),inset 0 0 0 5px rgba(232,199,127,.3)}
+#setup .matchup .side:hover{border-color:var(--bronze2);box-shadow:inset 0 0 0 4px rgba(0,0,0,.55),inset 0 0 0 5px rgba(232,199,127,.6),0 18px 40px rgba(0,0,0,.6)}
+#setup .matchup .side.active{border-color:var(--bronze2);box-shadow:0 0 0 2px var(--bronze2),inset 0 0 0 5px rgba(232,199,127,.5)}
+#setup .matchup .side::after{background:linear-gradient(180deg,rgba(18,13,9,.05) 25%,rgba(18,13,9,.95) 90%)}
+#setup .side .hwho{font:400 12px/1 var(--title);letter-spacing:.2em;color:var(--bronze2);opacity:1}
+#setup .side .hnm{font:400 clamp(22px,2.6vw,34px)/1.08 var(--title);color:var(--parch);letter-spacing:.01em}
+#setup .side .meta{font:italic 400 16px/1.2 var(--prose);color:var(--parch2)}
+#setup .side .change{font:400 12px/1 var(--title);letter-spacing:.12em;background:rgba(18,13,9,.75);border:1px solid rgba(232,199,127,.35);color:var(--parch)}
+#setup .side .qbig{font:400 130px/1 var(--title);color:rgba(232,199,127,.8);background:radial-gradient(circle at 50% 45%,#4a3520,#140f0a 72%)}
+#setup .vs span{background:radial-gradient(circle at 35% 28%,#fbe3a4,#c9913a 55%,#6e4714);color:#2a1806;font:400 clamp(17px,1.9vw,23px)/1 var(--title);box-shadow:0 0 0 4px #120d09,0 0 0 5px rgba(232,199,127,.5),0 0 34px rgba(232,170,80,.35)}
+#setup .tag{font:400 11px/1 var(--title);letter-spacing:.12em}
+
+/* choices */
+#setup .lopt-l{font:400 12.5px/1 var(--title);letter-spacing:.2em;color:#bfa676}
+#setup .pick select{font:400 18px/1.2 var(--title);letter-spacing:.02em;color:var(--parch);border-radius:10px;border:1px solid var(--edge);
+  background:#0f0b07 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' viewBox='0 0 14 9'%3E%3Cpath d='M1 1l6 6 6-6' stroke='%23e8c77f' stroke-width='2' fill='none'/%3E%3C/svg%3E") no-repeat right 16px center;box-shadow:inset 0 2px 8px rgba(0,0,0,.6)}
+#setup .pick select:hover{border-color:var(--bronze2)}
+#setup .pick select option,#setup .pick select optgroup{background:#1a130d;color:var(--parch);font-family:var(--prose)}
+#setup .seg{border-radius:10px;background:#0f0b07;border:1px solid var(--edge);box-shadow:inset 0 2px 8px rgba(0,0,0,.6)}
+#setup .seg .mode{color:var(--parch2);border-radius:7px}#setup .seg .mode b{font:400 16px/1.1 var(--title);letter-spacing:.05em}
+#setup .seg .mode:hover{color:var(--parch)}
+#setup .seg .mode.on{background:linear-gradient(180deg,#f1d48e,#c29143 60%,#93652a);color:#26180a;box-shadow:inset 0 1px 0 rgba(255,250,230,.6),0 2px 6px rgba(0,0,0,.5)}
+#setup .btn.prim.playbig{font:400 24px/1 var(--title);letter-spacing:.14em;min-width:190px;padding:18px 34px;border-radius:10px;color:#24170a;border:1px solid #f6dfa6;
+  background:linear-gradient(180deg,#fae6ad 0%,#e0b35c 40%,#b07a32 75%,#d8ad5c 100%);box-shadow:inset 0 0 0 3px rgba(80,50,15,.35),inset 0 1px 0 #fff6d8,0 10px 30px rgba(200,140,50,.3),0 3px 0 #5a3a12}
+#setup .btn.prim.playbig:hover{filter:brightness(1.08);transform:translateY(-1px)}
+#setup .btn.prim.playbig:active{transform:translateY(2px);box-shadow:inset 0 0 0 3px rgba(80,50,15,.35),0 1px 0 #5a3a12}
+#setup .hint{font:italic 400 15px/1.2 var(--prose);color:#a8946e}
+
+/* side panels */
+#setup .card-panel h2{font:400 15px/1 var(--title);letter-spacing:.2em;color:var(--bronze2)}
+#setup .card-panel summary span,#setup .card-panel .small{font:italic 400 16px/1.35 var(--prose);color:var(--parch2)}
+#setup .card-panel,#setup .howto{font:400 17px/1.45 var(--prose);color:var(--parch)}
+#setup .card-panel input,#setup .card-panel textarea{background:#0f0b07;border:1px solid var(--edge);border-radius:8px;color:var(--parch);font:400 17px/1.4 var(--prose)}
+#setup .card-panel .btn:not(.prim){font:400 14px/1 var(--title);letter-spacing:.1em;background:#21180f;border:1px solid var(--edge);color:var(--parch)}
+#setup .recmini,#setup .card-panel b{color:var(--bronze2)}
+@media(max-width:640px){#setup h1{font-size:clamp(30px,9vw,44px)}#setup .btn.prim.playbig{width:100%}}
+</style>
 <script>
 {
 // ===================== MALFEGOR LEGACY SHOWDOWN ENGINE =====================
 // Pure game logic. UI talks to it through HOOKS (render, ui.choose, ui.cards, sleep, toast).
 const HOOKS={render(){},toast(){},sleep:ms=>new Promise(r=>setTimeout(r,ms)),ui:null,logged(){}};
 let UID=1;const uid=()=>UID++;
-function shuffleArr(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+// Randomness: the browser's cryptographic generator (the same source used for encryption keys), buffered for speed.
+// Integers use rejection sampling so no outcome is ever slightly favoured, and shuffles are a full Fisher–Yates pass.
+const RNG=(()=>{const cr=globalThis.crypto;const buf=new Uint32Array(512);let i=512;
+  const u32=cr&&cr.getRandomValues?()=>{if(i>=512){cr.getRandomValues(buf);i=0;}return buf[i++];}:()=>Math.floor(Math.random()*4294967296);
+  const int=n=>{if(n<=1)return 0;const lim=4294967296-(4294967296%n);let x;do{x=u32();}while(x>=lim);return x%n;};
+  return{u32,int,float:()=>u32()/4294967296,pick:a=>a[int(a.length)],coin:()=>u32()>=2147483648};})();
+function shuffleArr(a){for(let i=a.length-1;i>0;i--){const j=RNG.int(i+1);[a[i],a[j]]=[a[j],a[i]];}return a;}
 const COLORS=['W','U','B','R','G'];
 const CTYPES=['Artifact','Battle','Creature','Enchantment','Instant','Kindred','Land','Planeswalker','Sorcery'];
 const ANY=COLORS.map(c=>[c]);
@@ -1093,6 +1179,9 @@ function manaSources(p,ctx,cost,exclude){const need=new Set();for(const c of COL
     if(!useful.length)continue;
     useful.sort((a,b)=>b.units.length-a.units.length);
     out.push({q,choices:useful,pen:sourcePenalty(q)});}
+  // Simian / Elvish Spirit Guide in hand: exile it for mana — counted as a last resort
+  for(const c of P(p).hand){const d=DEF(c);if(!d.ssg||(ctx&&ctx.self===c)||(exclude&&exclude.has('h'+c.id)))continue;const sym=d.ssg===1?'R':d.ssg;const u={sym,restrict:null};if(!unitOK(u,ctx))continue;
+    if(!need.has(sym)&&!(cost.g>0))continue;out.push({q:{id:'h'+c.id,handCard:c,name:c.name},choices:[{ab:-1,units:[u]}],pen:90});}
   return out.sort((a,b)=>a.pen-b.pen);}
 function solve(p,cost,ctx,exclude){const pool=P(p).pool.filter(u=>unitOK(u,ctx));
   if(costTotal(cost)===0)return{acts:[]};
@@ -1112,11 +1201,11 @@ function activateMana(q,abIdx,units,extra){const ab=manaAbs(q)[abIdx];const pl=P
   if(ab.discardHand){for(const c of pl.hand.slice())toZone(c,'gy');log(`${who(q.ctl)} discard${isHuman(q.ctl)?'':'s'} ${isHuman(q.ctl)?'your':'their'} hand`);}
   if(ab.pain){loseLife(q.ctl,ab.pain);log(`${cn(q)} deals ${ab.pain} damage to ${isHuman(q.ctl)?'you':'opponent'}`);}
   if(ab.sac)sacrifice(q);}
-function payMana(p,sol,cost,ctx){for(const a of sol.acts)if(onBF(a.q))activateMana(a.q,a.ab,a.units);
+function payMana(p,sol,cost,ctx){for(const a of sol.acts){if(a.q&&a.q.handCard){const c=a.q.handCard;if(P(p).hand.includes(c)){toZone(c,'exile');P(p).pool.push(...a.units.map(u=>({sym:u.sym,src:c.name})));log(`${who(p)} exile${isHuman(p)?'':'s'} ${cn(c)} for {${a.units[0].sym}}`,isHuman(p)?'me':'op');}continue;}if(onBF(a.q))activateMana(a.q,a.ab,a.units);}
   const pool=P(p).pool;const idx=[];pool.forEach((u,i)=>{if(unitOK(u,ctx))idx.push(i);});
   const sub=idx.map(i=>pool[i]);const used=fit(sub,cost);if(!used)return null;
   const rm=used.map(k=>idx[k]).sort((a,b)=>b-a);const spent=[];for(const i of rm)spent.push(...pool.splice(i,1));return spent;}
-function spellCtx(card){const d=DEF(card);return{kind:'spell',artifact:d.types.includes('Artifact'),creature:d.types.includes('Creature'),colorless:d.colors.length===0,eldrazi:d.subs.includes('Eldrazi'),subs:d.subs,changeling:!!d.changeling};}
+function spellCtx(card){const d=DEF(card);return{self:card,kind:'spell',artifact:d.types.includes('Artifact'),creature:d.types.includes('Creature'),colorless:d.colors.length===0,eldrazi:d.subs.includes('Eldrazi'),subs:d.subs,changeling:!!d.changeling};}
 function abilityCtx(q){return{kind:'ability',colorless:colorless(q),eldrazi:hasSub(q,'Eldrazi'),subs:[]};}
 function manaSymbolsAvailable(p){let n=P(p).pool.length;for(const q of G.bf){if(q.ctl!==p)continue;const abs=manaAbs(q);let best=0;
   abs.forEach(ab=>{if(ab.manual)return;if(ab.tap&&(q.tapped||(isCreature(q)&&!canTapCreature(q))))return;for(const o of ab.opts)best=Math.max(best,o.length);});n+=best;}return n;}
@@ -1506,10 +1595,10 @@ async function runGame(){
   let first;
   if(isHuman(0)&&G.chooser===0){first=await HOOKS.ui.choose({title:'You lost the last game',text:'You choose: play first or draw first?',options:[{label:'Play first',value:0},{label:'Draw first',value:1}]});log(`You chose to ${first===0?'play':'draw'} first`);}
   else if(isHuman(0)&&G.chooser===1){first=1;log('Opponent lost the last game and chose to play first');}
-  else if(isHuman(0)){const won=Math.random()<0.5;
+  else if(isHuman(0)){const won=RNG.coin();
     if(won){first=await HOOKS.ui.choose({title:'You won the coin toss',text:'Do you want to play first or draw first?',options:[{label:'Play first',value:0},{label:'Draw first',value:1}]});log('You won the coin toss');}
     else{first=1;log('Opponent won the coin toss and chose to play first');}}
-  else first=Math.random()<0.5?0:1;
+  else first=RNG.coin()?0:1;
   G.first=first;G.active=first;
   for(const i of [first,opp(first)])await mulligan(i);
   {const sec=opp(first);for(const c of P(sec).hand.filter(c=>c.name==='Gemstone Caverns').slice(0,1)){const ok=isHuman(sec)?await HOOKS.ui.choose({title:'Gemstone Caverns',text:'Begin the game with it on the battlefield with a luck counter (exile a card from your hand)?',card:c,options:[{label:'Yes',value:true},{label:'No',value:false}]}):true;
@@ -1642,8 +1731,8 @@ async function priorityRound(){let p=G.active,passes=0;const g=G;
     if(passes>=2){if(!G.stack.length)return;await resolveTop();passes=0;p=G.active;continue;}
     p=opp(p);}}
 function shouldStop(p){if(G.fullControl)return true;
-  // every real play counts, fetch lands included; free cycling and Simian Spirit Guide alone never hold the game up
-  const acts=playableActions(p,false).filter(a=>a.k!=='cycle'&&a.k!=='ssg');if(!acts.length)return false;
+  // every play you could make counts — fetch lands, cycling and Simian Spirit Guide included
+  const acts=playableActions(p,false);if(!acts.length)return false;
   const top=G.stack[G.stack.length-1];
   if(top)return top.controller!==p;
   if(G.passTurn===G.turnNo)return false;
@@ -2865,7 +2954,7 @@ D({name:'Manifold Key',cost:'{1}',type:'Artifact',text:'{1}, {T}: Untap another 
   abilities:[{label:'Untap another target artifact',cost:{mana:'{1}',tap:1},targets:[{label:'another target artifact',k:'perm',f:(x,it)=>isArt(x)&&x!==it.source}],effect:async it=>{const t=T1(it,0);if(t)t.q.tapped=false;}},
     {label:'Target creature can\'t be blocked this turn',cost:{mana:'{3}',tap:1},targets:[{label:'target creature',k:'perm',f:isCreature}],effect:async it=>{const t=T1(it,0);if(t)t.q.eot.kw=[...(t.q.eot.kw||[]),'unblockable'];}}]});
 D({name:'Urza\'s Bauble',cost:'{0}',type:'Artifact',text:'{T}, Sacrifice this artifact: Look at a card at random in target player\'s hand. You draw a card at the beginning of the next turn\'s upkeep.',
-  abilities:[{label:'Look at a random card in target player\'s hand; draw next upkeep',cost:{tap:1,sac:1},targets:[{label:'target player',k:'player'}],effect:async it=>{const t=T1(it,0);const p=it.controller;if(t){const h=P(t.i).hand;if(h.length){const c=h[Math.floor(Math.random()*h.length)];if(isHuman(p))HOOKS.toast(`Random card: ${c.name}`);log(`${who(p)} look${isHuman(p)?'':'s'} at a random card in ${whose(t.i)} hand`);}}
+  abilities:[{label:'Look at a random card in target player\'s hand; draw next upkeep',cost:{tap:1,sac:1},targets:[{label:'target player',k:'player'}],effect:async it=>{const t=T1(it,0);const p=it.controller;if(t){const h=P(t.i).hand;if(h.length){const c=h[Math.floor(RNG.float()*h.length)];if(isHuman(p))HOOKS.toast(`Random card: ${c.name}`);log(`${who(p)} look${isHuman(p)?'':'s'} at a random card in ${whose(t.i)} hand`);}}
       G.delayed.push({at:'upkeep',fire:()=>trig(p,{name:'Urza\'s Bauble'},'Draw a card',async()=>draw(p,1))});},ai:(p,q)=>G.active===p&&G.step==='main2'?{targets:[[{k:'player',i:opp(p)}]]}:null}]});
 D({name:'Nihil Spellbomb',cost:'{1}',type:'Artifact',text:'{T}, Sacrifice this artifact: Exile target player\'s graveyard.\nWhen this artifact is put into a graveyard from the battlefield, you may pay {B}. If you do, draw a card.',
   ltb:(q,z)=>{if(z!=='gy')return;trig(q.ctl,q,'You may pay {B} to draw a card',async()=>{const p=q.ctl;const c=parseCost('{B}');const s=solve(p,c,{kind:'ability'});if(!s)return;let go=true;if(isHuman(p))go=await HOOKS.ui.choose({title:'Nihil Spellbomb',text:'Pay {B} to draw a card?',options:[{label:'Pay {B}',value:true},{label:'No',value:false}]});if(go){payMana(p,s,c,{kind:'ability'});draw(p,1);}});},
@@ -3076,7 +3165,7 @@ D({name:'Invasion Submersible',cost:'{2}{U}',type:'Artifact — Vehicle',text:'W
 shockLand('Watery Grave','Island','Swamp');
 D({name:'Gamble',cost:'{R}',type:'Sorcery',text:'Search your library for a card, put that card into your hand, discard a card at random, then shuffle.',
   spell:{effect:async it=>{const p=it.controller,pl=P(p);let pick;if(isHuman(p)){const r=await HOOKS.ui.cards({title:'Gamble',text:'Search for a card.',cards:pl.lib.slice(),min:0,max:1,zeroLabel:'Nothing'});pick=r&&r[0];}else pick=pl.lib.slice().sort((a,b)=>cardValue(b)-cardValue(a))[0];
-    if(pick)toZone(pick,'hand');if(pl.hand.length){const d=pl.hand[Math.floor(Math.random()*pl.hand.length)];discard(p,d);log(`${who(p)} discard${isHuman(p)?'':'s'} ${cn(d)} at random`);}shuffleLib(p);}}});
+    if(pick)toZone(pick,'hand');if(pl.hand.length){const d=pl.hand[Math.floor(RNG.float()*pl.hand.length)];discard(p,d);log(`${who(p)} discard${isHuman(p)?'':'s'} ${cn(d)} at random`);}shuffleLib(p);}}});
 D({name:'Poxwalkers',cost:'{2}{B}',type:'Creature — Zombie',pt:[3,1],kw:['deathtouch'],text:'Deathtouch\nCurse of the Walking Pox — Whenever you cast a spell from anywhere other than your hand, return this card from your graveyard to the battlefield tapped.'});
 D({name:'Harbinger of the Seas',cost:'{1}{U}{U}',type:'Creature — Merfolk Wizard',pt:[2,2],text:'Nonbasic lands are Islands.'});
 D({name:'Empty the Warrens',cost:'{3}{R}',type:'Sorcery',text:'Create two 1/1 red Goblin creature tokens.\nStorm (When you cast this spell, copy it for each spell cast before it this turn.)',
@@ -3403,7 +3492,7 @@ async function cascade(p,mv,src){const pl=P(p);const ex=[];let hit=null;while(pl
     if(zoneOf(hit)==='exile'){removeFromZones(hit);rest.push(hit);}}
   for(const c of shuffleArr(rest))pl.lib.push(c);}
 const cascadeTrig=(it,n)=>{for(let k=0;k<(n||1);k++)trig(it.controller,{name:NM(it.card)},'Cascade',async()=>cascade(it.controller,DEF(it.card).mv,it.card));};
-const randDiscard=(p,n)=>{const h=P(p).hand;for(let k=0;k<n&&h.length;k++){const c=h[Math.floor(Math.random()*h.length)];discard(p,c);log(`${who(p)} discard${isHuman(p)?'':'s'} ${cn(c)} at random`);}};
+const randDiscard=(p,n)=>{const h=P(p).hand;for(let k=0;k<n&&h.length;k++){const c=h[Math.floor(RNG.float()*h.length)];discard(p,c);log(`${who(p)} discard${isHuman(p)?'':'s'} ${cn(c)} at random`);}};
 const depletionLand=(name,sym,extraTxt)=>D({name,type:'Land',entersTapped:1,entersCounters:()=>({depletion:2}),text:`This land enters tapped with two depletion counters on it.\n{T}, Remove a depletion counter from this land: Add {${sym}}{${sym}}. If there are no depletion counters on this land, sacrifice it.`,
   manaFn:q=>(q.counters.depletion||0)>0?[tapM([[sym,sym]],{after:x=>{x.counters.depletion--;if(x.counters.depletion<=0)sacrifice(x);}})]:[]});
 
@@ -3608,7 +3697,7 @@ moxOf('Mox Pearl','W');moxOf('Mox Sapphire','U');moxOf('Mox Jet','B');moxOf('Mox
 D({name:'Black Lotus',cost:'{0}',type:'Artifact',text:'{T}, Sacrifice this artifact: Add three mana of any one color.',mana:[{tap:1,sac:1,opts:COLORS.map(c=>[c,c,c])}]});
 D({name:'Sol Ring',cost:'{1}',type:'Artifact',text:'{T}: Add {C}{C}.',mana:[tapM([['C','C']])]});
 D({name:'Mana Crypt',cost:'{0}',type:'Artifact',text:'At the beginning of your upkeep, flip a coin. If you lose the flip, this artifact deals 3 damage to you.\n{T}: Add {C}{C}.',mana:[tapM([['C','C']])],
-  onUpkeep:q=>trig(q.ctl,q,'Flip a coin: 3 damage to you if you lose',async()=>{if(Math.random()<.5){loseLife(q.ctl,3);log(`${who(q.ctl)} lose${isHuman(q.ctl)?'':'s'} the flip: Mana Crypt deals 3 damage`);}else log(`${who(q.ctl)} win${isHuman(q.ctl)?'':'s'} the flip (Mana Crypt)`);})});
+  onUpkeep:q=>trig(q.ctl,q,'Flip a coin: 3 damage to you if you lose',async()=>{if(RNG.float()<.5){loseLife(q.ctl,3);log(`${who(q.ctl)} lose${isHuman(q.ctl)?'':'s'} the flip: Mana Crypt deals 3 damage`);}else log(`${who(q.ctl)} win${isHuman(q.ctl)?'':'s'} the flip (Mana Crypt)`);})});
 D({name:'Mana Vault',cost:'{1}',type:'Artifact',noUntap:1,text:'This artifact doesn\'t untap during your untap step.\nAt the beginning of your upkeep, you may pay {4}. If you do, untap this artifact.\nAt the beginning of your draw step, if this artifact is tapped, it deals 1 damage to you.\n{T}: Add {C}{C}{C}.',mana:[tapM([['C','C','C']])],
   onUpkeep:q=>{if(q.tapped)trig(q.ctl,q,'You may pay {4} to untap Mana Vault',async()=>{const c=parseCost('{4}');const sol=solve(q.ctl,c,{kind:'tax'});if(!sol)return;
     const y=isHuman(q.ctl)?await HOOKS.ui.choose({title:'Mana Vault',text:'Pay {4} to untap Mana Vault?',card:q.card,options:[{label:'Pay {4}',value:true},{label:"Don't pay",value:false}]}):G.bf.filter(x=>x.ctl===q.ctl&&isLand(x)&&!x.tapped).length>=6;
@@ -4567,6 +4656,71 @@ async function aiDiscard(p){const me=P(p),foe=opp(p),fh=P(foe).hand.length;if(!f
     for(const k of keep){if(back(G.bf.filter(q=>q.ctl===p&&isCreature(q)&&(!res.has(q.id)||hasKw(q,'vigilance'))))<myLife)break;res.delete(k.id);}
     return [...res];}catch(e){return out;}};}
 
+// ===================== Opening hands =====================
+// Fair decks keep: 2–4 lands (fast mana counts), a turn-one or turn-two play, and some interaction.
+// Combo decks keep: enough mana plus the pieces that win, or the cards that dig for them.
+const DIGGERS=new Set(['Brainstorm','Ponder','Preordain','Consider','Opt','Gitaxian Probe','Street Wraith','Mishra\'s Bauble','Night\'s Whisper','Sylvan Library',
+  'Lórien Revealed','Impulse','Peek','Sleight of Hand','Faithless Looting','Careful Study','Gamble','Wishclaw Talisman','Personal Tutor']);
+const TUTORS=new Set(['Entomb','Demonic Tutor','Vampiric Tutor','Imperial Seal','Burning Wish','Lim-Dûl\'s Vault','Intuition','Mystical Tutor','Infernal Tutor',
+  'Natural Order','Green Sun\'s Zenith','Chord of Calling','Summoner\'s Pact','Wish','Beseech the Mirror','Grim Tutor','Doomsday','Buried Alive','Unmarked Grave',
+  'Thoughtcast','Collected Company','Finale of Devastation','Eladamri\'s Call','Worldly Tutor','Enlightened Tutor','Merchant Scroll','Spoils of the Vault','Gamble','Transmute']);
+function isInteraction(c){const d=DEF(c);if(d.types.includes('Land'))return false;const t=d.text||'';
+  if(/counter target|destroy target|exile target|deals? \d+ damage to (any|target)|-\d+\/-\d+|target (player|opponent) (reveals|discards)|discards? (a|two)|return target .* to (its|their) owner|can't cast|cost \{\d\} more|each (creature|opponent)|sacrifices? a creature/i.test(t))return true;
+  return ['Daze','Force of Will','Force of Negation','Chalice of the Void','Trinisphere','Thalia, Guardian of Thraben','Blood Moon','Orcish Bowmasters','Deathrite Shaman',
+    'Wasteland','Mother of Runes','Teferi, Time Raveler','Pyroblast','Red Elemental Blast','Hydroblast','Surgical Extraction','Sphere of Resistance','Thorn of Amethyst',
+    'Grafdigger\'s Cage','Leyline of the Void','Containment Priest','Stony Silence','Null Rod','Collector Ouphe','Karakas','Archon of Emeria','Mindbreak Trap'].includes(c.name);}
+function deckIsCombo(i){const pl=P(i);if(pl._selfCombo!=null)return pl._selfCombo;let n=0;for(const z of ['hand','lib'])for(const c of pl[z])if(COMBO_CARDS.has(c.name))n++;return pl._selfCombo=n>=3;}
+const ROCKS={'Grim Monolith':1.5,'Sol Ring':2,'Mana Crypt':2,'Mana Vault':1.5,'Mox Pearl':1,'Mox Sapphire':1,'Mox Jet':1,'Mox Ruby':1,'Mox Emerald':1,'Black Lotus':1,
+  'Lion\'s Eye Diamond':0.5,'Manifold Key':0,'Cabal Ritual':0.5,'Wild Cantor':0.5};
+function deckLandFrac(i){const pl=P(i);if(pl._lf!=null)return pl._lf;const all=[...pl.hand,...pl.lib];const isL=c=>DEF(c).types.includes('Land')||!!DEF(c).mdfc;
+  return pl._lf=all.filter(isL).length/Math.max(1,all.length);}
+function deckKeyCards(i){const pl=P(i);if(pl._key)return pl._key;const n={};for(const c of [...pl.hand,...pl.lib]){const d=DEF(c);if(d.types.includes('Land')||FAST_MANA[c.name]!=null||ROCKS[c.name]!=null)continue;n[c.name]=(n[c.name]||0)+1;}
+  return pl._key=new Set(Object.keys(n).filter(k=>n[k]>=4));}
+function aiKeep3(i,n){if(n>=2)return true;const h=P(i).hand;const isL=c=>DEF(c).types.includes('Land')||!!DEF(c).mdfc;
+  const l=h.filter(isL).length;const fast=h.reduce((a,c)=>a+(FAST_MANA[c.name]||0)+(ROCKS[c.name]||0),0);const dork=h.filter(c=>MANA_DORKS.has(c.name)).length;
+  const srcs=l+fast+(l?dork*0.5:0);const spells=h.filter(c=>!isL(c));const frac=deckLandFrac(i);
+  const needL=frac>=0.3?2:frac>=0.12?1:0;const maxL=frac>0.42?5:4;
+  const early=spells.filter(c=>!FAST_MANA[c.name]&&!ROCKS[c.name]&&(DEF(c).mv<=Math.max(2,Math.floor(srcs))||FREE_SPELL(c))).length;const inter=spells.filter(isInteraction).length;
+  const digs=spells.filter(c=>DIGGERS.has(c.name)).length;const key=spells.filter(c=>deckKeyCards(i).has(c.name)).length;
+  // Dredge: Bazaar of Baghdad is the whole hand; without it, mulligan to find it
+  if([...P(i).lib,...h].some(c=>c.name==='Bazaar of Baghdad')){if(h.some(c=>c.name==='Bazaar of Baghdad'))return true;if(frac<0.25)return n>=1&&l>=1&&spells.some(c=>DEF(c).dredge);}
+  if(l>maxL)return false;
+  if(deckIsCombo(i)){const win=spells.filter(c=>COMBO_CARDS.has(c.name)||TUTORS.has(c.name)).length;
+    if(l<needL-1||srcs<(needL===0?2:1.5))return false;
+    const plan=win>=1||digs>=1||key>=2;
+    return n===0?plan&&spells.length>=2&&(l>=needL||fast>=1):(plan||key>=1);}
+  // fair deck
+  if(n===0){if(l<needL&&!(l===needL-1&&fast>=1))return false;if(srcs<2)return false;
+    return early>=1&&(inter>=1||digs>=1||early>=2)&&spells.length>=3;}
+  return srcs>=1.5&&l>=Math.min(1,needL)&&(early>=1||inter>=1);}
+{const _k=aiKeep;aiKeep=function(i,n){if(lvl(i)===0||(G.abl&&G.abl.keep))return _k(i,n);try{return aiKeep3(i,n);}catch(e){return _k(i,n);}};}
+
+// ===================== Use the turn =====================
+// Before passing in its second main phase, the computer casts a useful card instead of wasting mana:
+// planeswalkers, real threats and card draw. It still keeps mana for a counterspell it is holding,
+// and never casts pieces that only work as part of a combo.
+const HOLD_FOR_COMBO=new Set(['Narcomoeba','Thassa\'s Oracle','Lion\'s Eye Diamond','Chrome Mox','Mox Diamond','Lotus Petal','Elvish Spirit Guide','Simian Spirit Guide',
+  'Lively Dirge','Careful Study','Boggart Trawler','Glimpse of Nature','Beseech the Mirror','Infernal Tutor','Dread Return','Fury','Solitude','Grief','Subtlety','Endurance',
+  'Wrath of the Skies','Life from the Loam','Agatha\'s Soul Cauldron','Mox Opal','Bridge from Below','Balustrade Spy','Doomsday']);
+function proactiveCard(p,c){const d=DEF(c);if(HOLD_FOR_COMBO.has(c.name)||COMBO_CARDS.has(c.name))return false;if(d.types.includes('Land'))return false;
+  if(d.types.includes('Planeswalker'))return true;
+  if(d.types.includes('Creature'))return ((d.pt||[0])[0]||0)>0||/draw|search|create|token/i.test(d.text||'');
+  if(DIGGERS.has(c.name)||/draw (two|three|a card)|look at the top/i.test(d.text||''))return true;
+  if(d.types.includes('Artifact')||d.types.includes('Enchantment'))return /draw|create|whenever|at the beginning/i.test(d.text||'')&&!/sacrifice .*: add/i.test(d.text||'');
+  return false;}
+function heldCounterCost(p){const cs=P(p).hand.filter(c=>{const d=DEF(c);return (d.types.includes('Instant')||d.kw.includes('flash'))&&/counter target/i.test(d.text||'')&&!d.alt&&!d.pitch;});
+  return cs.length?Math.min(...cs.map(c=>DEF(c).mv)):0;}
+{const _pri=aiPriority;aiPriority=async function(p){const r=await _pri(p);if(r||lvl(p)<1||(G.noDef&&G.noDef[p]))return r;
+  try{if(G.active===p&&G.step==='main2'&&!G.stack.length&&isSorceryTime(p)){
+    const free=G.bf.filter(q=>q.ctl===p&&isLand(q)&&!q.tapped).length;const keep=heldCounterCost(p);
+    const cands=P(p).hand.filter(c=>proactiveCard(p,c)&&castable(p,c)&&free-DEF(c).mv>=keep).sort((a,b)=>cardValue(b)-cardValue(a));
+    for(const c of cands){const ms=costModes(p,c).filter(m=>m.ok&&timingOK(p,c,m.id));const m=ms.find(m=>m.id==='normal');if(!m)continue;
+      let targets=[];const d=DEF(c);if(d.spell&&d.spell.targets){try{const specs=d.spell.targets({kind:'spell',card:c,controller:p,x:0});
+        targets=specs.map(sp=>{const lg=legalTargets(sp,{kind:'spell',card:c,controller:p,x:0});const own=lg.filter(r=>{const x=deref(r);return !(x&&x.q&&x.q.ctl===p);});return (own.length?own:lg).slice(0,sp.min||1);});}catch(e){continue;}
+        if(targets.some((t,k)=>t.length<((d.spell.targets({kind:'spell',card:c,controller:p,x:0})[k]||{}).min??1)))continue;}
+      if(await castSpell(p,c,{mode:'normal',targets,x:0}).catch(()=>false))return true;}}}catch(e){console.error('proactive',e);}
+  return r;};}
+
 // ===================== sideboards =====================
 // Built only from implemented cards, in each deck's colours, along the lines of the decks' real sideboards.
 const SIDES={
@@ -5345,7 +5499,7 @@ let MATCH=null,chosenMode='single';
 try{chosenMode=localStorage.getItem('ld_mode')||'single';}catch(e){}
 function totalOf(list){return list.reduce((a,c)=>a+c[1],0);}
 function newMatch(forceAi){const d=allDecks().find(x=>x.id===chosenDeck)||PRESETS[0];
-  const aiId=forceAi||(chosenAI==='random'?(()=>{const pool=aiPool();return pool[Math.floor(Math.random()*pool.length)];})():chosenAI);const ai=PRESETS.find(x=>x.id===aiId);
+  const aiId=forceAi||(chosenAI==='random'?(()=>{const pool=aiPool();return pool[Math.floor(RNG.float()*pool.length)];})():chosenAI);const ai=PRESETS.find(x=>x.id===aiId);
   MATCH={bo3:chosenMode==='bo3',you:{name:d.name,id:d.id,prints:d.prints||null,cards:d.cards.slice(),side:(d.side||[]).slice()},ai,hidden:chosenAI==='random'&&!forceAi,revealed:false,score:[0,0],game:0,results:[],lastWinner:null,recorded:0};
   MATCH.youCur={cards:MATCH.you.cards.map(c=>c.slice()),side:MATCH.you.side.map(c=>c.slice())};MATCH.aiCur={cards:ai.cards.slice(),side:(ai.side||[]).slice()};
   SFX.unlock();startGame();}
