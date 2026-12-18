@@ -1175,7 +1175,7 @@ const sameRef=(a,b)=>a.k===b.k&&(a.k==='player'?a.i===b.i:a.id===b.id);
 function deref(r){if(r.k==='player')return{k:'player',i:r.i};if(r.k==='perm'){const q=byId(r.id);return q?{k:'perm',q}:null;}
   if(r.k==='stack'){const x=G.stack.find(s=>s.id===r.id);return x?{k:'stack',x}:null;}
   if(r.k==='card'){for(const pl of G.players){const c=pl.gy.find(c=>c.id===r.id);if(c)return{k:'card',c};}return null;}}
-function refLabel(r){const d=deref(r);if(!d)return'?';if(d.k==='player')return seatHuman(d.i)?'You':'Opponent';
+function refLabel(r){const d=deref(r);if(!d)return'?';if(d.k==='player')return G.pnp?G.players[d.i].name:seatHuman(d.i)?'You':'Opponent';
   if(d.k==='perm')return `${NM(d.q)} (${seatHuman(d.q.ctl)?'yours':"opponent's"})`;if(d.k==='stack')return `${NM(d.x)} on the stack (${seatHuman(d.x.controller)?'yours':"opponent's"})`;
   if(d.k==='card')return `${NM(d.c)} in ${whose(d.c.owner)} graveyard`;}
 function refCard(r){const d=deref(r);if(!d)return null;if(d.k==='perm')return d.q;if(d.k==='stack')return d.x.card;if(d.k==='card')return d.c;return null;}
@@ -1200,7 +1200,7 @@ async function humanTargets1(p,it,specs,cancellable){it.tspecs=specs;it.targets=
     while(chosen.length<max){const rem=legal.filter(r=>!chosen.some(c=>sameRef(c,r)));if(!rem.length)break;
       const opts=rem.map(r=>({label:refLabel(r),value:r,card:refCard(r)}));
       if(chosen.length>=min)opts.push({label:chosen.length?'Done choosing targets':'Choose no target',value:'done'});
-      ASK=p;const v=await (ASK=p,HOOKS.ui).choose({title:`${NM(it.card||it.source)}: choose ${s.label}${max>1?` (${chosen.length+1} of up to ${max})`:''}`,options:opts,cancel:cancellable});
+      ASK=p;const v=await (ASK=p,HOOKS.ui).choose({title:`${NM(it.card||it.source)}: choose ${s.label}${max>1?` (${chosen.length+1} of up to ${max})`:''}`,options:opts,cancel:cancellable,targetPick:true,source:it.card||(it.source&&it.source.card)||null,chosen:chosen.slice()});
       if(v==null)return false;if(v==='done')break;chosen.push(v);}
     it.targets[i]=chosen;}
   return true;}
@@ -6022,6 +6022,64 @@ let knownLog=0;
 document.addEventListener('click',e=>{if(e.target.closest('#known .kx')){KNOWN=null;renderKnown();}});
 document.addEventListener('mouseover',e=>{const li=e.target.closest('#known li[data-name]');if(li&&typeof showPreview==='function')try{showPreview(li.dataset.name,null,li);}catch(x){}});
 document.addEventListener('mouseout',e=>{if(e.target.closest('#known li[data-name]')&&typeof hidePreview==='function')hidePreview();});
+
+// ===================== Click to target =====================
+// When a spell or ability needs a target that's on the table (a permanent, a player or a spell on the stack), a banner
+// asks for it and the legal targets glow: click one. Targets that aren't on the table (cards in a graveyard) still
+// use the list. Esc or Cancel backs out; "Show list" opens the old list if you prefer it.
+const TGT={on:null};
+function tgtEls(r){if(r.k==='perm')return [...document.querySelectorAll(`#table [data-pid="${r.id}"]`)];
+  if(r.k==='player')return [...document.querySelectorAll(`#av${r.i}`)];
+  if(r.k==='stack')return [...document.querySelectorAll(`#stackView [data-sid="${r.id}"]`)];return [];}
+function tgtPaint(){document.querySelectorAll('.tgt-ok,.tgt-chosen').forEach(e=>e.classList.remove('tgt-ok','tgt-chosen'));const t=TGT.on;
+  document.body.classList.toggle('targeting',!!t);const bar=document.getElementById('tgtBar');if(!t){if(bar)bar.hidden=true;return;}
+  for(const o of t.o.options){if(o.value==='done')continue;for(const el of tgtEls(o.value))el.classList.add('tgt-ok');}
+  for(const r of t.o.chosen||[])for(const el of tgtEls(r))el.classList.add('tgt-chosen');
+  if(bar){bar.hidden=false;bar.querySelector('.tgtt').textContent=t.o.title||'Choose a target';
+    bar.querySelector('#tgtDone').hidden=!t.o.options.some(o=>o.value==='done');bar.querySelector('#tgtDone').textContent=(t.o.options.find(o=>o.value==='done')||{}).label||'Done';
+    bar.querySelector('#tgtCancel').hidden=!t.o.cancel;}}
+function tgtFinish(v){const t=TGT.on;if(!t)return;TGT.on=null;tgtPaint();t.res(v);}
+{const _ch=ui.choose;ui.choose=async function(o){
+  const vis=o&&o.targetPick&&o.options.every(x=>x.value==='done'||(x.value&&['perm','player','stack'].includes(x.value.k)));
+  if(!vis||!document.body.classList.contains('ingame'))return _ch.call(this,o);
+  // a target that isn't drawn (for example scrolled away) falls back to the list
+  if(o.options.some(x=>x.value!=='done'&&!tgtEls(x.value).length))return _ch.call(this,o);
+  return new Promise(res=>{TGT.on={o,res,list:()=>{TGT.on=null;tgtPaint();_ch.call(ui,o).then(res);}};tgtPaint();});};
+  HOOKS.ui=ui;}
+(function(){const bar=document.createElement('div');bar.id='tgtBar';bar.hidden=true;bar.setAttribute('role','status');bar.setAttribute('aria-live','polite');
+  bar.innerHTML='<span class="tgtt"></span><small>Click a glowing target</small><button type="button" class="btn" id="tgtList">Show list</button><button type="button" class="btn" id="tgtDone" hidden>Done</button><button type="button" class="btn" id="tgtCancel">Cancel</button>';
+  document.body.appendChild(bar);
+  document.addEventListener('click',e=>{const t=TGT.on;if(!t)return;
+    if(e.target.closest('#tgtCancel')){tgtFinish(null);return;}
+    if(e.target.closest('#tgtDone')){tgtFinish('done');return;}
+    if(e.target.closest('#tgtList')){t.list();return;}
+    if(e.target.closest('#tgtBar,#menuPanel,#menuBtn,#logBtn'))return;
+    const el=e.target.closest('.tgt-ok');
+    if(el){e.preventDefault();e.stopPropagation();const pid=el.dataset.pid,sid=el.dataset.sid,av=el.id&&el.id.startsWith('av')?+el.id.slice(2):null;
+      const o=t.o.options.find(x=>x.value!=='done'&&((pid&&x.value.k==='perm'&&String(x.value.id)===pid)||(sid&&x.value.k==='stack'&&String(x.value.id)===sid)||(av!=null&&x.value.k==='player'&&x.value.i===av)));
+      if(o){tgtFinish(o.value);return;}}
+    // clicks on anything else do nothing while choosing a target (no accidental plays)
+    if(e.target.closest('#table')){e.preventDefault();e.stopPropagation();}},true);
+  document.addEventListener('keydown',e=>{if(TGT.on&&e.key==='Escape'&&TGT.on.o.cancel){e.preventDefault();tgtFinish(null);}},true);
+  const st=document.createElement('style');st.textContent=`
+#tgtBar{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:90;display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:center;
+  max-width:min(92vw,760px);padding:10px 14px 10px 18px;border-radius:12px;background:linear-gradient(180deg,#2a1d0e,#150e07);border:1px solid #d6b062;box-shadow:0 0 0 1px #000,0 14px 36px rgba(0,0,0,.65);color:#f6e6bd}
+#tgtBar[hidden]{display:none}#tgtBar .tgtt{font:400 17px/1.2 "Marcellus SC",Cinzel,Georgia,serif;letter-spacing:.03em}
+#tgtBar small{font:italic 400 15px/1 "Crimson Text",Georgia,serif;color:#cdbb94}
+#tgtBar .btn{font:600 13px/1 Inter;padding:8px 12px;border-radius:8px}
+body.targeting #table [data-pid]:not(.tgt-ok),body.targeting #stackView .sitem:not(.tgt-ok){filter:brightness(.55) saturate(.7)}
+.tgt-ok{cursor:crosshair!important;outline:3px solid #ffd46a;outline-offset:2px;box-shadow:0 0 0 6px rgba(255,212,106,.25),0 0 26px rgba(255,200,90,.75)!important;animation:tgtpulse 1.2s ease-in-out infinite;border-radius:10px}
+.avatar.tgt-ok{border-radius:50% 50% 18% 18% / 38% 38% 12% 12%;outline-offset:8px}
+.tgt-chosen{outline:3px solid #7fd4ff;outline-offset:2px}
+@keyframes tgtpulse{0%,100%{outline-color:#ffd46a}50%{outline-color:#fff1c2}}
+@media (prefers-reduced-motion:reduce){.tgt-ok{animation:none}}
+body.mob-port #tgtBar,body.mob-land #tgtBar{top:auto;bottom:calc(var(--peek,60px) + 10px);gap:8px;padding:8px 10px}
+body.mob-port #tgtBar .tgtt,body.mob-land #tgtBar .tgtt{font-size:14px}body.mob-port #tgtBar small,body.mob-land #tgtBar small{display:none}`;
+  document.body.appendChild(st);})();
+{const _r=HOOKS.render;HOOKS.render=function(){const r=_r.apply(this,arguments);try{if(TGT.on)tgtPaint();}catch(e){}return r;};}
+// keep the glow on targets even when the table is redrawn without the render hook
+(function(){let pend=false;const mo=new MutationObserver(()=>{if(!TGT.on||pend)return;pend=true;requestAnimationFrame(()=>{pend=false;mo.disconnect();try{tgtPaint();}finally{watch();}});});
+  const watch=()=>{const t=document.getElementById('table');if(t)mo.observe(t,{childList:true,subtree:true});};watch();})();
 
 // ===================== Pass and play =====================
 // Two people, one screen. The table is drawn from the point of view of whoever has to act. Whenever the game needs the
