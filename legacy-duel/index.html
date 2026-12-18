@@ -135,9 +135,14 @@ input[type=text]{width:100%;min-height:44px;background:#080d15;color:var(--ink);
    <div class="launch">
     <div class="lopt"><span class="lopt-l">Format</span><div id="modeList" class="seg"></div></div>
     <div class="lopt"><span class="lopt-l">Difficulty</span><div id="diffList" class="seg"></div></div>
-    <div class="go"><button class="btn prim playbig" id="start">Play</button><span class="hint">Space passes priority in game</span></div>
+    <div class="go"><button class="btn prim playbig" id="start">Play</button><a class="learnlink" href="#learn">Learn this deck</a><span class="hint">Space passes priority in game</span></div>
    </div>
   </div>
+  <section class="learn" id="learn" aria-labelledby="learnH">
+   <div class="lhead"><h2 id="learnH">Learn the deck</h2>
+    <label class="pick lpick"><span class="lopt-l">Deck</span><select id="learnDeck" aria-label="Deck to learn"></select></label></div>
+   <div id="learnBody"></div>
+  </section>
   <aside class="side-col">
    <section class="card-panel"><h2>Your record</h2><div id="recordBox"></div></section>
    <details class="card-panel" id="importPanel"><summary><h2>Import a deck</h2><span>Paste a list or read your paper deck from photos</span></summary>
@@ -886,6 +891,42 @@ body[data-format=vintage] #setup .hero{background:radial-gradient(90% 120% at 10
 #setup .card-panel .btn:not(.prim){font:400 14px/1 var(--title);letter-spacing:.1em;background:#21180f;border:1px solid var(--edge);color:var(--parch)}
 #setup .recmini,#setup .card-panel b{color:var(--bronze2)}
 @media(max-width:640px){#setup h1{font-size:clamp(30px,9vw,44px)}#setup .btn.prim.playbig{width:100%}}
+
+/* ---- Learn the deck ---- */
+#setup .learn{grid-column:1/-1;border-radius:16px;border:1px solid var(--edge);padding:clamp(22px,3vw,38px);
+  background:linear-gradient(180deg,rgba(255,236,190,.035),transparent 40%),linear-gradient(180deg,#211910,#16100b);
+  box-shadow:inset 0 0 0 5px #100b07,inset 0 0 0 6px rgba(232,199,127,.38),0 26px 70px rgba(0,0,0,.5);scroll-margin-top:80px}
+#setup .lhead{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+#setup .learn h2{font:400 clamp(26px,3vw,38px)/1 var(--title);margin:0;color:var(--parch)}
+#setup .lpick{min-width:min(340px,100%)}
+#setup .lgrid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:26px 34px}
+@media(max-width:820px){#setup .lgrid{grid-template-columns:1fr}}
+#setup .learn h3{font:400 14px/1 var(--title);letter-spacing:.2em;color:var(--bronze2);margin:0 0 10px;text-transform:uppercase}
+#setup .learn p,#setup .learn li{font:400 18px/1.5 var(--prose);color:var(--parch)}
+#setup .learn p{margin:0 0 18px}#setup .learn ol,#setup .learn ul{margin:0 0 18px;padding-left:1.3em}#setup .learn li{margin-bottom:6px}
+#setup .learn li::marker{color:var(--bronze2)}
+#setup .ctiers{display:flex;flex-direction:column;gap:14px}
+#setup .ctier{border:1px solid rgba(232,199,127,.22);border-radius:10px;padding:12px 14px;background:rgba(0,0,0,.22)}
+#setup .ctier h4{margin:0 0 8px;font:400 16px/1 var(--title);letter-spacing:.06em;display:flex;align-items:center;gap:8px}
+#setup .ctier h4 i{width:10px;height:10px;border-radius:50%}
+#setup .ctier.always h4{color:#f0a08c}#setup .ctier.always h4 i{background:#cf4a30}
+#setup .ctier.depends h4{color:#e8c77f}#setup .ctier.depends h4 i{background:#c29143}
+#setup .ctier.let h4{color:#9fc7a6}#setup .ctier.let h4 i{background:#3f8f55}
+#setup .ctier dl{margin:0;display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);gap:4px 12px}
+#setup .ctier dt{font:600 16px/1.35 var(--prose);color:var(--parch);white-space:nowrap}
+#setup .ctier dd{margin:0;font:italic 400 15.5px/1.35 var(--prose);color:var(--parch2)}
+@media(max-width:560px){#setup .ctier dl{grid-template-columns:1fr}#setup .ctier dt{white-space:normal}#setup .ctier dd{margin-bottom:6px}}
+#setup .learnlink{font:italic 400 16px/1 var(--prose);color:var(--bronze2);text-decoration:underline;text-underline-offset:3px;margin-top:6px}
+#setup .go{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+/* hint on the opponent's spells on the stack */
+.cpol{display:inline-block;margin-top:5px;font:700 10.5px/1 Inter;letter-spacing:.08em;text-transform:uppercase;padding:5px 8px;border-radius:999px;border:1px solid}
+.cpol.must,.cpol.now{background:rgba(207,74,48,.28);border-color:rgba(255,140,110,.7);color:#ffd2c6}
+.cpol.maybe{background:rgba(194,145,67,.25);border-color:rgba(232,199,127,.6);color:#f6e2b0}
+.cpol.let{background:rgba(63,143,85,.25);border-color:rgba(140,210,160,.55);color:#cdeed6}
+.cwhy{display:block;margin-top:4px;font:12px/1.3 Inter;color:#b9c6d6;max-width:220px}
+.sitem:not(.stop) .cwhy{display:none}
+#stackView{z-index:40}#stackView .scap{position:relative;z-index:1;background:rgba(10,14,22,.94)}
+body.mob-port .cwhy,body.mob-land .cwhy{display:none}
 </style>
 <script>
 {
@@ -4268,7 +4309,7 @@ async function aiRespond2(p){const top=G.stack[G.stack.length-1];if(!top||top.co
   for(const o of counterOptions(p,top)){
     if(o.tax&&foeCanPay(o.tax))continue;
     if(o.pitch&&v<pitchBar)continue;
-    if(o.pitch&&o.mode.id!=='daze'&&me.hand.length<=3&&v<pitchBar+2)continue; // don't throw away the last cards for a medium threat
+    if(o.pitch&&o.mode.id!=='daze'&&me.hand.length<=3&&v<pitchBar+1)continue; // don't throw away the last cards for a medium threat
     const blues=me.hand.filter(x=>x!==o.c&&DEF(x).colors.includes(o.d.altColor||o.d.pitch||'U'));
     const plan={mode:o.mode.id,targets:[[o.ref]],alt:o.mode.id==='daze'?G.bf.find(q=>q.ctl===p&&hasSub(q,'Island')&&isLand(q)):aiWorstCard(p,blues.length?blues:me.hand.filter(x=>x!==o.c))};
     if(o.modeIdx!=null)plan.modes=[o.modeIdx];
@@ -4341,6 +4382,10 @@ function aiAttack2(p,cands){if(lvl(p)===0||(G.abl&&G.abl.attack))return _aiAttac
   return _pri(p);};}
 aiKeep=aiKeep2;aiBottom=aiBottom2;aiAttack=aiAttack2;
 
+// Thinking budget: each decision keeps its normal time limit until the computer has thought for a few seconds
+// in the same turn; after that it decides faster so no single turn drags on.
+const THINK={turn:-1,used:0,t:0};
+function thinkBudget(base,total,min){if(!G)return base;if(THINK.turn!==G.turnNo){THINK.turn=G.turnNo;THINK.used=0;}return Math.max(min,Math.min(base,total-THINK.used));}
 // ===================== Hard AI: look-ahead search =====================
 // At sorcery speed, the Hard computer tries every legal play on a private copy of the game,
 // follows the most promising ones with a second play, scores the results and makes the best one.
@@ -4481,7 +4526,7 @@ async function searchMain(p){const t0=Date.now();const real=G;const fp=fingerpri
   const scored=[];for(const c of cands){const r=await simRun(base,p,[c]);if(r.v>-Infinity)scored.push({c,v:r.v,g:r.g});}
   if(!scored.length)return null;scored.sort((a,b)=>b.v-a.v);
   // follow-ups: up to three plays deep, so setups (fetch → Ritual → Doomsday, Entomb → Reanimate) are seen
-  const BEAM=[10,5],LIMIT=700;
+  const BEAM=[10,5],LIMIT=thinkBudget(700,3500,150);
   async function deeper(g,depth){if(depth>=BEAM.length+1||g.over||Date.now()-t0>LIMIT)return -Infinity;let cs=[];await inSim(g,async()=>{cs=candidates(p);});
     const res=[];for(const c of cs){if(Date.now()-t0>LIMIT)break;const g2=cloneGame(g);let v=-Infinity;
       await inSim(g2,async()=>{const ok=await c.run().catch(()=>false);if(ok||G.over){await resolveAll();v=evalPos(p);}});SEARCH.nodes++;if(v>-Infinity)res.push({v,g:g2});}
@@ -4505,7 +4550,7 @@ async function lineWins(p,line){let wins=0,tries=0;const need=line.some(l=>/Ad N
   for(let k=0;k<3;k++){const g=cloneGame(G);let won=false;tries++;await inSim(g,async()=>{for(const lab of line){const c=candidates(p).find(x=>x.label===lab);if(!c)return;const ok=await c.run().catch(()=>false);if(!ok)return;await resolveAll();if(G.over)break;}won=G.over&&G.winner===p;});if(won)wins++;if(wins>=need)return true;if(wins+(3-tries)<need)return false;}return wins>=need;}
 async function comboSearch(p){const me=P(p);if(!me.hand.some(c=>WIN_PIECES.has(c.name))&&!G.bf.some(q=>q.ctl===p&&WIN_PIECES.has(NM(q))))return null;
   const storm=me.hand.concat(G.bf.filter(q=>q.ctl===p).map(q=>q.card)).some(c=>c&&/Tendrils of Agony|Grapeshot|Ad Nauseam|Infernal Tutor|Wishclaw Talisman|Empty the Warrens|Brain Freeze/.test(c.name));
-  const t0=Date.now(),LIMIT=storm?2200:1400,MAXD=storm?16:10;let found=null,nodes=0;
+  const t0=Date.now(),LIMIT=storm?thinkBudget(2200,6000,700):thinkBudget(1400,4000,300),MAXD=storm?16:10;let found=null,nodes=0;
   async function dfs(g,depth,line){if(found||Date.now()-t0>LIMIT||depth>=MAXD)return;let cs=[];await inSim(g,async()=>{cs=candidates(p).filter(c=>!c.old);});
     const kids=[];for(const c of cs){if(found||Date.now()-t0>LIMIT)return;const g2=cloneGame(g);let v=-Infinity,won=false;
       await inSim(g2,async()=>{const ok=await c.run().catch(()=>false);if(ok||G.over){await resolveAll();won=G.over&&G.winner===p;v=evalPos(p)+(G.spells||0)*0.6;}});nodes++;
@@ -4721,6 +4766,191 @@ function heldCounterCost(p){const cs=P(p).hand.filter(c=>{const d=DEF(c);return 
       if(await castSpell(p,c,{mode:'normal',targets,x:0}).catch(()=>false))return true;}}}catch(e){console.error('proactive',e);}
   return r;};}
 
+// ===================== Counter policy: is this spell worth a Force of Will? =====================
+// Every card the decks play, rated three ways:
+//   ALWAYS  — a must-counter: it wins the game, locks you out, or breaks parity on its own.
+//   DEPENDS — worth it only in some situations; the rule says which.
+//   LET     — let it resolve (or use a cheap counter): it isn't worth two cards.
+// Used by the computer's counter decisions, the "Learn the deck" guides and the hint on the stack.
+// v is the computer's urgency: 7.5 or more means it will pitch Force of Will for it.
+
+const CP_ALWAYS={
+  'Show and Tell':'Puts Emrakul, Atraxa or Omniscience into play for free.',
+  'Sneak Attack':'Lets every fatty in their hand attack the turn it lands.',
+  'Omniscience':'Every spell in their hand becomes free.',
+  'Doomsday':'Builds the pile that wins next. Counter it, not the cantrips after.',
+  'Natural Order':'Fetches Craterhoof or Progenitus straight into play.',
+  'Exhume':'Returns a fatty from the graveyard.',
+  'Ad Nauseam':'Draws their whole deck for the storm kill.',
+  'Tinker':'Turns an artifact into the best robot in their deck.',
+  'Yawgmoth\'s Will':'Replays the whole graveyard — usually a win.',
+  'Necropotence':'Draws them into their whole combo.',
+  'Necrodominance':'Draws and refills every turn; storm wins off it.',
+  'Aluren':'Free creatures loop for the win.',
+  'Oath of Druids':'Puts a fatty into play every turn.',
+  'Underworld Breach':'Recasts the graveyard — with Brain Freeze or LED it wins.',
+  'Ancestral Recall':'Draw three for one mana — always counter in Vintage.',
+  'Time Walk':'An extra turn for two mana.',
+  'Bolas\'s Citadel':'Plays the deck off the top for life.',
+  'Beseech the Mirror':'Tutors and casts a combo piece for free.',
+  'Paradox Engine':'Untaps everything each spell — infinite mana.',
+  'Emrakul, the Aeons Torn':'Annihilator 6 and an extra turn if it resolves.',
+  'Atraxa, Grand Unifier':'Refills their hand and swings for lifelink 7.',
+  'Archon of Cruelty':'Drains, draws, removes every turn.',
+  'Hogaak, Arisen Necropolis':'An 8/8 trampler on turn two.',
+  'Progenitus':'Protection from everything — you can\'t answer it later.',
+  'Glimpse of Nature':'Elves draws its deck with it.',
+  'Oko, Thief of Crowns':'Takes over the board by itself.',
+  'Grief':'Strips your best card and leaves a body.',
+  'Mystic Forge':'Plays the deck off the top in artifact combo.',
+  'Coveted Jewel':'Seven-plus mana, often the combo turn.',
+  'Painter\'s Servant':'With Grindstone it mills your whole library.',
+};
+const CP_LET={
+  'Brainstorm':'A cantrip — never worth two cards.','Ponder':'A cantrip.','Preordain':'A cantrip.','Consider':'A cantrip.','Opt':'A cantrip.',
+  'Gitaxian Probe':'Free card draw — let it go.','Mishra\'s Bauble':'Free cantrip artifact.','Street Wraith':'Cycled for free.',
+  'Lotus Petal':'One mana, once — counter the payoff instead.','Chrome Mox':'One mana — counter the payoff.','Mox Diamond':'One mana — counter the payoff.',
+  'Simian Spirit Guide':'Exiled for mana; can\'t be countered.','Elvish Spirit Guide':'Exiled for mana; can\'t be countered.',
+  'Dark Ritual':'Counter what it pays for, not the ritual.','Cabal Ritual':'Counter what it pays for.','Lion\'s Eye Diamond':'Counter the spell it fuels.',
+  'Duress':'Takes one card; not worth two.','Cabal Therapy':'Not worth two cards.','Edge of Autumn':'A land fetch.',
+  'Thoughtseize':'Usually not worth two cards — unless you must protect a key spell.',
+  'Expedition Map':'A tutor for a land.','Crop Rotation':'Usually fetches a land — counter if it finds a lock land.',
+  'Fatal Push':'Removal on a small creature.','Lightning Bolt':'Three damage — save Force unless it kills your key threat.',
+  'Unholy Heat':'Removal — save Force unless it hits your key threat.','Prismatic Ending':'Small removal.','Swords to Plowshares':'Removal — save Force unless it hits your key threat.',
+  'Skateboard':'Small artifact.','Pyrite Spellbomb':'Small artifact.','Chromatic Star':'Cantrip artifact.','Sewer-veillance Cam':'Small artifact.',
+  'Nettle Sentinel':'A one-drop.','Heritage Druid':'A mana elf.','Birchlore Rangers':'A mana elf.','Elvish Visionary':'A cantrip creature.',
+  'Wild Cantor':'A one-shot mana creature.','Stitcher\'s Supplier':'A one-drop.','Carrion Feeder':'A one-drop.','Gravecrawler':'A one-drop.',
+  'Dragon\'s Rage Channeler':'A one-drop threat.','Nethergoyf':'A one-drop threat.','Moonshadow':'A one-drop threat.','Ocelot Pride':'A one-drop.',
+  'Guide of Souls':'A one-drop.','Mockingbird':'A small creature.','Wirewood Symbiote':'A one-drop.','Quirion Ranger':'A one-drop.',
+  'Birds of Paradise':'A mana creature.','Ignoble Hierarch':'A mana creature.','Noxious Revival':'Small graveyard trick.',
+  'Mox Pearl':'Vintage Mox — Mental Misstep it, don\'t Force it.','Mox Sapphire':'Vintage Mox.','Mox Jet':'Vintage Mox.','Mox Ruby':'Vintage Mox.','Mox Emerald':'Vintage Mox.',
+  'Mox Opal':'Artifact mana.','Mana Vault':'One burst of mana.','Manifold Key':'Small artifact — unless they have Time Vault.','Voltaic Key':'Small artifact — unless they have Time Vault.',
+  'Sensei\'s Divining Top':'Card selection.','Vexing Bauble':'Small artifact.','Soul-Guide Lantern':'Small hate artifact.','Pithing Needle':'Small hate artifact.',
+  'Disruptor Flute':'Small hate artifact.','Giant\'s Boulder':'Small artifact.','Mishra\'s Research Desk':'Small artifact.','Portable Hole':'Small removal.',
+  'Lich\'s Relic':'Small artifact.','Gaea\'s Will':'Counter what it replays.','Memory\'s Journey':'Graveyard hate.','Chain of Vapor':'Bounce — counter the combo.',
+  'Spell Pierce':'A counter — fight over the spell it protects.','Flusterstorm':'A counter.','Mental Misstep':'A counter.','Daze':'Free counter — not worth Force.',
+  'Pact of Negation':'A counter.','Force of Negation':'A counter.','Mystical Dispute':'A counter.','Misdirection':'A redirect.','Veil of Summer':'Protection.',
+  'Narcomoeba':'Comes free from the graveyard.','Basking Rootwalla':'Small madness creature.','Blazing Rootwalla':'Small madness creature.','Golgari Thug':'A dredger.',
+  'Serum Powder':'Mulligan tool.','Careful Study':'Discard enabler.','Personal Tutor':'Tutor to the top.','Tune the Narrative':'A cantrip.',
+};
+// situational: return {v, why} for the spell in context, or null to fall back to the general rules
+const ownCreatures=c=>G.bf.filter(q=>q.ctl===c&&isCreature(q));
+const myBest=p=>G.bf.filter(q=>q.ctl===p&&!isLand(q)).sort((a,b)=>permValue(b)-permValue(a))[0];
+const targetOf=it=>{try{const t=(it.targets||[]).flat()[0];return t?deref(t):null;}catch(e){return null;}};
+const CP_DEPENDS={
+  'Reanimate':{why:'Counter it when the target is a big creature.',f:it=>{const t=targetOf(it);const c=t&&(t.card||t.c);return c&&DEF(c).mv>=5?9.5:4;}},
+  'Animate Dead':{why:'Counter it when the target is a big creature.',f:it=>{const t=targetOf(it);const c=t&&(t.card||t.c);return c&&DEF(c).mv>=5?9.5:4;}},
+  'Necromancy':{why:'Counter it when it returns a big creature.',f:()=>8.5},
+  'Dread Return':{why:'Counter it when it returns Thassa\'s Oracle or a fatty.',f:it=>{const t=targetOf(it);const c=t&&(t.card||t.c);return c&&(DEF(c).mv>=5||c.name==='Thassa\'s Oracle')?10:5;}},
+  'Entomb':{why:'Counter it only if you have nothing for the reanimation spell that follows.',f:(it,p)=>counterCount(p)>=2?5:7.6},
+  'Thassa\'s Oracle':{why:'Counter it when their library is nearly empty (after Doomsday or a mill).',f:it=>P(it.controller).lib.length<=8?10:3},
+  'Balustrade Spy':{why:'Counter it when they have one land or fewer left in the library — it mills them out to win.',f:it=>P(it.controller).lib.filter(c=>DEF(c).types.includes('Land')).length<=1?10:5},
+  'Undercity Informer':{why:'Counter it when their library has almost no lands left.',f:it=>P(it.controller).lib.filter(c=>DEF(c).types.includes('Land')).length<=1?10:5},
+  'Lively Dirge':{why:'Counter it when it brings back the combo pieces.',f:()=>8},
+  'Craterhoof Behemoth':{why:'Counter it when they have three or more creatures — it\'s lethal.',f:it=>ownCreatures(it.controller).length>=3?12:7},
+  'Green Sun\'s Zenith':{why:'Counter it for X of 6 or more (Craterhoof, Progenitus).',f:it=>(it.x||0)>=6?10:4},
+  'Tendrils of Agony':{why:'Counter it when the storm count would kill you.',f:(it,p)=>(stormCount()+1)*2>=P(p).life?12:6},
+  'Grapeshot':{why:'Counter it when the storm count is lethal or kills your key creature.',f:(it,p)=>stormCount()+1>=P(p).life?12:5},
+  'Brain Freeze':{why:'Counter it when the copies would mill you out.',f:(it,p)=>(stormCount()+1)*3>=P(p).lib.length?12:5},
+  'Empty the Warrens':{why:'Counter it with a big storm count.',f:()=>stormCount()>=4?9:5},
+  'Infernal Tutor':{why:'Counter it in storm when their hand is nearly empty — it finds Ad Nauseam or Tendrils.',f:it=>P(it.controller).hand.length<=2?8.5:6},
+  'Demonic Tutor':{why:'Counter it in combo decks; let it go against fair decks.',f:it=>foeIsCombo(opp(it.controller))?8:5.5},
+  'Vampiric Tutor':{why:'Counter it in combo decks.',f:it=>foeIsCombo(opp(it.controller))?7.6:5},
+  'Death Wish':{why:'In storm it fetches Tendrils or Ad Nauseam — counter it on the combo turn.',f:it=>castN(it.controller)>=3?8.5:7},'Burning Wish':{why:'Counter it when it fetches the kill.',f:()=>7},
+  'Gifts Ungiven':{why:'Counter it in Breach decks — it sets up the combo.',f:()=>7.6},
+  'Merchant Scroll':{why:'Finds a counterspell or Ancestral — usually let it go.',f:()=>5},
+  'Dig Through Time':{why:'Big card advantage — counter it in long games.',f:()=>7},
+  'Treasure Cruise':{why:'Card advantage — counter it if you\'re trading resources.',f:()=>6.5},
+  'Lórien Revealed':{why:'Card advantage — let it go unless the game is about cards.',f:()=>5.5},
+  'Stock Up':{why:'Card selection — let it go.',f:()=>4.5},'Flow State':{why:'Card selection — let it go.',f:()=>4},
+  'Paradoxical Outcome':{why:'Counter it when they have several artifacts — it draws a pile.',f:it=>G.bf.filter(q=>q.ctl===it.controller&&DEF(q).types.includes('Artifact')).length>=3?9:6},
+  'Time Vault':{why:'Counter it when they have a Key — infinite turns.',f:it=>G.bf.concat(P(it.controller).hand).some(q=>/Voltaic Key|Manifold Key|Tezzeret/.test(NM(q)||q.name))?10:6.5},
+  'Grindstone':{why:'Counter it when Painter\'s Servant is in play.',f:it=>G.bf.some(q=>q.ctl===it.controller&&NM(q)==='Painter\'s Servant')?10:3},
+  'Cephalid Illusionist':{why:'Counter it when they have Shuko or Nomads en-Kor ready.',f:it=>G.bf.some(q=>q.ctl===it.controller&&/Shuko|Nomads en-Kor/.test(NM(q)))?10:6},
+  'Agatha\'s Soul Cauldron':{why:'Counter it when it would give a combo ability to their creatures.',f:()=>6},
+  'Blood Moon':{why:'Counter it when you rely on non-basic lands.',f:(it,p)=>G.bf.filter(q=>q.ctl===p&&isLand(q)&&!DEF(q).supers.includes('Basic')).length>=2?10:3},
+  'Magus of the Moon':{why:'Counter it when you rely on non-basic lands.',f:(it,p)=>G.bf.filter(q=>q.ctl===p&&isLand(q)&&!DEF(q).supers.includes('Basic')).length>=2?9:3},
+  'Chalice of the Void':{why:'Counter it when X hits most of your deck (usually X=1 against blue).',f:(it,p)=>{const x=it.x||0;const n=[...P(p).hand,...P(p).lib].filter(c=>!DEF(c).types.includes('Land')&&DEF(c).mv===x).length;return n>=10?9.5:n>=6?7.6:3;}},
+  'Trinisphere':{why:'Counter it when your deck is full of cheap spells.',f:(it,p)=>{const n=[...P(p).hand,...P(p).lib].filter(c=>!DEF(c).types.includes('Land')&&DEF(c).mv<=2).length;return n>=20?9:5;}},
+  'Sphere of Resistance':{why:'Counter it when your deck is cheap spells.',f:()=>6},'Thorn of Amethyst':{why:'Counter it against a spell-heavy deck.',f:()=>6},
+  'Null Rod':{why:'Counter it when your deck relies on artifacts.',f:(it,p)=>G.bf.filter(q=>q.ctl===p&&DEF(q).types.includes('Artifact')).length>=2?8.5:4},
+  'Stony Silence':{why:'Counter it when your deck relies on artifacts.',f:(it,p)=>G.bf.filter(q=>q.ctl===p&&DEF(q).types.includes('Artifact')).length>=2?8.5:4},
+  'Ensnaring Bridge':{why:'Counter it when you\'re winning with creatures.',f:(it,p)=>ownCreatures(p).length>=1?8.5:2},
+  'Archon of Emeria':{why:'Counter it if you\'re a storm or combo deck.',f:(it,p)=>foeIsComboSelf(p)?7.6:4},
+  'Lodestone Golem':{why:'Taxes every nonartifact spell — counter it if you\'re a spell deck.',f:()=>7},
+  'The One Ring':{why:'A card-advantage engine that also blanks your next turn of attacks — counter in grindy games.',f:(it,p)=>foeIsComboSelf(p)?5:8},
+  'Karn, the Great Creator':{why:'Counter it — it shuts off your artifacts and tutors their lock pieces.',f:()=>8.5},
+  'Ugin, Eye of the Storms':{why:'Exiles your best permanents each turn — counter it.',f:()=>8.5},
+  'Teferi, Time Raveler':{why:'Counter it if you\'re an instant-speed or counterspell deck.',f:(it,p)=>counterCount(p)>=1?8:6},
+  'Kaito, Bane of Nightmares':{why:'A strong planeswalker — counter it in fair matchups.',f:()=>7.6},
+  'Wrenn and Six':{why:'Counter it if you have X/1 creatures or depend on non-basic lands.',f:(it,p)=>ownCreatures(p).some(q=>tough(q)<=1)?8:6},
+  'Tezzeret, Cruel Captain':{why:'Counter it when it untaps a Key with Time Vault or ramps them big.',f:()=>7},
+  'The Theorist, Jace Beleren':{why:'Card advantage — usually let it go.',f:()=>5.5},'Chandra, Chill of Compliance':{why:'Usually let it go.',f:()=>5},
+  'Murktide Regent':{why:'Counter it when you can\'t remove a big flier.',f:(it,p)=>P(p).hand.some(c=>/Swords to Plowshares|Fatal Push|Snuff Out|Solitude|Dismember/.test(c.name))?6:8},
+  'Quantum Riddler':{why:'Card-advantage flier — counter it in a fair game.',f:()=>7},
+  'Orcish Bowmasters':{why:'Counter it if you draw extra cards or have X/1 creatures.',f:(it,p)=>ownCreatures(p).some(q=>tough(q)<=1)||P(p).hand.some(c=>DIGGERS.has(c.name))?7.6:5.5},
+  'Up the Beanstalk':{why:'A slow card-advantage engine — let it go.',f:()=>5},
+  'Fable of the Mirror-Breaker':{why:'Strong value in three chapters — counter it in a fair game.',f:()=>7.6},
+  'Phlage, Titan of Fire\'s Fury':{why:'Removal plus life — counter it if it kills your key creature.',f:(it,p)=>{const b=myBest(p);return b&&isCreature(b)&&tough(b)<=3?7.6:6;}},
+  'Stoneforge Mystic':{why:'Finds equipment — counter it in creature matchups.',f:()=>6.5},
+  'Seasoned Dungeoneer':{why:'Takes the initiative — counter it unless you can attack back.',f:()=>8},
+  'Undermountain Adventurer':{why:'Takes the initiative — counter it.',f:()=>8},'White Plume Adventurer':{why:'Takes the initiative — counter it.',f:()=>8},
+  'Thought-Knot Seer':{why:'Takes your best card — counter it when you hold a combo piece.',f:(it,p)=>foeIsComboSelf(p)?8:6.5},
+  'Reality Smasher':{why:'A fast 5/5 — counter it when you\'re behind on board.',f:(it,p)=>danger(p,5)>=2?8:6},
+  'Fury':{why:'Counter it when it would kill two or more of your creatures.',f:(it,p)=>ownCreatures(p).filter(q=>tough(q)<=2).length>=2?8:5},
+  'Solitude':{why:'Counter it when it would exile your key creature.',f:(it,p)=>{const b=ownCreatures(p).sort((a,b)=>permValue(b)-permValue(a))[0];return b&&permValue(b)>=6?8:4;}},
+  'Subtlety':{why:'Counter it when it would tuck your big creature or walker.',f:()=>6},
+  'Snuff Out':{why:'Counter it when it kills your key creature.',f:(it,p)=>{const t=targetOf(it);return t&&t.q&&permValue(t.q)>=6?8:4;}},
+  'Dismember':{why:'Counter it when it kills your key creature.',f:(it,p)=>{const t=targetOf(it);return t&&t.q&&permValue(t.q)>=6?8:4;}},
+  'Kozilek\'s Command':{why:'Usually let it go.',f:()=>5},'Eldrazi Confluence':{why:'Usually let it go.',f:()=>5},
+  'Wrath of the Skies':{why:'Counter it when it would wipe two or more of your permanents.',f:(it,p)=>G.bf.filter(q=>q.ctl===p&&!isLand(q)).length>=2?8:3},
+  'Hymn to Tourach':{why:'Two random cards — counter it early.',f:()=>7.6},'Mind Twist':{why:'Counter it when X is big.',f:it=>(it.x||0)>=3?9:5},
+  'Echoes of Eternity':{why:'Counter it — it doubles their Eldrazi triggers.',f:()=>7.6},'World Breaker':{why:'Counter it if it would hit your key land or artifact.',f:()=>6.5},
+  'Sowing Mycospawn':{why:'Counter it when kicked — it ramps them.',f:()=>6.5},'Deep Space 9':{why:'Counter it — big mana.',f:()=>7.6},
+  'Transmute Artifact':{why:'Counter it when it finds their combo piece.',f:()=>7},'Sink into Stupor':{why:'Usually let it go.',f:()=>5},
+  'Step Through':{why:'Usually let it go.',f:()=>4.5},'Life from the Loam':{why:'Counter it when they have Wasteland recursion online.',f:()=>6},
+  'Exploration':{why:'Let it go.',f:()=>4},'Walk-In Closet':{why:'Let it go.',f:()=>4},'Malevolent Rumble':{why:'Let it go.',f:()=>3.5},
+  'Bridge from Below':{why:'Counter it in graveyard combo.',f:()=>6.5},'Vengevine':{why:'Let it go — it returns anyway.',f:()=>4},
+  'Hollow One':{why:'Let it go.',f:()=>5},'Golgari Grave-Troll':{why:'Let it go.',f:()=>4},
+  'Static Prison':{why:'Usually let it go.',f:()=>4},'Goblin Bombardment':{why:'Counter it if you play X/1 creatures or Oracle combo.',f:()=>6},
+  'Collector Ouphe':{why:'Counter it if you rely on artifacts.',f:(it,p)=>G.bf.filter(q=>q.ctl===p&&DEF(q).types.includes('Artifact')).length>=2?8:4},
+  'Counterbalance':{why:'Locks out your cheap spells with Brainstorm or Top — counter it if your deck is mostly one- and two-drops.',f:(it,p)=>[...P(p).hand,...P(p).lib].filter(c=>!DEF(c).types.includes('Land')&&DEF(c).mv<=2).length>=18?8:5.5},
+  'Phyrexian Dragon Engine':{why:'A sticky threat in artifact decks — counter it if you can\'t remove artifacts.',f:()=>6.5},
+  'Glaring Fleshraker':{why:'Grows their board every turn in Eldrazi decks — answer it early.',f:(it,p)=>danger(p,2)>=2?7.6:6},
+  'Loki, God of Mischief':{why:'Part of the Cephalid combo — counter it if the combo is close.',f:()=>6.5},
+  'Snapcaster Mage':{why:'Rebuys a spell — usually let it go.',f:()=>5.5},
+  'Sol Ring':{why:'Counter it on turn one or two — fast mana.',f:()=>G.turnNo<=4?7.6:4},'Mana Crypt':{why:'Counter it on turn one or two.',f:()=>G.turnNo<=4?7.6:4},
+  'Black Lotus':{why:'Counter the spell it pays for.',f:()=>5},'Grim Monolith':{why:'Counter it early in artifact ramp.',f:()=>6},
+};
+function counterCount(p){return P(p).hand.filter(c=>/counter target/i.test(DEF(c).text||'')).length;}
+function stormCount(){return Math.max(0,castN(0)+castN(1)-1);}
+function foeIsComboSelf(p){return typeof deckIsCombo==='function'?deckIsCombo(p):false;}
+// The policy for a spell on the stack, from p's point of view: {tier, v, why}
+function counterPolicy(it,p){const d=SD(it);const n=d.name;
+  if(CP_ALWAYS[n])return{tier:'always',v:Math.max(10,BOMBS[n]||0),why:CP_ALWAYS[n]};
+  if(CP_DEPENDS[n]){let v=5;try{v=CP_DEPENDS[n].f(it,p);}catch(e){}return{tier:v>=7.5?'always':'depends',v,why:CP_DEPENDS[n].why,cond:true};}
+  if(CP_LET[n])return{tier:'let',v:Math.min(3,_lv(it,p)),why:CP_LET[n]};
+  return null;}
+function _lv(){return 3;}
+// the static rating, without game context (for the guides)
+function staticPolicy(name){if(CP_ALWAYS[name])return{tier:'always',why:CP_ALWAYS[name]};if(CP_DEPENDS[name]){const e=CP_DEPENDS[name];if(e.f.length===0){const v=e.f();return{tier:v>=7.5?'always':v<=5.5?'let':'depends',why:e.why};}return{tier:'depends',why:e.why};}if(CP_LET[name])return{tier:'let',why:CP_LET[name]};
+  const d=DB[name];if(!d)return null;const t=d.types;
+  if(t.includes('Planeswalker'))return{tier:'depends',why:'A planeswalker — counter it if you can\'t attack it down.'};
+  if(t.includes('Creature')){const pw=(d.pt||[0])[0]||0;if(d.mv>=5||pw>=5)return{tier:'depends',why:'A big threat — counter it if you have no removal for it.'};return{tier:'let',why:'A small creature — answer it on the board.'};}
+  if(/counter target/i.test(d.text||''))return{tier:'let',why:'A counterspell — fight over the spell it protects.'};
+  if(/draw|look at the top/i.test(d.text||'')&&d.mv<=2)return{tier:'let',why:'Card selection — not worth two cards.'};
+  return{tier:'depends',why:'Judge it by what it does to you right now.'};}
+
+// plug the policy into the computer's counter decisions
+{const _tv=threatValue2;threatValue2=function(it,p){const base=_tv(it,p);if(lvl(p)<1||it.kind!=='spell')return base;
+  const pol=counterPolicy(it,p);if(!pol)return base;
+  if(pol.tier==='let'){const d=SD(it);// small spells: still respect lethal danger
+    const lethal=d.types.includes('Creature')&&danger(p,(d.pt||[0])[0]||0)>=3;return lethal?Math.max(pol.v,8):Math.min(base,pol.v);}
+  let v=pol.v;if(P(p).life<=3)v+=1;return v;};}
+
+// count how long the computer spends thinking each turn (feeds the thinking budget in search.js)
+{const _pri=aiPriority;aiPriority=async function(p){const t=Date.now(),g=G;try{return await _pri(p);}finally{if(g===G&&!G.sim){if(THINK.turn!==G.turnNo){THINK.turn=G.turnNo;THINK.used=0;}THINK.used+=Date.now()-t;}}};}
+
 // ===================== sideboards =====================
 // Built only from implemented cards, in each deck's colours, along the lines of the decks' real sideboards.
 const SIDES={
@@ -4911,7 +5141,7 @@ function stackHTML(){const items=G.stack.slice();if(!items.length)return '';
     const sc=it.kind==='spell'&&it.card?it.card.id:0;
     return `<div class="sitem ${isHuman(it.controller)?'mine':'theirs'}${top?' stop':''}${fresh&&!sc?' new':''}${G.resolving===it?' res':''}${it.kind!=='spell'?' abil':''}${sc&&FLY.hide.has(sc)?' arriving':''}" data-name="${esc(nm)}"${sc?` data-c="${sc}"`:''} data-sid="${it.id}" style="--k:${k}">
       <div class="simg">${artImg(nm,'normal')}<span class="sfb">${esc(nm2)}</span></div>
-      <div class="scap"><b>${esc(nm2)}</b><span>${kind}${it.kind!=='spell'?': '+esc(it.label||''):''}${it.uncounterable?' · can\'t be countered':''}</span>${tl}</div></div>`;}).join('')}</div>`;}
+      <div class="scap"><b>${esc(nm2)}</b><span>${kind}${it.kind!=='spell'?': '+esc(it.label||''):''}${it.uncounterable?' · can\'t be countered':''}</span>${tl}${(typeof counterHint==='function'&&!isHuman(it.controller)&&it.kind==='spell'&&!it.uncounterable)?counterHint(it):''}</div></div>`;}).join('')}</div>`;}
 function nextStepLabel(){const i=STEPS.indexOf(G.step);for(let k=i+1;k<STEPS.length;k++){const s=STEPS[k];if(s==='cleanup')break;if(['blockers','damage','combat_end'].includes(s)&&G.skipCombat)continue;return STEP_LABEL[s];}return 'Next turn';}
 const PH_TINY={upkeep:'Up',draw:'Draw',main1:'M1',combat_begin:'Cmb',attackers:'Atk',blockers:'Blk',damage:'Dmg',combat_end:'EoC',main2:'M2',end:'End'};
 const PH_SHORT={upkeep:'Upkeep',draw:'Draw',main1:'Main 1',combat_begin:'Combat',attackers:'Attack',blockers:'Block',damage:'Damage',combat_end:'End combat',main2:'Main 2',end:'End'};
@@ -5025,7 +5255,8 @@ function renderTable(){const before=snapRects();
   $('#seam').innerHTML=`<div class="tleft"><span class="tchip ${G.active===0?'me':'op'}">Turn ${G.turnNo}</span><span class="ticker" title="Open the game log" data-log>${last?last.msg:''}</span></div>${phaseHTML()}<div class="tright"></div>`;
   const sv=$('#stackView');const sh=stackHTML();sv.innerHTML=sh;sv.classList.toggle('on',!!sh);
   $('#dock').innerHTML=`<p class="prompt">${esc(prompt())}</p><div class="btns">${primaryBtn().replace('class="btn prim"',`class="btn prim" style="${phase(1600)}"`)}</div>
-    <label class="fc" title="Stop every time you get priority"><input type="checkbox" id="fullctl" ${G.fullControl?'checked':''}> Full control</label>`;
+    <label class="fc" title="Stop every time you get priority"><input type="checkbox" id="fullctl" ${G.fullControl?'checked':''}> Full control</label>
+    <label class="fc" title="Show whether the opponent's spell is worth countering"><input type="checkbox" id="hintctl" ${typeof HINTS!=='undefined'&&HINTS?'checked':''}> Counter hints</label>`;
   document.body.classList.toggle('mypri',!!G.wait);document.body.classList.toggle('opturn',G.active===1);document.body.classList.toggle('hasstack',!!sh);$('#table').style.setProperty('--ph',`-${((performance.now()%2400)/1000).toFixed(2)}s`);
   fx();animate(before);}
 function fx(){const lives=[P(0).life,P(1).life];
@@ -5147,7 +5378,7 @@ document.addEventListener('click',e=>{const t=e.target;
     else if(v==='blk-ok')G.ui.done([...G.ui.pairs.entries()]);return;}
   if(t.id==='again'){startMatch();return;}
 });
-document.addEventListener('change',e=>{if(e.target.id==='fullctl'&&G){G.fullControl=e.target.checked;}});
+document.addEventListener('change',e=>{if(e.target.id==='fullctl'&&G){G.fullControl=e.target.checked;}if(e.target.id==='hintctl'){HINTS=e.target.checked;try{localStorage.setItem('ld_hints',HINTS?'1':'0');}catch(x){}render();}});
 document.addEventListener('mouseover',e=>{if(TOUCH)return;const n=e.target.closest('[data-name]');if(n&&!n.closest('#preview')){if(n.closest('.mcard'))return;if(n.closest('#myHand')){hidePreview();return;}showPreview(n.dataset.name,n.dataset.pid,n);}else hidePreview();});
 document.addEventListener('scroll',hidePreview,true);
 document.addEventListener('keydown',e=>{if(e.target.tagName==='TEXTAREA'||e.target.tagName==='INPUT')return;
@@ -5658,6 +5889,163 @@ let knownLog=0;
 document.addEventListener('click',e=>{if(e.target.closest('#known .kx')){KNOWN=null;renderKnown();}});
 document.addEventListener('mouseover',e=>{const li=e.target.closest('#known li[data-name]');if(li&&typeof showPreview==='function')try{showPreview(li.dataset.name,null,li);}catch(x){}});
 document.addEventListener('mouseout',e=>{if(e.target.closest('#known li[data-name]')&&typeof hidePreview==='function')hidePreview();});
+
+// ===================== Learn the deck: guides for every preset =====================
+// plan: how the deck wins · mull: what to keep · lines: preferred sequences · tips: common mistakes to avoid
+const LEARN={
+sns:{plan:'Resolve Show and Tell or Sneak Attack and put Emrakul or Atraxa into play. Everything else digs for those cards or protects them.',
+  mull:'Keep a hand with a payoff (Show and Tell or Sneak Attack), a big creature or Omniscience, and enough mana — or two cantrips that dig for them. Lotus Petal and Chrome Mox count as mana.',
+  lines:['Turn 1: land, Ponder or Brainstorm. Hold Brainstorm until you have a fetch land to shuffle away what you put back.',
+    'Turn 2–3: Show and Tell with Force of Will or Spell Pierce backup. Put Emrakul or Atraxa in; Omniscience if your hand is full of fatties.',
+    'Sneak Attack: cast it the turn before you can pay {R} again, then Sneak in Emrakul at the start of combat for an instant kill.',
+    'Against counterspells: bait with Stock Up or a cantrip, or wait until you can back the combo with two protection spells.'],
+  tips:['Never Show and Tell with no creature in hand.','Show and Tell also gives the opponent a free permanent — check what they could drop.','Emrakul\'s shuffle trigger protects you from graveyard decks.']},
+eldrazi:{plan:'Use Eldrazi Temple, Ancient Tomb and Lotus Petal to cast big Eldrazi a turn or two early and beat down before the opponent sets up.',
+  mull:'Keep two lands with at least one fast-mana land (Temple, Tomb, City of Traitors) and a three- or four-drop. Chalice of the Void on 1 is a strong turn-one play.',
+  lines:['Turn 1: Ancient Tomb into Chalice of the Void on 1 against blue tempo, storm or Dimir.','Turn 2: Thought-Knot Seer — take their counterspell or combo piece.',
+    'Keep attacking every turn; Reality Smasher punishes their removal.','Kozilek\'s Command at the end of their turn: kill a creature or draw.'],
+  tips:['Ancient Tomb hurts — track your life against aggro.','Chalice on 0 is right against Lotus Petal and Moxen decks.']},
+doomsday:{plan:'Cast Doomsday to build a five-card pile, draw into it and win with Thassa\'s Oracle. Protect the turn with Force of Will, Daze and Misdirection.',
+  mull:'Keep Doomsday (or two cantrips), black mana for it, and ideally one piece of protection.',
+  lines:['Turn 1–2: cantrip and Thoughtseize to clear the way.','Combo turn: Dark Ritual into Doomsday with protection up. A simple pile: Brainstorm, Lion\'s Eye Diamond, cantrips into Thassa\'s Oracle.',
+    'Fire Doomsday at the end of their turn if they tap out; then untap and win.','Hold Daze for their counterspell on Doomsday itself.'],
+  tips:['Doomsday halves your life — don\'t cast it below 4.','Count your pile before casting: Oracle needs your devotion to blue to be at least your library size.']},
+hogaak:{plan:'A blue tempo deck with Hogaak as the big threat: fill the graveyard with cantrips and Stitcher\'s Supplier, then convoke out Hogaak.',
+  mull:'Keep lands, a cantrip and a threat. Force of Will plus Daze is a fine keep.',
+  lines:['Turn 1: Stitcher\'s Supplier or Moonshadow.','Turn 2: Daze up, or a second threat.','Hogaak when you have three or more creatures and graveyard cards to convoke and delve.'],
+  tips:['Don\'t overcommit into sweepers.','Orcish Bowmasters punishes opposing Brainstorms.']},
+reanimator:{plan:'Discard a fatty with Chart a Course or Entomb-style effects and bring it back with Reanimate or Animate Dead on turn one or two.',
+  mull:'Keep a discard outlet, a reanimation spell and a fatty — or two of the three plus a cantrip.',
+  lines:['Turn 1: land, Chart a Course discarding Atraxa or Archon, then Reanimate next turn.','Turn 1 with Lotus Petal-style mana: discard and reanimate in one turn.',
+    'Thoughtseize first against Force of Will decks so the reanimation resolves.'],
+  tips:['Reanimate costs life equal to the creature\'s mana value — Atraxa costs 7.','Watch out for graveyard hate before you discard.']},
+dimir:{plan:'Cheap threats backed by Force of Will, Daze and removal. Trade one-for-one and win with small creatures and Kaito.',
+  mull:'Keep two lands, a threat, and interaction. Brainstorm hands with one land are fine.',
+  lines:['Turn 1: Moonshadow or Nethergoyf; hold Daze up on turn two.','Kill their first threat with Fatal Push; counter their bomb with Force of Will.',
+    'Brainstorm at the end of their turn, then fetch to shuffle.'],
+  tips:['Don\'t Force cantrips.','Bowmasters at instant speed punishes their draw spells.']},
+beans:{plan:'Up the Beanstalk draws cards off free spells; Murktide Regent and Quantum Riddler close the game.',
+  mull:'Two lands, a cantrip, and interaction or Beanstalk.',
+  lines:['Turn 2: Up the Beanstalk, then cast Force of Will, Leyline Binding or Murktide for extra draws.','Leyline Binding with domain lands costs one mana.'],
+  tips:['Murktide grows with instants and sorceries exiled by delve.']},
+uwc:{plan:'Control: trade removal and counters one-for-one, sweep with Wrath of the Skies, win with Phlage, Teferi and card advantage.',
+  mull:'Three lands and interaction. Card draw is a bonus.',
+  lines:['Hold counters up on their turn; tap out only for Teferi or Lórien Revealed when safe.','Wrath when they commit two or more threats.'],
+  tips:['Teferi stops their instant-speed tricks and counters.','Snapcaster can rebuy Swords or Force of Will\'s target.']},
+elves:{plan:'Play cheap elves, generate a lot of mana with Heritage Druid and Priest of Titania, then Natural Order or Green Sun\'s Zenith for Craterhoof.',
+  mull:'Keep a land, two or more one-drops and a payoff or Glimpse of Nature.',
+  lines:['Turn 1: a mana elf. Turn 2: Heritage Druid plus Nettle Sentinels for a burst of mana.','Glimpse of Nature, then chain one-drops to draw your deck.',
+    'Natural Order for Craterhoof when you have four or more creatures — it\'s lethal.'],
+  tips:['Allosaurus Shepherd makes your green spells uncounterable.','Wait to Craterhoof until it\'s lethal.']},
+cephalid:{plan:'Combo Cephalid Illusionist with Shuko or Nomads en-Kor to mill your library, bringing back Narcomoebas to Dread Return Thassa\'s Oracle.',
+  mull:'Keep Illusionist plus an enabler (Shuko or Nomads), or cantrips to find them.',
+  lines:['Play the enabler first, then Illusionist with protection up.','Mill your library, Dread Return Oracle, win.'],
+  tips:['Have Force of Will or Pact up the combo turn.','Swords can hit their hate creature.']},
+hogaak19:{plan:'The 2019 Bridgevine deck: fill the graveyard, recur Bloodghast and Gravecrawler, and convoke out Hogaak by turn two or three.',
+  mull:'Keep enablers (Stitcher\'s Supplier, Hedron Crab, Careful Study) and a land.',
+  lines:['Turn 1: Stitcher\'s Supplier or Careful Study discarding Vengevine and Bloodghast.','Turn 2: cast two creature spells to return Vengevine; convoke Hogaak.'],
+  tips:['Altar of Dementia mills you for more value — or the opponent for the win.']},
+boros:{plan:'Aggro: cheap creatures that grow, Swords for blockers, Goblin Bombardment to finish.',
+  mull:'Two lands and two or three cheap creatures.',
+  lines:['Curve out turns one to three.','Swords their blocker; attack every turn.'],
+  tips:['Don\'t overextend into a sweeper.']},
+stompy:{plan:'Lock the opponent with Blood Moon, Chalice and Trinisphere on turn one, then beat down.',
+  mull:'Keep a turn-one lock piece with fast mana (Chrome Mox, Spirit Guide) and a threat.',
+  lines:['Turn 1: Chrome Mox or Simian Spirit Guide into Blood Moon or Chalice.','Follow with Fable or Pyrogoyf and attack.'],
+  tips:['Chalice on 1 against cantrip decks; on 0 against Moxen and Petals.']},
+dnt:{plan:'Hatebears, removal and Aether Vial: tax their spells, disrupt mana, and attack.',
+  mull:'Aether Vial or a turn-two creature, plus lands.',
+  lines:['Turn 1: Aether Vial; then play creatures at instant speed.','Stoneforge Mystic finds equipment; Recruiter finds the right hatebear.'],
+  tips:['Solitude is removal at instant speed for free.']},
+urtempo:{plan:'Cheap threats, burn and counters: Delver-style tempo that wins before the opponent stabilises.',
+  mull:'Two lands, a threat, and a cantrip or counter.',
+  lines:['Turn 1: Dragon\'s Rage Channeler; turn 2 hold Daze.','Bolt their creatures early, their face late.'],
+  tips:['Murktide is your big finisher — feed the graveyard.']},
+lands:{plan:'Life from the Loam with Exploration to make land drops every turn; win with manlands and lock their mana.',
+  mull:'Lands and Exploration or Mox Diamond.',
+  lines:['Exploration plus Mox Diamond for extra land drops early.','Loam back Wasteland every turn to lock them.'],
+  tips:['Crop Rotation can fetch a key land at instant speed.']},
+aluren:{plan:'Show and Tell into Omniscience or Atraxa, or Aluren loops with Acererak.',
+  mull:'Show and Tell or Aluren, a payoff and mana.',
+  lines:['Show and Tell with protection up.'],tips:['Veil of Summer protects the combo turn.']},
+welder:{plan:'Artifact value with Goblin Welder and Emry; swap junk artifacts for big ones.',
+  mull:'Mox Opal or Welder with cheap artifacts.',lines:['Welder in a big artifact at the end of their turn.'],tips:['Graveyard hate hurts — play around it.']},
+forge:{plan:'Karn and Mystic Forge with Grim Monolith and Keys to ramp and lock.',mull:'Mana rocks and a payoff.',
+  lines:['Turn 2 Grim Monolith into turn 3 Karn.'],tips:['Manifold Key plus Monolith makes a lot of mana.']},
+storm:{plan:'Cast many cheap spells in one turn, then Ad Nauseam or Tendrils of Agony for the kill.',
+  mull:'Rituals, fast mana and a tutor (Infernal Tutor, Beseech) or the kill spell.',
+  lines:['Discard first (Thoughtseize, Duress) to clear counters.','Combo turn: rituals into Infernal Tutor with an empty hand, then Ad Nauseam, then Tendrils.'],
+  tips:['Lion\'s Eye Diamond cracked in response to Infernal Tutor gives hellbent.']},
+post:{plan:'Tron-style ramp into Karn, Ugin and The One Ring.',mull:'Lands that ramp and a payoff.',
+  lines:['Crop Rotation for a key land at instant speed.'],tips:['Trinisphere slows down cheap-spell decks.']},
+affinity:{plan:'Artifact ramp into Show and Tell or Coveted Jewel combos.',mull:'Mana rocks and a payoff.',
+  lines:['Grim Monolith turn 2, Show and Tell turn 3.'],tips:['Paradox Engine plus rocks makes infinite mana.']},
+mardu:{plan:'Aggro with discard: strip their answers, then attack.',mull:'Two lands and two cheap creatures; Thoughtseize is a bonus.',
+  lines:['Turn 1: Thoughtseize or a one-drop.'],tips:['Bowmasters punishes their card draw.']},
+initiative:{plan:'Fast mana into turn-one initiative creatures, then lock with Chalice.',mull:'Fast mana plus an initiative creature.',
+  lines:['Spirit Guide into Seasoned Dungeoneer turn one.'],tips:['The initiative can be stolen by attacking you — keep blockers.']},
+oops:{plan:'No lands: generate mana with rituals and Spirit Guides, then Balustrade Spy yourself to mill the deck, return Narcomoebas and win with Thassa\'s Oracle.',
+  mull:'Keep enough mana for Spy (four) and Spy or a Summoner\'s Pact.',lines:['Turn 1: rituals into Balustrade Spy targeting yourself.'],
+  tips:['Pact of Negation protects the combo — pay for it next upkeep or lose.']},
+painter:{plan:'Painter\'s Servant plus Grindstone mills their whole library; Welder backup.',mull:'Painter or Grindstone with mana.',
+  lines:['Painter naming blue, then Grindstone.'],tips:['Pyroblast hits any spell once Painter names blue.']},
+cradle:{plan:'Gaea\'s Cradle ramp into Natural Order and Green Sun\'s Zenith.',mull:'Mana creatures and a payoff.',
+  lines:['Cradle with three creatures, then Natural Order for Craterhoof.'],tips:['Thoughtseize protects the combo turn.']},
+dragon:{plan:'Fast red mana into Magus of the Moon and big threats.',mull:'Fast mana plus a three-drop.',
+  lines:['Turn 1: Chrome Mox into Magus of the Moon.'],tips:['Fury is free removal.']},
+};
+// Vintage decks: short guides
+Object.assign(LEARN,{
+vmud:{plan:'Mishra\'s Workshop prison: lock their mana with taxes and win with artifact threats.',mull:'Workshop or fast mana plus a lock piece.',lines:['Workshop into Trinisphere or Chalice turn one.'],tips:['Time Vault plus Manifold Key is an instant win.']},
+vhate:{plan:'White hatebears with fast mana: Archon of Emeria and taxes slow combo; attack.',mull:'Fast mana and two creatures.',lines:['Turn one Archon of Emeria against storm.'],tips:['Initiative creatures snowball quickly.']},
+vbazaar:{plan:'Bazaar of Baghdad aggro: discard creatures that come back for free.',mull:'Bazaar of Baghdad is the whole hand.',lines:['Bazaar turn one, discard Rootwallas and Vengevines.'],tips:['Serum Powder helps find Bazaar.']},
+vbug:{plan:'Blue-black-green midrange with the best spells in the format.',mull:'Lands, a threat and interaction.',lines:['Counter their power, resolve Psychic Frog.'],tips:['Ancestral and Time Walk are always worth protecting.']},
+vblack:{plan:'Black aggro with discard and Grief; reanimate a fatty when you can.',mull:'Discard plus a threat.',lines:['Grief evoked turn one, Reanimate it back.'],tips:['Dark Ritual into Necropotence draws a pile.']},
+veldrazi:{plan:'Eldrazi Temple ramp with Null Rod hate against Moxen.',mull:'Temple or Sol Ring plus a threat.',lines:['Turn one Thought-Knot Seer with fast mana.'],tips:['Null Rod stops their artifact mana.']},
+vesper:{plan:'Esper control: counters, removal, card advantage, win with Frog and Bilbo.',mull:'Lands and counters.',lines:['Hold Force for their power spells.'],tips:['Stony Silence against artifact decks.']},
+vgrixis:{plan:'Grixis control with power: draw cards and win with Oracle or Trainers.',mull:'Mana and counters.',lines:['Fight over their bomb, then win.'],tips:['Demonic Consultation into Oracle is a backup combo.']},
+voath:{plan:'Oath of Druids puts Atraxa into play; Oko and counters protect it.',mull:'Oath of Druids and protection.',lines:['Oath turn one or two with no creatures of your own.'],tips:['Don\'t play creatures yourself — Oath needs you to have fewer.']},
+voutcome:{plan:'Paradoxical Outcome draws a pile off cheap artifacts.',mull:'Moxen and Outcome.',lines:['Play out every Mox, then Outcome to redraw them.'],tips:['Count storm for a big Tendrils-free win.']},
+vjewel:{plan:'Workshop into Coveted Jewel and Paradoxical Outcome for huge mana.',mull:'Fast mana plus Jewel.',lines:['Jewel turn one off Workshop.'],tips:['Time Vault plus Key wins.']},
+vbreach:{plan:'Underworld Breach with Brain Freeze or LED to loop your graveyard.',mull:'Breach plus mana.',lines:['Breach, then Brain Freeze yourself and recast.'],tips:['Gifts Ungiven sets up the loop.']},
+vdredge:{plan:'Dredge with Bazaar: mill yourself, return Ichorid and Narcomoeba, Creeping Chill for reach.',mull:'Bazaar of Baghdad.',lines:['Bazaar turn one and dredge every draw.'],tips:['Mulligan aggressively for Bazaar.']},
+vdoom:{plan:'Doomsday with power: a tighter pile with Ancestral and Gush.',mull:'Doomsday and black mana.',lines:['Doomsday at the end of their turn.'],tips:['Necropotence is a backup engine.']},
+vstorm:{plan:'Vintage storm: power, rituals and Yawgmoth\'s Will into Tendrils.',mull:'Fast mana and a tutor.',lines:['Yawgmoth\'s Will replays the whole graveyard.'],tips:['Tinker can find The One Ring or Fantasticar.']},
+vspy:{plan:'No lands: fast mana into Balustrade Spy or Undercity Informer to mill yourself, then Oracle.',mull:'Mana for Spy and Spy or Beseech.',lines:['Spy targeting yourself on turn one.'],tips:['Pact of Negation protects the combo.']},
+});
+// the counter guide for a deck: its cards sorted by how you should answer them
+function counterGuide(deckId){const p=PRESETS.find(d=>d.id===deckId);if(!p)return null;const out={always:[],depends:[],let:[]};
+  for(const [n] of p.cards){const d=DB[n];if(!d||d.types.includes('Land'))continue;const pol=staticPolicy(n);if(!pol)continue;out[pol.tier].push({name:n,why:pol.why});}
+  for(const k in out)out[k].sort((a,b)=>a.name.localeCompare(b.name));return out;}
+
+// ---- the hint on the opponent's spells on the stack ----
+let HINTS=true;try{HINTS=localStorage.getItem('ld_hints')!=='0';}catch(e){}
+function counterAdvice(it,p){let pol=null;try{pol=counterPolicy(it,p);}catch(e){}
+  let v=pol?pol.v:null,why=pol?pol.why:'';if(v==null){const sp=staticPolicy(SD(it).name)||{tier:'depends',why:''};why=sp.why;v=sp.tier==='always'?9:sp.tier==='let'?3:6;}
+  const tier=v>=7.5?(pol&&pol.tier==='always'&&!pol.cond?'must':'now'):v>=5.5?'maybe':'let';return{tier,why};}
+function counterHint(it){if(!HINTS)return '';const a=counterAdvice(it,0);
+  const lab={must:'Must counter',now:'Counter it now',maybe:'Depends',let:'Let it resolve'}[a.tier];
+  return `<span class="cpol ${a.tier}" title="${esc(a.why)}">${lab}</span><span class="cwhy">${esc(a.why)}</span>`;}
+
+// ---- the Learn the deck section on the home page ----
+function learnDecks(){return PRESETS.filter(d=>(d.format||'legacy')===(typeof FORMAT!=='undefined'?FORMAT:'legacy'));}
+function renderLearn(id){const sel=$('#learnDeck'),body=$('#learnBody');if(!sel||!body)return;
+  const decks=learnDecks();if(!id||!decks.some(d=>d.id===id)){const cur=$('#deckList')&&$('#deckList').value;id=decks.some(d=>d.id===cur)?cur:decks[0]&&decks[0].id;}
+  sel.innerHTML=decks.map(d=>`<option value="${esc(d.id)}"${d.id===id?' selected':''}>${esc(d.name)}</option>`).join('');
+  const d=decks.find(x=>x.id===id);if(!d){body.innerHTML='';return;}const g=LEARN[id]||{};const cg=counterGuide(id);
+  const list=a=>a&&a.length?`<ol>${a.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`:'';
+  const tier=(k,lab,sub)=>cg[k].length?`<div class="ctier ${k}"><h4><i></i>${lab} <small style="font:italic 14px var(--prose);letter-spacing:0;color:var(--parch2)">${sub}</small></h4><dl>${cg[k].map(c=>`<dt>${esc(c.name)}</dt><dd>${esc(c.why)}</dd>`).join('')}</dl></div>`:'';
+  body.innerHTML=`<div class="lgrid"><div>
+     ${g.plan?`<h3>Game plan</h3><p>${esc(g.plan)}</p>`:''}
+     ${g.mull?`<h3>Keep or mulligan</h3><p>${esc(g.mull)}</p>`:''}
+     ${g.lines?`<h3>Preferred lines</h3>${list(g.lines)}`:''}
+     ${g.tips?`<h3>Tips</h3><ul>${g.tips.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}
+     ${!g.plan?'<p>No written guide for this deck yet — the counter guide on the right still applies.</p>':''}</div>
+   <div><h3>Playing against ${esc(d.name)}: what to counter</h3><div class="ctiers">
+     ${tier('always','Always counter','force it if you must')}${tier('depends','Depends','read the situation')}${tier('let','Let it resolve','not worth two cards')}</div></div></div>`;}
+document.addEventListener('change',e=>{if(e.target.id==='learnDeck')renderLearn(e.target.value);if(e.target.id==='deckList')renderLearn(e.target.value);});
+document.addEventListener('click',e=>{if(e.target.closest('[data-fmt]'))setTimeout(()=>renderLearn(),50);});
+setTimeout(()=>{try{renderLearn();}catch(x){console.error(x);}},0);
 
 // ===================== Read a paper deck from photos, and keep exact printings =====================
 const LANGS={en:'English',ja:'Japanese',de:'German',fr:'French',it:'Italian',es:'Spanish',pt:'Portuguese',ru:'Russian',ko:'Korean',zhs:'Chinese (simplified)',zht:'Chinese (traditional)',ph:'Phyrexian'};
