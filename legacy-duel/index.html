@@ -6226,17 +6226,17 @@ function loopBar(n,max){let b=document.getElementById('loopBar');
 {const _r=HOOKS.render;HOOKS.render=function(){const r=_r.apply(this,arguments);
   try{if(G&&!LOOP.run&&G.wait&&!G.busy&&G.priority===ME&&!G.stack.length&&!(G.ui&&G.ui.mode))loopSnap();loopBar();}catch(e){console.error(e);}return r;};}
 {const st=document.createElement('style');st.textContent=`
-#loopBar{position:fixed;left:50%;bottom:calc(var(--handH,170px) + 14px);transform:translate(-50%,12px);z-index:60;display:none;align-items:center;gap:14px;
+#loopBar{position:fixed;left:50%;top:50%;transform:translate(-50%,-40%);z-index:60;display:none;align-items:center;gap:14px;
   max-width:min(92vw,820px);padding:10px 14px;border-radius:12px;background:linear-gradient(180deg,#2a2114,#17120b);color:#f3e6c4;
   border:1px solid #c9a45a;box-shadow:0 10px 30px #0009,0 0 0 1px #0006 inset;font:14px/1.3 'Crimson Text',Georgia,serif;opacity:0;transition:opacity .2s,transform .2s}
-#loopBar.on{display:flex;opacity:1;transform:translate(-50%,0)}
+#loopBar.on{display:flex;opacity:1;transform:translate(-50%,-50%)}
 #loopBar .lp-t{display:flex;flex-direction:column;min-width:0}#loopBar .lp-t b{font-family:'Marcellus SC',Georgia,serif;letter-spacing:.04em;color:#f6d27a}
 #loopBar .lp-t span{opacity:.85;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:420px}
 #loopBar .lp-b{display:flex;gap:6px;flex-shrink:0}
 #loopBar button{font:600 13px system-ui,sans-serif;padding:7px 10px;border-radius:8px;border:1px solid #6b5631;background:#2f2618;color:#f3e6c4;cursor:pointer}
 #loopBar button:hover{background:#3d311f}#loopBar .lp-main{background:linear-gradient(180deg,#f0b54a,#d98b1c);color:#2a1a05;border-color:#f6d27a}
 #loopBar .lp-x{padding:7px 9px;opacity:.7}#loopBar .lp-n{font:600 14px system-ui;color:#f6d27a;min-width:48px;text-align:center}
-@media (max-width:700px){#loopBar{flex-direction:column;align-items:stretch;gap:8px;bottom:calc(var(--handH,120px) + 8px)}#loopBar .lp-t span{max-width:none;white-space:normal}}
+@media (max-width:700px){#loopBar{flex-direction:column;align-items:stretch;gap:8px;}#loopBar .lp-t span{max-width:none;white-space:normal}}
 `;document.head.appendChild(st);}
 
 // ===================== Pass and play =====================
