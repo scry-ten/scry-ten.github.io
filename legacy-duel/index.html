@@ -6047,6 +6047,144 @@ document.addEventListener('change',e=>{if(e.target.id==='learnDeck')renderLearn(
 document.addEventListener('click',e=>{if(e.target.closest('[data-fmt]'))setTimeout(()=>renderLearn(),50);});
 setTimeout(()=>{try{renderLearn();}catch(x){console.error(x);}},0);
 
+// ===================== Art preloading =====================
+// As a game starts, fetch the art for every card in both decks so nothing shows blank the first time it appears.
+const PRELOADED=new Set();
+function preloadDeckArt(g,retry){try{const names=new Set();for(const pl of g.players)for(const z of ['hand','lib','side'])for(const c of (pl[z]||[]))names.add(c.name);
+  const todo=[];for(const n of names){if(n in TOK||!DB[n])continue;wantArtIds(n);for(const v of ['normal','art_crop']){const u=artURL(n,v);if(!PRELOADED.has(u)&&u.startsWith('https://cards.scryfall.io'))todo.push(u);}}
+  // hand and battlefield sizes first, a few at a time so the game itself stays responsive
+  let i=0;const next=()=>{if(i>=todo.length)return;const u=todo[i++];PRELOADED.add(u);const im=new Image();im.decoding='async';im.onload=im.onerror=()=>setTimeout(next,30);im.src=u;};
+  for(let k=0;k<6;k++)next();
+  // cards whose art ids are still being looked up: try again once the lookups finish
+  if(!retry)setTimeout(()=>{if(G===g)preloadDeckArt(g,true);},8000);}catch(e){console.error('preload',e);}}
+
+// ===================== Animated avatars =====================
+// Each game, every player gets a random fantasy character drawn from parts. It idles (bobs and blinks) and reacts:
+// casting, big threats, counterspells, damage, life gain, thinking, winning and losing — with a short speech bubble.
+const AV={g:null,spec:[null,null],mood:[null,null],life:[20,20],over:false};
+const AV_SPECIES=[
+  {k:'human',skin:['#f1c9a5','#d9a37a','#a8714a','#6b4329'],ears:'round'},
+  {k:'elf',skin:['#f3dcc2','#e3c3a0','#c9a27c'],ears:'pointy'},
+  {k:'goblin',skin:['#7fae4c','#6b9a3f','#93b957'],ears:'goblin'},
+  {k:'merfolk',skin:['#5fb0b8','#4b97a8','#79c2c0'],ears:'fin'},
+  {k:'vampire',skin:['#e6e0e6','#d7cfd8'],ears:'pointy',eye:'#d0303a'},
+  {k:'dwarf',skin:['#e8b894','#c98d68'],ears:'round',beard:true},
+  {k:'lich',skin:['#e8e2cf','#d9d1b8'],ears:'none',skull:true,eye:'#7ef0ff'},
+  {k:'construct',skin:['#9aa6b4','#b3a27a','#8c98a8'],ears:'bolt',metal:true,eye:'#ffb347'},
+];
+const AV_HATS=['wizard','hood','horns','crown','none','helm','none'];
+const AV_HAIR=['#2b1d14','#5a3a22','#c98f3a','#e8e0d0','#8a1f1f','#1d2a4a','#3d3d3d'];
+const AV_MANA={W:'#f2e7c2',U:'#3e86c9',B:'#6a5872',R:'#d9543a',G:'#3f9a5a',C:'#a7b1bd'};
+const pickR=a=>a[RNG.int(a.length)];
+function avSpec(i){const pl=P(i);let cols=['C'];try{const d=(typeof PRESETS!=='undefined'&&PRESETS.find(x=>x.id===pl.deckId))||{cards:[...pl.lib,...pl.hand].map(c=>[c.name,1])};cols=colorsOfDeck(d);if(!cols.length)cols=['C'];}catch(e){}
+  const sp=pickR(AV_SPECIES);return{sp,skin:pickR(sp.skin),hat:sp.metal?pickR(['none','helm','crown']):pickR(AV_HATS),hair:pickR(AV_HAIR),beard:sp.beard||(!sp.skull&&!sp.metal&&RNG.int(4)===0),
+    eye:sp.eye||pickR(['#2b2b2b','#3b6ea8','#3f7d43','#6b4a2a']),acc:AV_MANA[cols[0]]||AV_MANA.C,acc2:AV_MANA[cols[1]||cols[0]]||AV_MANA.C,seed:RNG.int(1e6)};}
+function shade(hex,f){const n=parseInt(hex.slice(1),16);let r=n>>16,g=n>>8&255,b=n&255;const t=f<0?0:255,p=Math.abs(f);r=Math.round((t-r)*p)+r;g=Math.round((t-g)*p)+g;b=Math.round((t-b)*p)+b;return '#'+((1<<24)+(r<<16)+(g<<8)+b).toString(16).slice(1);}
+function avSVG(i,s){const id='av'+i+'_'+s.seed,sk=s.skin,skd=shade(sk,-.25),ac=s.acc,ac2=s.acc2,hair=s.hair,ey=s.eye;const sp=s.sp;
+  const ears={round:`<ellipse cx="27" cy="54" rx="5" ry="7" fill="${skd}"/><ellipse cx="73" cy="54" rx="5" ry="7" fill="${skd}"/>`,
+    pointy:`<path d="M30 52 L12 40 L30 62Z" fill="${skd}"/><path d="M70 52 L88 40 L70 62Z" fill="${skd}"/>`,
+    goblin:`<path d="M30 50 L4 38 L14 56 L30 62Z" fill="${skd}"/><path d="M70 50 L96 38 L86 56 L70 62Z" fill="${skd}"/>`,
+    fin:`<path d="M29 46 L14 38 L18 52 L12 60 L29 62Z" fill="${shade(sk,-.35)}"/><path d="M71 46 L86 38 L82 52 L88 60 L71 62Z" fill="${shade(sk,-.35)}"/>`,
+    bolt:`<rect x="23" y="50" width="6" height="9" rx="2" fill="${skd}"/><rect x="71" y="50" width="6" height="9" rx="2" fill="${skd}"/>`,none:''}[sp.ears]||'';
+  const hairBack=(s.hat==='none'&&!sp.skull&&!sp.metal)?`<path d="M27 52 Q26 24 50 22 Q74 24 73 52 Q70 36 50 34 Q30 36 27 52Z" fill="${hair}"/>`:'';
+  const hats={wizard:`<path d="M24 36 Q50 30 76 36 L60 6 Q56 2 52 6Z" fill="${ac}"/><path d="M18 38 Q50 28 82 38 Q50 44 18 38Z" fill="${shade(ac,-.3)}"/><path d="M55 16 l2 4 4 .5 -3 3 1 4 -4-2 -4 2 1-4 -3-3 4-.5Z" fill="#ffe69a"/>`,
+    hood:`<path d="M20 70 Q16 26 50 18 Q84 26 80 70 Q74 44 50 40 Q26 44 20 70Z" fill="${shade(ac,-.35)}"/><path d="M26 44 Q50 34 74 44" stroke="${ac}" stroke-width="2" fill="none"/>`,
+    horns:`<path d="M30 36 Q14 26 18 8 Q24 24 36 30Z" fill="#e9dfc6"/><path d="M70 36 Q86 26 82 8 Q76 24 64 30Z" fill="#e9dfc6"/><path d="M28 38 Q50 22 72 38 Q50 32 28 38Z" fill="${hair}"/>`,
+    crown:`<path d="M30 34 L32 20 L40 28 L50 16 L60 28 L68 20 L70 34Z" fill="#e2b85a" stroke="#8a6420" stroke-width="1"/><circle cx="50" cy="27" r="2.6" fill="${ac}"/>`,
+    helm:`<path d="M25 50 Q24 22 50 20 Q76 22 75 50 L70 50 Q68 32 50 31 Q32 32 30 50Z" fill="#8e98a4"/><path d="M48 20 L52 20 L52 48 L48 48Z" fill="#6c7682"/>`,none:''}[s.hat]||'';
+  const beard=s.beard?`<path d="M32 62 Q34 86 50 90 Q66 86 68 62 Q60 74 50 74 Q40 74 32 62Z" fill="${hair}"/>`:'';
+  const face=sp.skull?`<ellipse cx="50" cy="54" rx="22" ry="25" fill="${sk}"/><path d="M38 74 L62 74 L60 80 L40 80Z" fill="${skd}"/>`:sp.metal?`<rect x="28" y="30" width="44" height="48" rx="12" fill="${sk}"/><rect x="34" y="70" width="32" height="5" rx="2" fill="${skd}"/>`:`<ellipse cx="50" cy="54" rx="22" ry="25" fill="${sk}"/>`;
+  const E=(cls,inner)=>`<g class="x ${cls}">${inner}</g>`;const eyeW=sp.skull?'#111':'#fff';
+  const eyes=E('e-normal',`<ellipse cx="41" cy="52" rx="4.6" ry="5" fill="${eyeW}"/><ellipse cx="59" cy="52" rx="4.6" ry="5" fill="${eyeW}"/><circle class="pu" cx="41" cy="53" r="2.4" fill="${ey}"/><circle class="pu" cx="59" cy="53" r="2.4" fill="${ey}"/><g class="lid"><rect x="35" y="46" width="12" height="12" fill="${sk}"/><rect x="53" y="46" width="12" height="12" fill="${sk}"/></g>`)
+    +E('e-up',`<ellipse cx="41" cy="52" rx="4.6" ry="5" fill="${eyeW}"/><ellipse cx="59" cy="52" rx="4.6" ry="5" fill="${eyeW}"/><circle cx="42" cy="49.5" r="2.2" fill="${ey}"/><circle cx="60" cy="49.5" r="2.2" fill="${ey}"/>`)
+    +E('e-wide',`<circle cx="41" cy="51" r="6" fill="${eyeW}"/><circle cx="59" cy="51" r="6" fill="${eyeW}"/><circle cx="41" cy="51" r="1.8" fill="${ey}"/><circle cx="59" cy="51" r="1.8" fill="${ey}"/>`)
+    +E('e-closed',`<path d="M36 49 L45 53 L36 56" stroke="#2a1c14" stroke-width="2.2" fill="none" stroke-linecap="round"/><path d="M64 49 L55 53 L64 56" stroke="#2a1c14" stroke-width="2.2" fill="none" stroke-linecap="round"/>`)
+    +E('e-happy',`<path d="M36 54 Q41 47 46 54" stroke="#2a1c14" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M54 54 Q59 47 64 54" stroke="#2a1c14" stroke-width="2.4" fill="none" stroke-linecap="round"/>`)
+    +E('e-half',`<ellipse cx="41" cy="53" rx="4.6" ry="3.4" fill="${eyeW}"/><ellipse cx="59" cy="53" rx="4.6" ry="3.4" fill="${eyeW}"/><circle cx="40" cy="54" r="2.2" fill="${ey}"/><circle cx="58" cy="54" r="2.2" fill="${ey}"/><path d="M35 50.5 L47 51.5 M53 51.5 L65 50.5" stroke="${skd}" stroke-width="3"/>`)
+    +E('e-glow',`<circle cx="41" cy="52" r="5" fill="${ac}"/><circle cx="59" cy="52" r="5" fill="${ac}"/><circle cx="41" cy="52" r="2.2" fill="#fff"/><circle cx="59" cy="52" r="2.2" fill="#fff"/>`)
+    +E('e-sad',`<path d="M36 51 Q41 56 46 52" stroke="#2a1c14" stroke-width="2.2" fill="none" stroke-linecap="round"/><path d="M54 52 Q59 56 64 51" stroke="#2a1c14" stroke-width="2.2" fill="none" stroke-linecap="round"/>`);
+  const mc=sp.skull?'#2a1c14':'#5a2a1e';
+  const mouths=E('m-neutral',`<path d="M43 68 L57 68" stroke="${mc}" stroke-width="2.4" stroke-linecap="round"/>`)
+    +E('m-smile',`<path d="M41 66 Q50 73 59 66" stroke="${mc}" stroke-width="2.4" fill="none" stroke-linecap="round"/>`)
+    +E('m-big',`<path d="M39 64 Q50 78 61 64Z" fill="${mc}"/><path d="M42 65 Q50 69 58 65" fill="#fff"/>`)
+    +E('m-o',`<ellipse cx="50" cy="69" rx="4" ry="5" fill="${mc}"/>`)
+    +E('m-frown',`<path d="M41 71 Q50 63 59 71" stroke="${mc}" stroke-width="2.4" fill="none" stroke-linecap="round"/>`)
+    +E('m-smirk',`<path d="M42 68 Q52 70 59 64" stroke="${mc}" stroke-width="2.4" fill="none" stroke-linecap="round"/>`)
+    +E('m-grit',`<rect x="41" y="65" width="18" height="6" rx="2" fill="#fff" stroke="${mc}" stroke-width="1.6"/><path d="M47 65 V71 M53 65 V71" stroke="${mc}" stroke-width="1"/>`);
+  const brows=E('b-n',`<path d="M36 44 Q41 42 46 44 M54 44 Q59 42 64 44" stroke="${sp.skull||sp.metal?skd:hair}" stroke-width="2.4" fill="none" stroke-linecap="round"/>`)
+    +E('b-up',`<path d="M36 41 Q41 38 46 41 M54 41 Q59 38 64 41" stroke="${sp.skull||sp.metal?skd:hair}" stroke-width="2.4" fill="none" stroke-linecap="round"/>`)
+    +E('b-angry',`<path d="M36 42 L46 46 M64 42 L54 46" stroke="${sp.skull||sp.metal?skd:hair}" stroke-width="2.8" stroke-linecap="round"/>`)
+    +E('b-sad',`<path d="M36 46 L46 42 M64 46 L54 42" stroke="${sp.skull||sp.metal?skd:hair}" stroke-width="2.4" stroke-linecap="round"/>`);
+  return `<svg class="avsvg" viewBox="0 0 100 100" aria-hidden="true"><defs><radialGradient id="${id}g" cx="50%" cy="38%" r="70%"><stop offset="0" stop-color="${shade(ac,.15)}"/><stop offset=".65" stop-color="${shade(ac2,-.55)}"/><stop offset="1" stop-color="#0c0906"/></radialGradient></defs>
+    <circle cx="50" cy="50" r="50" fill="url(#${id}g)"/><g transform="translate(50 40) scale(1.22) translate(-50 -54)"><g class="bd"><path d="M12 104 Q18 76 50 74 Q82 76 88 104Z" fill="${shade(ac,-.25)}"/><path d="M40 75 L50 90 L60 75" fill="${shade(ac,.2)}"/>
+    <g class="hd">${ears}${hairBack}${face}${beard}${brows}${eyes}${mouths}${hats}</g></g></g><circle class="flash" cx="50" cy="50" r="50"/></svg>`;}
+const AV_FACE={idle:['e-normal','m-neutral','b-n'],think:['e-up','m-neutral','b-n'],cast:['e-glow','m-neutral','b-n'],smug:['e-half','m-smirk','b-n'],shock:['e-wide','m-o','b-up'],
+  hit:['e-closed','m-grit','b-angry'],heal:['e-happy','m-smile','b-n'],angry:['e-normal','m-frown','b-angry'],win:['e-happy','m-big','b-up'],lose:['e-sad','m-frown','b-sad'],happy:['e-happy','m-smile','b-n']};
+const AV_LINES={smug:['Not today.','Denied!','Nice try.','I saw that coming.','Mine now.'],shock:['Uh oh…','Wait, what?','That\'s a problem.','Oh no.','Hmm…'],
+  hit:['Ouch!','Oof.','That stings.','Hey!','Argh!'],bighit:['That really hurt!','Ow, ow, ow!','I felt that one.'],heal:['Much better.','Ahh.','Refreshing.'],
+  angry:['Really?!','Grr…','Come on!','Unbelievable.'],cast:['Behold!','Let\'s see…','Try this.','Here goes.','Resolve!'],big:['Watch this.','Here it comes!','Game on.','Your move.'],
+  win:['GG!','Victory!','Well played.','Ha! Got you.'],lose:['GG…','Well played.','Next time.','Ugh.']};
+(function(){const st=document.createElement('style');st.textContent=`
+.avatar .avimg .avsvg{width:100%;height:100%;display:block;border-radius:50%;overflow:hidden}
+.avsvg .x{display:none}
+${Object.entries(AV_FACE).map(([m,a])=>a.map(c=>`.avatar[data-mood=${m}] .avsvg .${c}`).join(',')+'{display:inline}').join('\n')}
+.avatar:not([data-mood]) .avsvg .e-normal,.avatar:not([data-mood]) .avsvg .m-neutral,.avatar:not([data-mood]) .avsvg .b-n{display:inline}
+.avsvg .hd{transform-origin:50px 80px;animation:avbob 3.2s ease-in-out infinite}
+.avsvg .lid{transform-box:fill-box;transform-origin:center top;transform:scaleY(0);animation:avblink 4.6s infinite}
+.avsvg .flash{fill:transparent;pointer-events:none}
+@keyframes avbob{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-1.6px) rotate(.6deg)}}
+@keyframes avblink{0%,92%,100%{transform:scaleY(0)}95%{transform:scaleY(1)}}
+.avatar[data-mood=hit] .avsvg{animation:avshake .5s ease-in-out 2}.avatar[data-mood=hit] .avsvg .flash{animation:avred .7s ease-out forwards}
+@keyframes avshake{0%,100%{transform:translateX(0)}20%{transform:translateX(-3px) rotate(-2deg)}40%{transform:translateX(3px) rotate(2deg)}60%{transform:translateX(-2px)}80%{transform:translateX(2px)}}
+@keyframes avred{0%{fill:rgba(255,40,30,.55)}100%{fill:transparent}}
+.avatar[data-mood=heal] .avsvg .flash{animation:avgreen .9s ease-out forwards}@keyframes avgreen{0%{fill:rgba(90,230,130,.45)}100%{fill:transparent}}
+.avatar[data-mood=cast] .avsvg .hd,.avatar[data-mood=smug] .avsvg .hd{animation:avcast .9s ease-out}@keyframes avcast{0%{transform:translateY(0) scale(1)}35%{transform:translateY(-3px) scale(1.04)}100%{transform:none}}
+.avatar[data-mood=cast] .avimg{box-shadow:0 0 0 2px var(--avacc),0 0 22px var(--avacc)}
+.avatar[data-mood=shock] .avsvg .hd{animation:avjump .5s ease-out}@keyframes avjump{0%{transform:translateY(0)}30%{transform:translateY(-5px)}100%{transform:none}}
+.avatar[data-mood=win] .avsvg .hd{animation:avwin .7s ease-in-out infinite}@keyframes avwin{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-4px) rotate(3deg)}}
+.avatar[data-mood=lose] .avsvg .hd{animation:none;transform:translateY(3px) rotate(-6deg)}
+.avatar[data-mood=lose] .avsvg{filter:saturate(.5) brightness(.8)}
+.avatar[data-mood=angry] .avsvg .hd{animation:avshake .35s ease-in-out 2}
+.avatar[data-mood=think] .avsvg .hd{animation:avthink 2.4s ease-in-out infinite}@keyframes avthink{0%,100%{transform:rotate(0)}50%{transform:rotate(-4deg)}}
+.avemote{position:absolute;z-index:30;white-space:nowrap;pointer-events:none;font:600 13px/1 Inter;color:#241708;background:#f6ead0;border:1px solid #c9a45c;border-radius:12px;padding:7px 10px;box-shadow:0 6px 18px rgba(0,0,0,.45);
+  right:calc(100% + 10px);top:50%;transform:translateY(-50%);animation:avpop 2.6s ease-out forwards}
+.avemote::after{content:"";position:absolute;right:-6px;top:50%;width:10px;height:10px;background:#f6ead0;border-right:1px solid #c9a45c;border-top:1px solid #c9a45c;transform:translateY(-50%) rotate(45deg)}
+@keyframes avpop{0%{opacity:0;transform:translateY(-50%) scale(.6)}10%{opacity:1;transform:translateY(-50%) scale(1.05)}16%{transform:translateY(-50%) scale(1)}85%{opacity:1}100%{opacity:0;transform:translateY(-60%)}}
+body.mob-port .avemote,body.mob-land .avemote{font-size:11px;padding:5px 8px}
+@media (prefers-reduced-motion:reduce){.avsvg .hd,.avsvg .lid,.avsvg,.avemote{animation:none!important}}
+`;document.head.appendChild(st);})();
+
+function avEnsure(){if(!G||G.sim)return false;if(AV.g!==G){AV.g=G;AV.spec=[avSpec(0),avSpec(1)];AV.mood=[null,null];AV.life=[P(0).life,P(1).life];AV.over=false;AV.emote=[null,null];preloadDeckArt(G);}return true;}
+function avMoodNow(i){const m=AV.mood[i];if(m&&(m.dur===Infinity||performance.now()-m.t0<m.dur))return m;
+  if(G&&!G.over&&G.priority===i&&!isHuman(i)&&!G.stack.length)return{m:'think',t0:0};return null;}
+function avHTML(i){if(!avEnsure())return null;const s=AV.spec[i];return avSVG(i,s);}
+function avSet(i,m,dur,line,quiet){if(!avEnsure())return;AV.mood[i]={m,t0:performance.now(),dur:dur||1500};
+  if(line){const arr=AV_LINES[line]||[line];AV.emote[i]={text:pickR(arr),t0:performance.now()};}
+  if(!quiet)avPaint(i);else setTimeout(()=>avPaint(i),0);if(dur!==Infinity)setTimeout(()=>avPaint(i),(dur||1500)+30);}
+function avPaint(i){const el=document.getElementById('av'+i);if(!el||!AV.spec[i])return;const m=avMoodNow(i);
+  if(m)el.dataset.mood=m.m;else delete el.dataset.mood;el.style.setProperty('--avacc',AV.spec[i].acc);
+  const e=AV.emote[i];const old=el.querySelector('.avemote');
+  if(e&&performance.now()-e.t0<2600){if(!old||old.dataset.t!==String(e.t0)){if(old)old.remove();const b=document.createElement('span');b.className='avemote';b.dataset.t=String(e.t0);b.textContent=e.text;b.style.animationDelay=`-${Math.round(performance.now()-e.t0)}ms`;el.appendChild(b);}}
+  else if(old)old.remove();}
+// swap the deck picture in the HUD portrait for the avatar; mood, glow colour and speech bubble are part of the markup
+// so they survive every redraw of the player panel
+function avTrack(i){const L=P(i).life,d=L-AV.life[i];AV.life[i]=L;
+  if(d<0)avSet(i,'hit',1300,-d>=5?'bighit':-d>=3?'hit':null,true);else if(d>0)avSet(i,'heal',1300,d>=3?'heal':null,true);
+  if(G.over&&!AV.over){AV.over=true;const w=G.winner;if(w===0||w===1){avSet(w,'win',Infinity,'win',true);avSet(1-w,'lose',Infinity,'lose',true);}}}
+{const _h=hudHTML;hudHTML=function(i){let h=_h(i);try{if(avEnsure()){avTrack(i);const sv=avHTML(i);const m=avMoodNow(i);const e=AV.emote[i];const now=performance.now();
+    const bub=e&&now-e.t0<2600?`<span class="avemote" data-t="${e.t0}" style="animation-delay:-${Math.round(now-e.t0)}ms">${esc(e.text)}</span>`:'';
+    h=h.replace(/<span class="avimg">[\s\S]*?<\/span><b class="life">([^<]*)<\/b>/,`<span class="avimg">${sv}</span><b class="life">$1</b>${bub}`);
+    h=h.replace('<div class="avatar',`<div${m?` data-mood="${m.m}"`:''} class="avatar`).replace(`id="av${i}" style="`,`id="av${i}" style="--avacc:${AV.spec[i].acc};`);}}catch(e){console.error('avatar',e);}return h;};}
+{const _r=HOOKS.render;HOOKS.render=function(){const r=_r.apply(this,arguments);try{if(avEnsure()){avTrack(0);avTrack(1);}}catch(e){}return r;};}
+// spells: the caster casts; a must-counter threat makes the caster smug and the other player shocked
+{const _c=onCast;onCast=function(it){try{if(AV.g&&G===AV.g&&!G.sim&&it&&it.kind==='spell'){const c=it.controller,o=1-c;let tier='let';
+    try{tier=counterAdvice(it,o).tier;}catch(e){}
+    if(tier==='must'||tier==='now'){avSet(c,'smug',1800,'big');avSet(o,'shock',1800,'shock');}
+    else avSet(c,'cast',1000,RNG.int(6)===0?'cast':null);}}catch(e){}return _c.apply(this,arguments);};}
+// counterspells: the countered player is annoyed, the counterer is pleased
+{const _k=counterItem;counterItem=function(it,by,o){const was=G.stack.includes(it);const r=_k.apply(this,arguments);
+  try{if(was&&AV.g&&G===AV.g&&!G.sim&&it&&it.controller!=null&&!G.stack.includes(it)){const c=it.controller;avSet(c,'angry',1800,'angry');avSet(1-c,'smug',1800,'smug');}}catch(e){}return r;};}
+
 // ===================== Read a paper deck from photos, and keep exact printings =====================
 const LANGS={en:'English',ja:'Japanese',de:'German',fr:'French',it:'Italian',es:'Spanish',pt:'Portuguese',ru:'Russian',ko:'Korean',zhs:'Chinese (simplified)',zht:'Chinese (traditional)',ph:'Phyrexian'};
 const PHOTO={sample:null,key:null,maxImages:8,rows:[],net:null};
