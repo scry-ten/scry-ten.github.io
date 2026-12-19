@@ -5263,6 +5263,106 @@ function paSpare(p,c,mode){try{const cost=spellCost(p,c,mode||'normal',0,null);c
         held.add(c.id);PA_HELD.set(G,held);log(`${who(p)} holds ${cn(c)} — respecting Daze`,'op');return false;}}}catch(e){console.warn('playaround',e);}
   return _cs.apply(this,arguments);};}
 
+// ===================== Elves combo pilot =====================
+// Legacy Elves wins by chaining cheap Elves: Heritage Druid taps three Elves (even summoning-sick ones) for {G}{G}{G},
+// Nettle Sentinel untaps whenever you cast a green spell, Glimpse of Nature draws a card for every creature cast,
+// and Wirewood Symbiote bounces Elvish Visionary to untap a mana creature and redraw. Quirion Ranger untaps a Priest
+// of Titania (or a tapped Elf). The finish is Natural Order (or Green Sun's Zenith / hard-cast) for Craterhoof Behemoth.
+// This planner plays those lines for the computer, one action per call, before the generic main-phase AI.
+const EL={};
+const elfDeck=p=>{const pl=P(p);return pl.deckId==='elves'||[...pl.hand,...pl.lib,...G.bf.filter(q=>q.ctl===p)].some(c=>(c.card||c).name==='Heritage Druid'||(c.card||c).name==='Glimpse of Nature');};
+const myElves=p=>G.bf.filter(q=>q.ctl===p&&isElf(q));
+const handC=(p,n)=>P(p).hand.find(c=>c.name===n);
+// damage if Craterhoof (haste) arrives now and everything that can still attack does. cost = mana still to pay for the
+// Craterhoof spell (creatures tapped for that mana can't attack), sac = creatures sacrificed to Natural Order.
+function landMana(p){const cr=G.bf.filter(q=>q.ctl===p&&isCreature(q)).length;return P(p).pool.length+G.bf.filter(q=>q.ctl===p&&isLand(q)&&!q.tapped).reduce((s,q)=>s+(NM(q)==='Gaea\'s Cradle'?cr:1),0);}
+function hoofDamage(p,cost,sac){const mine=G.bf.filter(q=>q.ctl===p&&isCreature(q));const n=mine.length+1-(sac||0);
+  let atk=mine.filter(q=>!q.tapped&&(q.sts||hasKw(q,'haste'))).sort((a,b)=>power(b)-power(a));
+  const fromCreatures=Math.max(0,(cost||0)-landMana(p));atk=atk.slice(0,Math.max(0,atk.length-fromCreatures-(sac||0)));
+  let dmg=(5+n)+atk.reduce((s,q)=>s+Math.max(0,power(q))+n,0);
+  const bl=G.bf.filter(q=>q.ctl===1-p&&isCreature(q)&&!q.tapped);dmg-=bl.reduce((s,q)=>s+Math.max(1,tough(q)),0);return dmg;}
+const hoofLethal=(p,cost,sac)=>hoofDamage(p,cost,sac)>=P(1-p).life;
+// Heritage Druid: pick which three Elves to tap — Nettle Sentinels first (they untap on the next green spell), then summoning-sick
+// Elves (they can't tap for mana themselves), and never a Priest of Titania that could tap for more.
+function druidTapList(p,n){const el=myElves(p).filter(q=>!q.tapped);
+  const score=q=>(NM(q)==='Nettle Sentinel'?0:!q.sts?1:NM(q)==='Priest of Titania'?9:manaAbs(q).some(a=>!a.manual&&a.tap)?6:3);
+  return el.sort((a,b)=>score(a)-score(b)).slice(0,n);}
+function druidAvail(p){const d=G.bf.find(q=>q.ctl===p&&NM(q)==='Heritage Druid');if(!d)return 0;return Math.floor(myElves(p).filter(q=>!q.tapped).length/3)*3;}
+async function tapDruid(p){const d=G.bf.find(q=>q.ctl===p&&NM(q)==='Heritage Druid');if(!d)return false;const tl=druidTapList(p,3);if(tl.length<3)return false;
+  const i=manaAbs(d).findIndex(a=>a.tapElves);if(i<0)return false;activateMana(d,i,manaAbs(d)[i].opts[0].map(s=>({sym:s})),{tapList:tl});log(`${who(p)} tap${vs(p,'s')} ${tl.map(cn).join(', ')} for {G}{G}{G} (Heritage Druid)`);return true;}
+// cast a card, tapping Heritage Druid first if that's what makes it affordable
+async function elfCast(p,c,plan){if(castable(p,c))return !!(await castSpell(p,c,plan||{mode:'normal'}));
+  const need=DEF(c).mv+(plan&&plan.x||0);if(manaSymbolsAvailable(p)+druidAvail(p)>=need&&await tapDruid(p)){if(castable(p,c))return !!(await castSpell(p,c,plan||{mode:'normal'}));return true;}
+  return false;}
+const ELF_ORDER=['Heritage Druid','Nettle Sentinel','Elvish Visionary','Wirewood Symbiote','Quirion Ranger','Allosaurus Shepherd','Birchlore Rangers','Llanowar Elves','Fyndhorn Elves','Elvish Mystic','Priest of Titania','Elvish Reclaimer','Leaf-Crowned Visionary','Collector Ouphe'];
+async function elvesStep(p){const me=P(p);if(G.active!==p||!['main1','main2'].includes(G.step)||G.stack.length)return false;
+  if(G.bf.some(q=>q.ctl===p&&NM(q)==='Craterhoof Behemoth'&&!q.sts))return false;
+  const elvesInHand=me.hand.filter(c=>DEF(c).types.includes('Creature')&&DEF(c).colors.includes('G')&&DEF(c).mv<=2);
+  const hoofInLib=me.lib.some(c=>c.name==='Craterhoof Behemoth');
+  const kill=async()=>{if(G.step!=='main1')return false;
+    const no=handC(p,'Natural Order');if(no&&hoofInLib&&hoofLethal(p,4,1)&&await elfCast(p,no))return true;
+    const gsz=handC(p,'Green Sun\'s Zenith');if(gsz&&hoofInLib&&hoofLethal(p,9,0)&&manaSymbolsAvailable(p)+druidAvail(p)>=9&&await elfCast(p,gsz,{mode:'normal',x:8}))return true;
+    const hoof=handC(p,'Craterhoof Behemoth');if(hoof&&hoofLethal(p,8,0)&&await elfCast(p,hoof))return true;return false;};
+  // 1. crack fetchlands first so the mana is there
+  const fetch=G.bf.find(q=>q.ctl===p&&isLand(q)&&!q.tapped&&(DEF(q).abilities||[]).some(a=>/^Search for/.test(a.label)));
+  if(fetch&&me.hand.some(c=>!DEF(c).types.includes('Land'))){const i=DEF(fetch).abilities.findIndex(a=>/^Search for/.test(a.label));if(await activateAbility(p,fetch,i,{}))return true;}
+  // 2. Glimpse of Nature before the chain
+  const glimpse=handC(p,'Glimpse of Nature');
+  if(glimpse&&me.glimpse!==G.turnNo){const costs=elvesInHand.map(c=>DEF(c).mv).sort((a,b)=>a-b);const after=manaSymbolsAvailable(p)+druidAvail(p)-1;
+    const druid=G.bf.some(q=>q.ctl===p&&NM(q)==='Heritage Druid')&&myElves(p).length>=2;
+    if(costs.length>=2&&(after>=costs[0]+costs[1]||(druid&&after>=costs[0]))&&await elfCast(p,glimpse))return true;}
+  // 3. cast Elves, engine pieces first
+  const order=c=>{const k=ELF_ORDER.indexOf(c.name);return k<0?50:k;};
+  for(const c of elvesInHand.slice().sort((a,b)=>order(a)-order(b))){
+    if(c.name==='Heritage Druid'&&G.bf.some(q=>q.ctl===p&&NM(q)==='Heritage Druid')&&!me.hand.some(x=>x!==c&&isElfCard(x)))continue;
+    if(await elfCast(p,c))return true;}
+  // 4. Wirewood Symbiote: bounce Elvish Visionary (recast for a card) and untap a mana creature
+  const sym=G.bf.find(q=>q.ctl===p&&NM(q)==='Wirewood Symbiote'&&q.abTurn!==G.turnNo);
+  const vis=G.bf.find(q=>q.ctl===p&&NM(q)==='Elvish Visionary');
+  if(sym&&vis&&manaSymbolsAvailable(p)+druidAvail(p)>=2){const ut=untapTarget(p);if(ut){EL.bounce=vis.id;const i=DEF(sym).abilities.findIndex(a=>a.label.startsWith('Return an Elf'));
+      const ok=await activateAbility(p,sym,i,{targets:[[{k:'perm',id:ut.id}]]});EL.bounce=null;if(ok)return true;}}
+  // 5. Quirion Ranger untaps Priest of Titania (the Forest goes back to hand and is replayed with the land drop)
+  const qr=G.bf.find(q=>q.ctl===p&&NM(q)==='Quirion Ranger');const pr=G.bf.find(q=>q.ctl===p&&NM(q)==='Priest of Titania'&&q.tapped);
+  if(qr&&pr&&G.bf.some(c=>c.ctl===p&&isLand(c)&&hasSub(c,'Forest'))){const i=DEF(qr).abilities.findIndex(a=>a.label.startsWith('Return a Forest'));
+    if(await activateAbility(p,qr,i,{targets:[[{k:'perm',id:pr.id}]]}))return true;}
+  // 6. the kill: Natural Order / Green Sun's Zenith / hard-cast Craterhoof once it's lethal
+  if(await kill())return true;
+  // 7. Allosaurus Shepherd: Elves become 5/5 before combat when that's lethal
+  const al=G.bf.find(q=>q.ctl===p&&NM(q)==='Allosaurus Shepherd');
+  if(al&&G.step==='main1'&&al.pumped!==G.turnNo){const atk=myElves(p).filter(q=>!q.tapped&&q.sts);const bl=G.bf.filter(q=>q.ctl!==p&&isCreature(q)&&!q.tapped).length;
+    if((atk.length-bl)*5>=P(1-p).life&&manaSymbolsAvailable(p)+druidAvail(p)>=6){const i=DEF(al).abilities.findIndex(a=>a.label.startsWith('Elves become'));
+      if(!castableAb(p,al,i)&&druidAvail(p))await tapDruid(p);if(await activateAbility(p,al,i,{})){al.pumped=G.turnNo;return true;}}}
+  return false;}
+const isElfCard=c=>{const d=DEF(c);return !!d.changeling||d.subs.includes('Elf');};
+function castableAb(p,q,i){const a=DEF(q).abilities[i];return !a||!a.cost||!a.cost.mana||!!solve(p,parseCost(a.cost.mana),{kind:'ability'});}
+function untapTarget(p){const t=G.bf.filter(q=>q.ctl===p&&isCreature(q)&&q.tapped);
+  const score=q=>NM(q)==='Priest of Titania'?10:NM(q)==='Nettle Sentinel'?2:manaAbs(q).some(a=>!a.manual&&a.tap)?6:isElf(q)?3:1;
+  return t.sort((a,b)=>score(b)-score(a))[0]||null;}
+// Wirewood Symbiote / Natural Order choices for the computer
+{const ab=DB['Wirewood Symbiote'].abilities[0];const pc=ab.preCost;ab.preCost=async(p,q,plan)=>{if(isHuman(p)&&!plan)return pc(p,q,plan);
+  const es=G.bf.filter(c=>c.ctl===p&&isElf(c));const pick=(EL.bounce&&es.find(c=>c.id===EL.bounce))||es.find(c=>NM(c)==='Elvish Visionary')||es.slice().sort((a,b)=>permValue(a)-permValue(b))[0];return pick||null;};}
+{const no=DB['Natural Order'];const eff=no.spell.effect;no.spell.effect=async it=>{const p=it.controller;
+  if(!isHuman(p)){const pl=P(p);const hoof=pl.lib.find(c=>c.name==='Craterhoof Behemoth');const prog=pl.lib.find(c=>c.name==='Progenitus');
+    const pick=hoof&&(hoofLethal(p)||!prog)?hoof:prog||hoof;if(pick){await putOntoBattlefield(pick,p);log(`${who(p)} put${vs(p,'s')} ${cn(pick)} onto the battlefield`);shuffleLib(p);return;}}
+  return eff(it);};
+  const ai=no.addCost.ai;no.addCost.ai=p=>{const cr=G.bf.filter(q=>q.ctl===p&&isCreature(q)&&DEF(q).colors.includes('G'));// sacrifice something already tapped and unimportant
+    const s=cr.sort((a,b)=>(b.tapped?1:0)-(a.tapped?1:0)||permValue(a)-permValue(b))[0];return s?{sac:s}:ai(p);};}
+// GSZ for the computer: with Glimpse running, find engine pieces; otherwise the biggest thing it can
+{const g=DB['Green Sun\'s Zenith'];const eff=g.spell.effect;g.spell.effect=async it=>{const p=it.controller;
+  if(!isHuman(p)){const pl=P(p);const f=pl.lib.filter(c=>DEF(c).types.includes('Creature')&&DEF(c).colors.includes('G')&&DEF(c).mv<=it.x);
+    const want=it.x>=8&&f.find(c=>c.name==='Craterhoof Behemoth')||(!G.bf.some(q=>q.ctl===p&&NM(q)==='Heritage Druid')&&f.find(c=>c.name==='Heritage Druid'))||(it.x<=1&&f.find(c=>c.name==='Dryad Arbor'&&!G.bf.some(q=>q.ctl===p&&isLand(q)&&hasSub(q,'Forest'))))||null;
+    if(want){await putOntoBattlefield(want,p);log(`${who(p)} put${vs(p,'s')} ${cn(want)} onto the battlefield`);it.gone=true;pl.lib.push(it.card);shuffleLib(p);return;}}
+  return eff(it);};}
+{const _pri=aiPriority;aiPriority=async function(p){
+  try{if(G&&!G.sim&&!SIMDEPTH&&!G.players[p].human&&lvl(p)>=1&&isSorceryTime(p)&&!G.stack.length&&!G.pend.length&&elfDeck(p)){
+    const me=P(p);if(!(me.landsPlayed<1&&me.hand.some(c=>DEF(c).types.includes('Land')&&!(c.name==='Dryad Arbor')))){const g=G;await HOOKS.sleep(G.fast?0:350);if(G!==g)throw new Error('abandoned');
+      if(await elvesStep(p))return true;}}}catch(e){if(String(e&&e.message||e).includes('abandoned'))throw e;console.error(e);}
+  return _pri.apply(this,arguments);};}
+// after Craterhoof enters, swing with everything
+{const _a=aiAttack;aiAttack=function(p,cands){try{if(G.bf.some(q=>q.ctl===p&&NM(q)==='Craterhoof Behemoth'&&!q.sts))return cands.map(q=>q.id);}catch(e){}return _a.apply(this,arguments);};}
+// land choice: don't lead with Gaea's Cradle when there are no creatures to tap it for
+{const _ls=landScore;landScore=function(p,c){let v=_ls.apply(this,arguments);try{if(c.name==='Gaea\'s Cradle'&&G.bf.filter(q=>q.ctl===p&&isCreature(q)).length<2)v-=50;}catch(e){}return v;};}
+
 // ===================== sideboards =====================
 // Built only from implemented cards, in each deck's colours, along the lines of the decks' real sideboards.
 const SIDES={
@@ -6930,7 +7030,7 @@ const AV_FOCUS={'Liliana of the Veil':[50,22,2.2],'Jace, the Mind Sculptor':[50,
   'Ugin, the Spirit Dragon':[40,20,1.7],'Emrakul, the Aeons Torn':[50,30,1.5],'Kozilek, Butcher of Truth':[50,26,1.6],'Ulamog, the Infinite Gyre':[50,26,1.6],'Polukranos, World Eater':[50,20,1.7]};
 function avFocusOf(name){let f=null;try{f=JSON.parse(localStorage.getItem('ld_avfocus')||'{}')[name];}catch(e){}return f||AV_FOCUS[name]||[50,22,1.7];}
 function avInner(i){const s=AV.spec[i];const f=avFocusOf(s.name);const pic=s.fail?avCrest(s):`<span class="avpic" data-name="${esc(s.name)}" style="background-image:url('${s.url.replace(/'/g,'%27')}');--fx:${f[0]}%;--fy:${f[1]}%;--fz:${f[2]}"></span>`;
-  return `${pic}<span class="avaura"></span><span class="avshade"></span>`;}
+  return `${pic}<span class="avaura"></span><span class="avshade"></span><span class="avmotes">${'<i></i>'.repeat(7)}</span>`;}
 function avSet(i,m,dur,line,quiet){if(!avEnsure())return;AV.mood[i]={m,t0:performance.now(),dur:dur||1500};
   if(line){const arr=AV_LINES[line]||[line];AV.emote[i]={text:pickR(arr),t0:performance.now()};}
   if(!quiet)avPaint(i);else setTimeout(()=>avPaint(i),0);if(dur!==Infinity)setTimeout(()=>avPaint(i),(dur||1500)+30);}
@@ -6982,6 +7082,38 @@ function avTrack(i){const L=P(i).life,d=L-AV.life[i];AV.life[i]=L;
   document.addEventListener('wheel',e=>{if(!on())return;const av=e.target.closest('.avatar');const pic=av&&av.querySelector('.avpic');if(!pic)return;e.preventDefault();
     const f=avFocusOf(pic.dataset.name).slice();f[2]=Math.max(1,Math.min(4,f[2]*(e.deltaY<0?1.08:1/1.08)));pic.style.setProperty('--fz',f[2]);save(pic.dataset.name,f.map(v=>Math.round(v*10)/10));},{passive:false,capture:true});
 })();
+
+// ---- desktop: big living planeswalker portraits in the left column ----
+{const st=document.createElement('style');st.textContent=`
+body:not(.mob-port):not(.mob-land) #table .hud .avatar{position:absolute;left:16px;margin:0;align-self:auto;
+  --bw:min(calc(var(--side) - 30px),25vh,230px);--bh:calc(var(--bw)*1.24)}
+body:not(.mob-port):not(.mob-land) #table .hud.opp .avatar{top:26px}
+body:not(.mob-port):not(.mob-land) #table .hud.me .avatar{bottom:12px}
+body:not(.mob-port):not(.mob-land) #known{left:calc(min(calc(var(--side) - 30px),25vh,230px) + 44px);top:78px;bottom:auto;max-height:40vh}
+/* a living portrait: breathing, a slow sway and drifting mana motes */
+.avatar .avimg{animation:avsway 9s ease-in-out infinite;transform-origin:50% 90%}
+.avatar .avpic{animation:avbreath 5.2s ease-in-out infinite,avdrift 24s ease-in-out infinite alternate;transform-origin:50% 35%}
+@keyframes avbreath{0%,100%{scale:1;translate:0 0}50%{scale:1.04;translate:0 -1.6%}}
+@keyframes avsway{0%,100%{rotate:0deg}30%{rotate:-.7deg}70%{rotate:.7deg}}
+.avatar{animation:avhover 6.5s ease-in-out infinite}
+@keyframes avhover{0%,100%{translate:0 0}50%{translate:0 -4px}}
+.avmotes{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none;z-index:2}
+.avmotes i{position:absolute;bottom:-6px;width:5px;height:5px;border-radius:50%;background:var(--avacc,#ffd27a);box-shadow:0 0 8px 2px var(--avacc,#ffd27a);opacity:0;animation:avmote 6s linear infinite}
+.avmotes i:nth-child(1){left:12%;animation-delay:0s}.avmotes i:nth-child(2){left:28%;animation-delay:1.7s;animation-duration:7s}.avmotes i:nth-child(3){left:44%;animation-delay:3.1s}
+.avmotes i:nth-child(4){left:60%;animation-delay:.9s;animation-duration:5.5s}.avmotes i:nth-child(5){left:74%;animation-delay:2.4s}.avmotes i:nth-child(6){left:86%;animation-delay:4.2s;animation-duration:6.6s}.avmotes i:nth-child(7){left:36%;animation-delay:5s;width:3px;height:3px}
+@keyframes avmote{0%{transform:translate(0,0);opacity:0}12%{opacity:.9}70%{opacity:.5}100%{transform:translate(8px,-150px);opacity:0}}
+/* reactions: step forward when casting, recoil when hit */
+.avatar[data-mood=cast],.avatar[data-mood=smug]{animation:avstep .9s ease-out}
+@keyframes avstep{0%{translate:0 0;scale:1}35%{translate:10px 0;scale:1.06}100%{translate:0 0;scale:1}}
+.avatar[data-mood=shock]{animation:avrecoil .6s ease-out}
+@keyframes avrecoil{0%{translate:0 0}20%{translate:-9px 2px}45%{translate:6px -1px}70%{translate:-3px 0}100%{translate:0 0}}
+/* planeswalker loyalty shield for the life total */
+body:not(.mob-port):not(.mob-land) .avatar .life{left:50%;right:auto;bottom:-16px;transform:translateX(-50%);min-width:58px;padding:7px 10px 11px;border-radius:0;font:700 22px/1 'Marcellus SC',Georgia,serif;color:#fff;
+  background:linear-gradient(180deg,#3a2c17,#120c05);border:0;clip-path:polygon(0 0,100% 0,100% 62%,50% 100%,0 62%);filter:drop-shadow(0 0 0 #d6b062);
+  box-shadow:inset 0 0 0 2px #d6b062,0 4px 10px rgba(0,0,0,.6);text-shadow:0 1px 2px #000}
+@media (prefers-reduced-motion:reduce){.avatar,.avatar .avimg,.avatar .avpic,.avmotes i{animation:none!important}}
+body.lite .avmotes{display:none}
+`;document.head.appendChild(st);}
 
 // ===================== Battlefields =====================
 // The table takes on the two heroes: the opponent's half shows their colour's realm, yours shows yours, and a
