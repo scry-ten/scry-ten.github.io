@@ -6417,8 +6417,15 @@ function loopSnap(){if(LOOP.run||!G||G.over)return;if(loopKey()!==LOOP.key){loop
   // newest earlier snapshot with the same board, at least one action between, and some progress
   let cand=null;
   for(let k=LOOP.snaps.length-1;k>=0;k--){const o=LOOP.snaps[k];
-    if(o.sig===s.sig&&o.prog!==s.prog&&loopHandOK(o.hand,s.hand)&&LOOP.tl.slice(o.i,i).some(e=>e.t==='act'&&e.k!=='pass')){cand={from:o.i,to:i,seg:LOOP.tl.slice(o.i,i)};break;}}
+    if(o.sig===s.sig&&o.prog!==s.prog&&loopHandOK(o.hand,s.hand)&&loopAvail(LOOP.tl.slice(o.i,i))&&LOOP.tl.slice(o.i,i).some(e=>e.t==='act'&&e.k!=='pass')){cand={from:o.i,to:i,seg:LOOP.tl.slice(o.i,i)};break;}}
   LOOP.snaps.push(s);LOOP.cand=cand;}
+// a loop only counts if every step can be taken again right now — a planeswalker's loyalty ability, a once-per-turn
+// ability or a land drop already used this turn can't repeat
+function loopAvail(seg){try{for(const e of seg){if(e.t!=='act'||e.k==='pass')continue;
+    if(e.k==='hand'){const c=loopFindHand(e.name);if(!c||!handOpts(c).some(o=>o.value===e.v))return false;if(e.v==='land')return false;}
+    if(e.k==='perm'){const qs=G.bf.filter(q=>q.ctl===ME&&NM(q)===e.name);if(qs.some(q=>isPW(q)))return false;
+      if(!qs.some(x=>{const acts=permActions(x);return e.label==null?acts.length>0:acts.some(a=>a.label===e.label);}))return false;}}
+  return true;}catch(err){return false;}}
 function loopDesc(seg){const acts=seg.filter(e=>e.t==='act'&&e.k!=='pass');
   const txt=acts.map(e=>e.k==='hand'?(e.v==='cast'?'cast ':e.v==='land'?'play ':'')+e.name:e.name+(e.label?' ('+e.label.replace(/<[^>]*>/g,'').slice(0,40)+')':'')).join(' → ');
   return txt.length>160?txt.slice(0,157)+'…':txt;}
@@ -7026,9 +7033,29 @@ function avEnsure(){if(!G||G.sim)return false;if(AV.g!==G){AV.g=G;AVSEED=(G.seed
 function avMoodNow(i){const m=AV.mood[i];if(m&&(m.dur===Infinity||performance.now()-m.t0<m.dur))return m;
   if(G&&!G.over&&G.priority===i&&!G.players[i].human&&!G.stack.length)return{m:'think',t0:0};return null;}
 // where each painting's face is (x%, y%, zoom). Defaults look at the upper middle; Menu → Adjust portraits saves your own.
-const AV_FOCUS={'Liliana of the Veil':[50,22,2.2],'Jace, the Mind Sculptor':[50,30,1.5],'Jace Beleren':[50,26,1.6],'Tamiyo, the Moon Sage':[50,24,1.7],'Teferi, Hero of Dominaria':[50,22,1.7],'Venser, Shaper Savant':[50,24,1.7],'Karn Liberated':[50,16,2],'Elspeth, Sun\'s Champion':[50,18,2.2],'Griselbrand':[50,14,1.9],
+const AV_FOCUS={'Liliana of the Veil':[50,22,2.2],'Jace, the Mind Sculptor':[50,26,2.0],'Jace Beleren':[50,26,1.6],'Tamiyo, the Moon Sage':[50,24,1.7],'Teferi, Hero of Dominaria':[50,22,1.7],'Venser, Shaper Savant':[50,24,1.7],'Karn Liberated':[50,16,2],'Elspeth, Sun\'s Champion':[50,18,2.2],'Griselbrand':[50,14,1.9],
   'Ugin, the Spirit Dragon':[40,20,1.7],'Emrakul, the Aeons Torn':[50,30,1.5],'Kozilek, Butcher of Truth':[50,26,1.6],'Ulamog, the Infinite Gyre':[50,26,1.6],'Polukranos, World Eater':[50,20,1.7]};
-function avFocusOf(name){let f=null;try{f=JSON.parse(localStorage.getItem('ld_avfocus')||'{}')[name];}catch(e){}return f||AV_FOCUS[name]||[50,22,1.7];}
+function avFocusOf(name){let f=null;try{f=JSON.parse(localStorage.getItem('ld_avfocus')||'{}')[name];}catch(e){}return f||AV_AUTO[name]||AV_FOCUS[name]||[50,20,2.1];}
+// ---- find the face automatically: a small face detector (face-api, loaded from jsDelivr on first use) looks at the art and
+// centres the portrait on the largest face it finds. Results are remembered per character; "Adjust portraits" still wins.
+const AV_AUTO=(()=>{try{return JSON.parse(localStorage.getItem('ld_avauto')||'{}');}catch(e){return{};}})();
+const AVF={lib:null,tried:{}};
+function avLoadFaceApi(){if(AVF.lib)return AVF.lib;AVF.lib=new Promise((res,rej)=>{if(window.faceapi)return res(window.faceapi);const sc=document.createElement('script');
+  sc.src='https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.js';sc.onload=async()=>{try{await faceapi.nets.tinyFaceDetector.loadFromUri('https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/model/');res(faceapi);}catch(e){rej(e);}};sc.onerror=rej;document.head.appendChild(sc);});
+  return AVF.lib;}
+async function avAutoFace(s){const name=s.name;if(!name||s.fail||AVF.tried[name]||AV_AUTO[name])return;AVF.tried[name]=1;
+  try{const manual=JSON.parse(localStorage.getItem('ld_avfocus')||'{}')[name];if(manual)return;}catch(e){}
+  try{const fa=await avLoadFaceApi();const img=new Image();img.crossOrigin='anonymous';img.src=s.url;await img.decode();
+    const det=await fa.detectAllFaces(img,new fa.TinyFaceDetectorOptions({inputSize:416,scoreThreshold:.25}));if(!det||!det.length)return;
+    const b=det.map(d=>d.box).sort((x,y)=>y.width*y.height-x.width*x.height)[0];const W=img.naturalWidth,H=img.naturalHeight;
+    const cx=(b.x+b.width/2)/W,cy=(b.y+b.height/2)/H,fh=b.height/H;
+    // the face fills ~45% of the portrait height and sits a little above the middle
+    const fz=Math.max(1.15,Math.min(4.5,.45/fh));const el=document.querySelector('.avatar .avpic');const bw=el?el.clientWidth:160,bh=el?el.clientHeight:200;
+    const iw=fz*bh*W/H,ih=fz*bh;const px=iw>bw?((bw/2-iw*cx)/(bw-iw))*100:50,py=ih>bh?((bh*.44-ih*cy)/(bh-ih))*100:50;
+    const f=[Math.round(Math.max(0,Math.min(100,px))),Math.round(Math.max(0,Math.min(100,py))),+fz.toFixed(2)];
+    AV_AUTO[name]=f;try{localStorage.setItem('ld_avauto',JSON.stringify(AV_AUTO));}catch(e){}
+    for(const pic of document.querySelectorAll(`.avpic[data-name="${CSS.escape(name)}"]`)){pic.style.setProperty('--fx',f[0]+'%');pic.style.setProperty('--fy',f[1]+'%');pic.style.setProperty('--fz',f[2]);}
+  }catch(e){console.warn('face detection unavailable',e&&e.message);}}
 function avInner(i){const s=AV.spec[i];const f=avFocusOf(s.name);const pic=s.fail?avCrest(s):`<span class="avpic" data-name="${esc(s.name)}" style="background-image:url('${s.url.replace(/'/g,'%27')}');--fx:${f[0]}%;--fy:${f[1]}%;--fz:${f[2]}"></span>`;
   return `${pic}<span class="avaura"></span><span class="avshade"></span><span class="avmotes">${'<i></i>'.repeat(7)}</span>`;}
 function avSet(i,m,dur,line,quiet){if(!avEnsure())return;AV.mood[i]={m,t0:performance.now(),dur:dur||1500};
@@ -7036,7 +7063,7 @@ function avSet(i,m,dur,line,quiet){if(!avEnsure())return;AV.mood[i]={m,t0:perfor
   if(!quiet)avPaint(i);else setTimeout(()=>avPaint(i),0);if(dur!==Infinity)setTimeout(()=>avPaint(i),(dur||1500)+30);}
 function avBubble(i){const e=AV.emote[i];const now=performance.now();if(!e||now-e.t0>=3000)return '';
   return `<span class="avemote" data-t="${e.t0}" style="animation-delay:-${Math.round(now-e.t0)}ms">“${esc(e.text)}”<small>— ${esc(AV.spec[i].short)}</small></span>`;}
-function avPaint(i){const el=document.getElementById('av'+i);if(!el||!AV.spec[i])return;const m=avMoodNow(i);
+function avPaint(i){const el=document.getElementById('av'+i);if(!el||!AV.spec[i])return;if(!AVF.tried[AV.spec[i].name])setTimeout(()=>avAutoFace(AV.spec[i]),1500);const m=avMoodNow(i);
   if(m)el.dataset.mood=m.m;else delete el.dataset.mood;
   const e=AV.emote[i];const old=el.querySelector('.avemote');
   if(e&&performance.now()-e.t0<3000){if(!old||old.dataset.t!==String(e.t0)){if(old)old.remove();el.insertAdjacentHTML('beforeend',avBubble(i));}}else if(old)old.remove();}
@@ -7085,11 +7112,19 @@ function avTrack(i){const L=P(i).life,d=L-AV.life[i];AV.life[i]=L;
 
 // ---- desktop: big living planeswalker portraits in the left column ----
 {const st=document.createElement('style');st.textContent=`
-body:not(.mob-port):not(.mob-land) #table .hud .avatar{position:absolute;left:16px;margin:0;align-self:auto;
-  --bw:min(calc(var(--side) - 30px),25vh,230px);--bh:calc(var(--bw)*1.24)}
-body:not(.mob-port):not(.mob-land) #table .hud.opp .avatar{top:26px}
-body:not(.mob-port):not(.mob-land) #table .hud.me .avatar{bottom:12px}
-body:not(.mob-port):not(.mob-land) #known{left:calc(min(calc(var(--side) - 30px),25vh,230px) + 44px);top:78px;bottom:auto;max-height:40vh}
+/* every layout: portraits sit in their own left column and the battlefield, hands and names keep clear of it */
+#table{--avw:min(calc(var(--side) - 30px),25vh,230px)}
+body.mob-land #table{--avw:clamp(58px,17vh,100px)}body.mob-port #table{--avw:clamp(50px,14vw,72px)}
+#table .hud .avatar,body.mob-port #table .hud .avatar,body.mob-land #table .hud .avatar{position:absolute;left:12px;margin:0;align-self:auto;--bw:var(--avw);--bh:calc(var(--avw)*1.24);width:var(--bw);height:var(--bh);border-width:0}
+body.mob-port #table .hud .avatar,body.mob-land #table .hud .avatar{left:6px}
+#table .hud.opp .avatar{top:26px}body.mob-port #table .hud.opp .avatar,body.mob-land #table .hud.opp .avatar{top:16px!important}#table .hud.me .avatar{bottom:12px}
+body.mob-port #table .hud.opp .avatar,body.mob-land #table .hud.opp .avatar{top:8px}body.mob-port #table .hud.me .avatar,body.mob-land #table .hud.me .avatar{bottom:4px}
+#table .bf{padding-left:max(var(--side),calc(var(--avw) + 30px))}
+body.mob-port #table .bf,body.mob-land #table .bf{padding-left:calc(var(--avw) + 18px)}
+#table .hud{padding-left:calc(var(--avw) + 28px)}
+#table .hand.me{padding-left:max(var(--side),calc(var(--avw) + 20px))}body.mob-port #table .hand.me,body.mob-land #table .hand.me{padding-left:calc(var(--avw) + 16px)}
+#known{left:calc(var(--avw,200px) + 44px)!important;top:78px;bottom:auto!important;max-height:40vh}
+body.mob-port .avatar .life,body.mob-land .avatar .life{font-size:20px!important;min-width:44px!important;padding:5px 7px 10px!important;bottom:-12px!important}
 /* a living portrait: breathing, a slow sway and drifting mana motes */
 .avatar .avimg{animation:avsway 9s ease-in-out infinite;transform-origin:50% 90%}
 .avatar .avpic{animation:avbreath 5.2s ease-in-out infinite,avdrift 24s ease-in-out infinite alternate;transform-origin:50% 35%}
@@ -7108,12 +7143,49 @@ body:not(.mob-port):not(.mob-land) #known{left:calc(min(calc(var(--side) - 30px)
 .avatar[data-mood=shock]{animation:avrecoil .6s ease-out}
 @keyframes avrecoil{0%{translate:0 0}20%{translate:-9px 2px}45%{translate:6px -1px}70%{translate:-3px 0}100%{translate:0 0}}
 /* planeswalker loyalty shield for the life total */
-body:not(.mob-port):not(.mob-land) .avatar .life{left:50%;right:auto;bottom:-16px;transform:translateX(-50%);min-width:58px;padding:7px 10px 11px;border-radius:0;font:700 22px/1 'Marcellus SC',Georgia,serif;color:#fff;
-  background:linear-gradient(180deg,#3a2c17,#120c05);border:0;clip-path:polygon(0 0,100% 0,100% 62%,50% 100%,0 62%);filter:drop-shadow(0 0 0 #d6b062);
+#table .avatar .life{left:50%;right:auto;bottom:-26px;transform:translateX(-50%);min-width:78px;height:auto;padding:7px 14px 22px;border-radius:0;font:900 32px/1 Inter,system-ui,sans-serif;letter-spacing:-.02em;color:#fff;
+  background:linear-gradient(180deg,#3a2c17,#120c05);border:0;clip-path:polygon(0 0,100% 0,100% 70%,50% 100%,0 70%);filter:drop-shadow(0 0 0 #d6b062);
   box-shadow:inset 0 0 0 2px #d6b062,0 4px 10px rgba(0,0,0,.6);text-shadow:0 1px 2px #000}
 @media (prefers-reduced-motion:reduce){.avatar,.avatar .avimg,.avatar .avpic,.avmotes i{animation:none!important}}
 body.lite .avmotes{display:none}
 `;document.head.appendChild(st);}
+
+// ===================== Combat arrows =====================
+// During combat, a red arrow runs from each attacker to what it's attacking: the defending player's portrait or a
+// planeswalker (gold arrow, so attacks on planeswalkers stand out). Blockers get a blue arrow to the creature they block.
+(function(){
+  const NS='http://www.w3.org/2000/svg';let svg=null,raf=0;
+  function ensure(){const t=document.getElementById('table');if(!t)return null;if(svg&&svg.parentNode===t)return svg;
+    svg=document.createElementNS(NS,'svg');svg.id='combatArrows';svg.setAttribute('aria-hidden','true');
+    svg.innerHTML=`<defs>${['atk','pw','blk'].map(k=>`<marker id="ah-${k}" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah ${k}"/></marker>`).join('')}</defs><g class="lines"></g>`;
+    t.appendChild(svg);return svg;}
+  const pidEl=id=>document.querySelector(`#table [data-pid="${id}"]`);
+  function center(el,tr){const r=el.getBoundingClientRect();return{x:r.left+r.width/2-tr.left,y:r.top+r.height/2-tr.top,w:r.width,h:r.height};}
+  function draw(){raf=0;const s=ensure();if(!s)return;const g=s.querySelector('.lines');g.innerHTML='';
+    if(typeof G==='undefined'||!G||G.over||!G.bf)return;const atk=G.bf.filter(q=>q.attacking);if(!atk.length)return;
+    const tr=document.getElementById('table').getBoundingClientRect();s.setAttribute('viewBox',`0 0 ${tr.width} ${tr.height}`);
+    const line=(a,b,k,label)=>{// curved arrow from a to b, stopping at the edge of b
+      const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1;const stop=Math.min(d*.45,Math.max(b.w,b.h)*.5+6),start=Math.min(d*.3,Math.max(a.w,a.h)*.35);
+      const x1=a.x+dx/d*start,y1=a.y+dy/d*start,x2=b.x-dx/d*stop,y2=b.y-dy/d*stop;const bend=Math.min(60,d*.18);
+      const mx=(x1+x2)/2-dy/d*bend,my=(y1+y2)/2+dx/d*bend;
+      const p=document.createElementNS(NS,'path');p.setAttribute('d',`M${x1},${y1} Q${mx},${my} ${x2},${y2}`);p.setAttribute('class','arw '+k);p.setAttribute('marker-end',`url(#ah-${k})`);g.appendChild(p);
+      if(label){const tx=document.createElementNS(NS,'text');tx.setAttribute('x',mx);tx.setAttribute('y',my);tx.setAttribute('class','arwl '+k);tx.textContent=label;g.appendChild(tx);}};
+    for(const q of atk){const ae=pidEl(q.id);if(!ae)continue;const a=center(ae,tr);const def=1-q.ctl;
+      const pw=q.atkTarget!=null&&G.bf.find(w=>w.id===q.atkTarget);let te=pw?pidEl(pw.id):document.getElementById('av'+def);if(!te)continue;
+      line(a,center(te,tr),pw?'pw':'atk',pw?'→ '+NM(pw):'');}
+    for(const b of G.bf.filter(q=>q.blocking)){const be=pidEl(b.id),xe=pidEl(b.blocking);if(be&&xe)line(center(be,tr),center(xe,tr),'blk','');}}
+  const sched=()=>{if(!raf)raf=requestAnimationFrame(draw);};
+  {const _r=HOOKS.render;HOOKS.render=function(){const r=_r.apply(this,arguments);try{sched();setTimeout(sched,260);}catch(e){}return r;};}
+  window.addEventListener('resize',sched);
+  const st=document.createElement('style');st.textContent=`
+#combatArrows{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:7;overflow:visible}
+#combatArrows .arw{fill:none;stroke-width:5;stroke-linecap:round;filter:drop-shadow(0 0 4px rgba(0,0,0,.7));stroke-dasharray:14 8;animation:arwflow .9s linear infinite}
+#combatArrows .arw.atk{stroke:#ff4b3e}#combatArrows .arw.pw{stroke:#ffcf4a;stroke-width:6}#combatArrows .arw.blk{stroke:#4fb3ff;stroke-dasharray:none;animation:none;stroke-width:4}
+#combatArrows .ah.atk{fill:#ff4b3e}#combatArrows .ah.pw{fill:#ffcf4a}#combatArrows .ah.blk{fill:#4fb3ff}
+#combatArrows .arwl{font:800 13px Inter,system-ui,sans-serif;fill:#ffe9a8;paint-order:stroke;stroke:#000;stroke-width:4px;text-anchor:middle}
+@keyframes arwflow{to{stroke-dashoffset:-22}}
+@media (prefers-reduced-motion:reduce){#combatArrows .arw{animation:none}}`;document.head.appendChild(st);
+})();
 
 // ===================== Battlefields =====================
 // The table takes on the two heroes: the opponent's half shows their colour's realm, yours shows yours, and a
