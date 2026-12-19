@@ -6234,7 +6234,7 @@ function drawModal(){const o=M;const el=$('#modal');hidePreview();el.className='
   let body='';
   if(o.kind==='choose'){const srch=o.options.length>12;body=`${o.card?`<div class="mcard">${bigCard(NM(o.card),o.card.card?o.card:null)}</div>`:''}${srch?`<div class="msearch"><input id="mSearch" type="search" placeholder="Type to search (${o.options.length} choices)…" autocomplete="off" autocapitalize="off" spellcheck="false"><span id="mSearchN"></span></div>`:''}<div class="opts">${o.options.map((x,k)=>`<button class="opt" data-k="${k}">${x.card?`<span class="thumb">${cardHTML(x.card)}</span>`:''}<span>${x.html?x.label:esc(x.label)}</span></button>`).join('')}</div>`;}
   else{const valid=o.sel.length>=o.min&&o.sel.length<=o.max&&(!o.validate||o.validate(o.sel));
-    body=`<div class="grid${o.view||o.zoneView?' view':''}">${o.cards.map((c,k)=>{const i=o.sel.indexOf(c);return cardHTML(c,{sel:i>=0,num:o.ordered&&i>=0?i+1:0,cls:'pick',tag:o.zoneView&&k===0&&o.cards.length>1?'Newest':''}).replace(/^<div class="slot/,`<div data-k="${k}" class="slot`);}).join('')}</div>
+    body=`<div class="grid${o.view||o.zoneView?' view':''}">${o.cards.map((c,k)=>{const i=o.sel.indexOf(c);return cardHTML(c,{sel:i>=0,num:o.ordered&&i>=0?i+1:0,cls:'pick'+(o.castIds&&o.castIds.has(c.id)?' gyc':''),tag:o.castIds&&o.castIds.has(c.id)?'Cast it':o.zoneView&&k===0&&o.cards.length>1?'Newest':''}).replace(/^<div class="slot/,`<div data-k="${k}" class="slot`);}).join('')}</div>
      <div class="mbtns">${o.max>0?`<button class="btn prim" data-m="ok" ${valid?'':'disabled'}>${esc(o.ok||'Confirm')}${o.max>1?` (${o.sel.length})`:''}</button>`:''}${o.min===0&&o.max>0&&o.zeroLabel?`<button class="btn" data-m="zero">${esc(o.zeroLabel)}</button>`:''}
      ${(o.extra||[]).map((x,k)=>`<button class="btn${x.primary?' prim':''}" data-x="${k}">${esc(x.label)}</button>`).join('')}${o.max===0&&!(o.extra||[]).length&&!o.cancel?`<button class="btn prim" data-m="zero">${esc(o.ok||'Close')}</button>`:''}</div>`;}
   el.innerHTML=`<div class="mbox" role="dialog" aria-modal="true"><div class="mh"><h2>${esc(o.title||'')}</h2><button class="btn ghost" data-m="peek">${o.peek?'Show choice':'See board'}</button></div>${o.text?`<p class="mt">${esc(o.text)}</p>`:''}${body}${o.cancel?'<button class="btn ghost cancel" data-m="cancel">Cancel</button>':''}</div>`;
@@ -6255,7 +6255,7 @@ document.addEventListener('click',e=>{const t=e.target;
     if(m){const a=m.dataset.m;if(a==='cancel')closeModal(null);else if(a==='peek'){M.peek=!M.peek;drawModal();}else if(a==='ok')closeModal(M.sel.slice());else if(a==='zero')closeModal([]);return;}
     if(x){closeModal(M.kind==='cards'?{extra:M.extra[+x.dataset.x].value}:M.extra[+x.dataset.x].value);return;}
     if(k){if(M.kind==='choose'){closeModal(M.options[+k.dataset.k].value);return;}
-      const c=M.cards[+k.dataset.k];const i=M.sel.indexOf(c);if(i>=0)M.sel.splice(i,1);else{if(M.max===1)M.sel=[c];else if(M.sel.length<M.max)M.sel.push(c);}drawModal();
+      const c=M.cards[+k.dataset.k];if(M.castIds&&M.castIds.has(c.id)){const id=c.id;closeModal({extra:'close'});setTimeout(()=>onHandClick(id),0);return;}const i=M.sel.indexOf(c);if(i>=0)M.sel.splice(i,1);else{if(M.max===1)M.sel=[c];else if(M.sel.length<M.max)M.sel.push(c);}drawModal();
       return;}
     return;}
   if(M)return;
@@ -6265,7 +6265,8 @@ document.addEventListener('click',e=>{const t=e.target;
     if(TOUCH&&!(G.ui&&(G.ui.mode==='attack'||G.ui.mode==='block'))){openZoom({kind:'perm',pid:q.id,name:p.dataset.name});return;}onPermClick(q);return;}
   const si=t.closest('#stackView .sitem');if(si&&TOUCH){openZoom({kind:'view',name:si.dataset.name});return;}
   const z=t.closest('[data-zone]');if(z){const [i,zn]=z.dataset.zone.split(':');const cards=P(+i)[zn].slice().reverse();const cnt=new Map();cards.forEach(c=>cnt.set(NM(c),(cnt.get(NM(c))||0)+1));
-    ui.cards({title:`${+i===ME?'Your':(PNP?esc(P(+i).name)+"'s":"Opponent's")} ${zn==='gy'?'graveyard':'exile'} · ${cards.length} card${cards.length===1?'':'s'}`,text:`Newest first. ${[...cnt].map(([n,k])=>`${k}× ${n}`).join(' · ')}`,zoneView:1,cards,min:0,max:0,extra:[{label:'Close',value:'close',primary:true}]});return;}
+    const castIds=G&&G.wait&&!G.busy?new Set(playableActions(ME,false).filter(a=>a.c&&cards.includes(a.c)&&a.k!=='land').map(a=>a.c.id)):new Set();
+    ui.cards({title:`${+i===ME?'Your':(PNP?esc(P(+i).name)+"'s":"Opponent's")} ${zn==='gy'?'graveyard':'exile'} · ${cards.length} card${cards.length===1?'':'s'}`,text:`${castIds.size?'Glowing cards can be cast right now: click one to cast it. ':''}Newest first. ${[...cnt].map(([n,k])=>`${k}× ${n}`).join(' · ')}`,zoneView:1,castIds,cards,min:0,max:0,extra:[{label:'Close',value:'close',primary:true}]});return;}
   const s=t.closest('[data-stop]');if(s&&G){const [w,st]=s.dataset.stop.split(':');const set=G.stops[w];set.has(st)?set.delete(st):set.add(st);saveStops();render();return;}
   const a=t.closest('[data-act]');if(a&&G){const v=a.dataset.act;
     if((v==='pass'||v==='endturn')&&WARN&&!a.dataset.ok&&G.active===ME&&(G.step==='main2'||(v==='endturn'&&(G.step==='main1'||G.step==='main2')))&&!G.stack.length&&G.wait&&P(ME).hand.some(c=>canPlayLand(ME,c))&&!(v==='endturn'&&G.passTurn===G.turnNo)){
