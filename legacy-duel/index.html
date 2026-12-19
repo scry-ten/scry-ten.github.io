@@ -1056,7 +1056,14 @@ function removeFromZones(card){for(const pl of G.players)for(const z of ['hand',
   if(z==='gy'){const d=DEF(card);if(d.types.includes('Instant')||d.types.includes('Sorcery'))for(const m of G.bf)if(m.ctl===card.owner&&DEF(m).onISLeaveGy)DEF(m).onISLeaveGy(m);}
   if(z==='exile'){delete card.onAdventure;delete card.warpFrom;delete card.void;delete card.dauthiFree;}
   return z;}}return null;}
-function toZone(card,zone){if(card.token){removeFromZones(card);return null;}const prev=removeFromZones(card);const o=P(card.owner);
+// ---- prepare (rules 722): a prepared creature has a copy of its prepare spell in exile that its controller may cast;
+// casting it unprepares the creature. The copy ceases to exist if the creature leaves or stops being prepared, and
+// it never goes to a graveyard or any other zone.
+function prepareCreature(q){const d=DEF(q);if(!d.prepare||q.prepared||!onBF(q))return;q.prepared=true;
+  const c={id:uid(),name:d.prepare,owner:q.ctl,prepCopy:true,prepOf:q.id};P(q.ctl).exile.push(c);log(`${cn(q)} is prepared — ${d.prepare} can be cast from exile`);}
+function unprepare(q){if(!q||!q.prepared)return;q.prepared=false;for(const pl of G.players){const c=pl.exile.find(x=>x.prepOf===q.id);if(c)removeFromZones(c);}}
+function prepSource(card,p){const q=card.prepOf&&G.bf.find(x=>x.id===card.prepOf);return q&&q.prepared&&q.ctl===p?q:null;}
+function toZone(card,zone){if(card.prepCopy){removeFromZones(card);return null;}if(card.token){removeFromZones(card);return null;}const prev=removeFromZones(card);const o=P(card.owner);
   if(zone==='gy'&&G.bf.some(q=>NM(q)==='Necrodominance'&&q.ctl===card.owner)){o.exile.push(card);return 'exile';}
   if(zone==='gy'&&G.yawg&&G.yawg[card.owner]===G.turnNo&&!card.token){o.exile.push(card);return 'exile';}
   if(zone==='gy'){G.gyIn=G.gyIn||{};const gk=card.owner+':'+G.turnNo;G.gyIn[gk]=(G.gyIn[gk]||0)+1;}
@@ -1105,6 +1112,7 @@ function leaveBF(q,zone){const i=G.bf.indexOf(q);if(i<0)return false;if(q.uneart
   if(zone==='gy'&&q.exileIfDies===G.turnNo){zone='exile';log(`${cn(q)} is exiled instead (Suplex)`);}
   if(zone==='gy'&&q.counters.finality){zone='exile';log(`${cn(q)} is exiled instead (finality counter)`);}
   for(const o of G.bf){if(o.blocking===q.id)o.blocking=null;if(o.blockedBy)o.blockedBy=o.blockedBy.filter(id=>id!==q.id);}
+  if(q.prepared)unprepare(q);
   const d=DEF(q);if(d.ltb)d.ltb(q,zone);
   const where=q.card.token?null:toZone(q.card,zone);if(where==='gy'&&isCreatureDef(d)&&d.dies)d.dies(q);
   if(zone==='gy'&&isCreatureDef(d))for(const w of G.bf)if(DEF(w).onCreatureDies)DEF(w).onCreatureDies(w,q);
@@ -1135,6 +1143,7 @@ async function putOntoBattlefield(card,ctl,o={}){const fromZ=zoneOf(card);
   const d2=DEF(q);if(d2.loyalty)q.counters.loyalty=d2.loyalty;if(d2.entersCounters)Object.assign(q.counters,d2.entersCounters(q));
   G.bf.push(q);
   const torpor=(G.bf.some(k=>NM(k)==='Karn, Argent Defender'||NM(k)==='Doorkeeper Thrull')&&(isCreature(q)||DEF(q).types.includes('Artifact')))||(G.bf.some(k=>NM(k)==='Torpor Orb')&&isCreature(q));
+  if(DEF(q).entersPrepared)prepareCreature(q);
   if(DEF(q).etb&&!moonLand&&!torpor)DEF(q).etb(q);
   if(q.offspring)trig(ctl,q,'Offspring: create a 1/1 token copy',async()=>{await copyToken(ctl,q,{pt:[1,1]});});
   if(!torpor)for(const w of [...G.bf])if(w!==q&&DEF(w).onOtherEnter)DEF(w).onOtherEnter(w,q);
@@ -1373,6 +1382,7 @@ function costModes(p,card){const d=DEF(card);const pl=P(p);const out=[];const z=
     if(d.alt==='snuff')out.push({id:'snuff',label:'Pay 4 life (you control a Swamp)',ok:pl.life>=4&&G.bf.some(q=>q.ctl===p&&isLand(q)&&hasSub(q,'Swamp'))});
     if(d.adventure)out.push({id:'adventure',label:`Cast ${d.adventure.name} (${d.adventure.cost})`,ok:!!solve(p,spellCost(p,card,'adventure',0,null),spellCtx(card)),adv:true});
     if(d.warp)out.push({id:'warp',label:`Warp for ${d.warp}`,ok:!!solve(p,spellCost(p,card,'warp',0,null),spellCtx(card))});}
+  else if(z==='exile'&&card.prepCopy&&prepSource(card,p))out.push({id:'normal',label:`Cast ${d.name} (prepared) (${d.cost})`,ok:okPay('normal')});
   else if(z==='exile'&&own&&(card.onAdventure||(card.warpFrom&&G.turnNo>card.warpFrom)||(card.mayCastUntil&&G.turnNo<=card.mayCastUntil)))out.push({id:'normal',label:`Cast ${d.name} from exile (${d.cost})`,ok:okPay('normal')});
   else if(z==='exile'&&card.energyCast&&card.energyCast.by===p&&card.energyCast.turn===G.turnNo&&G.energyWindow===card.id)out.push({id:'energy',label:`Pay ${DEF(card).mv} energy`,ok:P(p).energy>=DEF(card).mv&&!!solve(p,spellCost(p,card,'energy',0,null),spellCtx(card))});
   else if(z==='exile'&&card.playBy===p&&card.playUntil>=G.turnNo)out.push({id:'normal',label:`Cast ${d.name} from exile (${d.cost})`,ok:okPay('normal')});
@@ -1456,6 +1466,7 @@ async function castSpell(p,card,plan){const H=!plan;const pl=plan||{};const base
   else mode=pl.mode||'normal';
   const hv=base.halves&&base.halves.find(h=>h.id===mode);const d=mode==='adventure'?base.adventure:hv?hv.def:base;const from=zoneOf(card);
   const it={kind:'spell',id:uid(),card,controller:p,x:0,kicked:{},modes:[],targets:[],tspecs:null,mode,def:d,adv:mode==='adventure',from};
+  if(card.prepCopy){const src=prepSource(card,p);if(src){src.prepared=false;log(`${cn(src)} is no longer prepared`);}}
   if(parseCost(d.cost).x&&mode==='normal'){
     if(H){let max=0;for(let x=1;x<=20;x++){const c=spellCost(p,card,'normal',x,null);if(reducible(base)?reductionOK(p,card,c):solve(p,c,spellCtx(card)))max=x;else break;}
       const opts=[];for(let x=0;x<=max;x++)opts.push({label:`X = ${x}`,value:x});
@@ -1841,7 +1852,8 @@ function shouldStop(p){if(G.fullControl)return true;
   const acts=playableActions(p,false);if(!acts.length)return false;
   const top=G.stack[G.stack.length-1];
   // your own spell or trigger on top: you hold priority when you could respond to it (e.g. Thassa's Oracle trigger → Demonic Consultation)
-  if(top)return top.controller!==p||(G.passTurn!==G.turnNo&&playableActions(p,true).some(a=>a.k!=='land'));
+  // your own activated abilities (equip, a fetchland…) just resolve; your own spells and triggers let you hold priority
+  if(top)return top.controller!==p||(!(top.kind==='ability'&&!top.trig)&&G.passTurn!==G.turnNo&&playableActions(p,true).some(a=>a.k!=='land'));
   if(G.passTurn===G.turnNo)return false;
   if((G.active===p?G.stops.me:G.stops.op).has(G.step))return true;
   // smart stop: an instant-speed play (an instant you can pay for, a fetch land, an activated ability) stops at every step
@@ -3028,9 +3040,11 @@ D({name:'Agatha\'s Soul Cauldron',cost:'{2}',type:'Legendary Artifact',text:'You
   abilities:[{label:'Exile target card from a graveyard',cost:{tap:1},targets:[{label:'target card in a graveyard',k:'gycard'}],effect:async it=>{const t=T1(it,0);if(!t||zoneOf(t.c)!=='gy')return;const c=t.c,p=it.controller;toZone(c,'exile');log(`${c.name} is exiled by Agatha's Soul Cauldron`);
       if(DEF(c).types.includes('Creature'))trig(p,it.source,'Put a +1/+1 counter on target creature you control',async i2=>{const u=T1(i2,0);if(u)u.q.counters.p1p1=(u.q.counters.p1p1||0)+1;},{tspecs:[{label:'target creature you control',k:'perm',f:x=>isCreature(x)&&x.ctl===p}]});},
     ai:(p,q)=>{const c=P(opp(p)).gy.find(c=>DEF(c).types.includes('Creature'));return c?{targets:[[{k:'card',id:c.id}]]}:null;}}]});
-D({name:'Carnivorous Cultivator',cost:'{1}{G}',type:'Creature — Elf Warlock',pt:[2,3],kw:['deathtouch'],adventure:norm({name:'Enroot',cost:'{G}',type:'Sorcery — Adventure',text:'Search your library for a land card, put it into your graveyard, then shuffle.',
-    spell:{effect:async it=>{const p=it.controller;const l=P(p).lib.filter(c=>DEF(c).types.includes('Land'));let pick=null;if(l.length){if(isHuman(p)){const r=await HOOKS.ui.cards({title:'Enroot',text:'Put a land card into your graveyard.',cards:l,min:0,max:1,zeroLabel:'Nothing'});pick=r&&r[0];}else pick=l[0];}if(pick){toZone(pick,'gy');log(`${who(p)} put${vs(p,'s')} ${cn(pick)} into the graveyard`);}shuffleLib(p);}}}),
-  text:'Deathtouch\nThis creature enters prepared.\nWhenever this creature deals combat damage to a player, return target land card from your graveyard to your hand.\n(Enroot {G} — Sorcery: Search your library for a land card, put it into your graveyard, then shuffle. In this game Enroot is cast like an adventure.)',
+// Enroot only exists as Carnivorous Cultivator's prepare spell (a copy in exile while the Cultivator is prepared)
+D({name:'Enroot',cost:'{G}',type:'Sorcery',prepareSpell:1,noImport:1,text:'Search your library for a land card, put it into your graveyard, then shuffle.',
+  spell:{effect:async it=>{const p=it.controller;const l=P(p).lib.filter(c=>DEF(c).types.includes('Land'));let pick=null;if(l.length){if(isHuman(p)){const r=await HOOKS.ui.cards({title:'Enroot',text:'Put a land card into your graveyard.',cards:l,min:0,max:1,zeroLabel:'Nothing'});pick=r&&r[0];}else pick=l.slice().sort((a,b)=>(DEF(b).supers.includes('Basic')?0:1)-(DEF(a).supers.includes('Basic')?0:1))[0];}if(pick){toZone(pick,'gy');log(`${who(p)} put${vs(p,'s')} ${cn(pick)} into the graveyard`);}shuffleLib(p);}}});
+D({name:'Carnivorous Cultivator',cost:'{1}{G}',type:'Creature — Elf Warlock',pt:[2,3],kw:['deathtouch'],prepare:'Enroot',entersPrepared:1,
+  text:'Deathtouch\nThis creature enters prepared. (While it\'s prepared, you may cast a copy of its spell. Doing so unprepares it.)\nWhenever this creature deals combat damage to a player, return target land card from your graveyard to your hand.\n—\nEnroot {G} — Sorcery: Search your library for a land card, put it into your graveyard, then shuffle.',
   onCombatDamage:q=>trig(q.ctl,q,'Return target land card from your graveyard to your hand',async it=>{const t=T1(it,0);if(t&&zoneOf(t.c)==='gy')toZone(t.c,'hand');},{tspecs:[{label:'target land card in your graveyard',k:'mygy',f:c=>DEF(c).types.includes('Land')}]})});
 D({name:'Liquimetal Coating',cost:'{2}',type:'Artifact',text:'{T}: Target permanent becomes an artifact in addition to its other types until end of turn.',
   abilities:[{label:'Target permanent becomes an artifact until end of turn',cost:{tap:1},targets:[{label:'target permanent',k:'perm'}],effect:async it=>{const t=T1(it,0);if(t){t.q.eot.artifact=true;log(`${cn(t.q)} becomes an artifact until end of turn`);}}}]});
@@ -5665,7 +5679,7 @@ function renderTable(){const before=snapRects();
   const acts=G.wait?playableActions(ME,false):[];const playable=new Set(acts.filter(a=>a.c).map(a=>a.c.id));
   const extra=acts.filter(a=>a.c&&!P(ME).hand.includes(a.c)).map(a=>a.c).filter((c,i,arr)=>arr.indexOf(c)===i);
   for(const a of acts)if(a.c&&a.k!=='land'&&a.k!=='cast')playable.add(a.c.id);
-  const hand=[...P(ME).hand.map(c=>({c,o:{hand:1,glow:playable.has(c.id)}})),...extra.map(c=>{const g=zoneOf(c)==='gy';return{c,o:{hand:1,glow:1,cls:g?'ext gyc':'ext',slotCls:g?'gyslot':'',tag:g?'Graveyard':'Exile'}};})];
+  const hand=[...P(ME).hand.map(c=>({c,o:{hand:1,glow:playable.has(c.id)}})),...extra.map(c=>{const g=zoneOf(c)==='gy';return{c,o:{hand:1,glow:1,cls:g?'ext gyc':'ext',slotCls:g?'gyslot':'',tag:g?'Graveyard':(c.prepCopy?'Prepared':'Exile')}};})];
   const n=hand.length,rs=Math.min(3.2,26/Math.max(n,1)),ys=Math.min(5,36/Math.max(n,1));
   const hm=$('#myHand');hm.style.setProperty('--ov',n<=5?'-0.04':(-0.04-(n-5)*0.045).toFixed(3));
   hm.innerHTML=hand.map(({c,o},k)=>{const off=k-(n-1)/2;return cardHTML(c,Object.assign(o,{live:1,style:`--r:${(off*rs).toFixed(2)}deg;--y:${(off*off*ys/2).toFixed(1)}px;--z:${k+1}`}));}).join('');
