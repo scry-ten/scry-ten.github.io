@@ -1646,7 +1646,17 @@ function counterItem(it,by,o={}){if(!G.stack.includes(it))return false;
   G.stack.splice(G.stack.indexOf(it),1);
   if(it.kind==='spell'&&!it.copy)toZone(it.card,(o.exile||it.flashback||it.card.fbExile)?'exile':'gy');
   log(`${by} counters ${cn(it.adv?{name:it.def.name}:(it.card||it.source))}${o.exile?' (exiled)':''}`,'counter');return true;}
-async function payUnless(t,n,by){const c=t.controller;const cost=parseCost(`{${n}}`);const ctx={kind:'tax'};const sol=solve(c,cost,ctx);let pay=false;
+function manualMana(p){const out=[];for(const q of G.bf.filter(q=>q.ctl===p))manaAbs(q).forEach((ab,i)=>{if(!ab.manual)return;if(ab.tap&&(q.tapped||(isCreature(q)&&!canTapCreature(q))))return;
+  if(ab.tapElves&&G.bf.filter(c=>c.ctl===p&&isElf(c)&&!c.tapped).length<ab.tapElves)return;ab.opts.forEach(o=>out.push({q,i,ab,units:o,label:`${NM(q)}: ${ab.tapElves?`tap ${ab.tapElves} Elves, `:''}${ab.discardHand?'discard your hand, sacrifice it, ':''}add ${o.map(x=>`{${x}}`).join('')}`}));});return out;}
+async function payUnless(t,n,by){const c=t.controller;const cost=parseCost(`{${n}}`);const ctx={kind:'tax'};let sol=solve(c,cost,ctx);let pay=false;
+  // a human whose mana needs a choice (Lion's Eye Diamond, Heritage Druid…) can still make mana now: mana abilities work mid-resolution
+  if(!sol&&isHuman(c)){for(let k=0;k<4&&!sol;k++){const mm=manualMana(c);
+    if(!mm.length){await HOOKS.ui.choose({title:by,text:`You need {${n}} to keep ${NM(t.card)}, but you have no untapped mana that can pay it (fetchlands can't be cracked while ${by} is resolving). ${NM(t.card)} is countered.`,card:t.card,options:[{label:'OK',value:true}]});break;}
+    const v=await HOOKS.ui.choose({title:by,text:`Pay {${n}}, or ${NM(t.card)} is countered. Your other mana is tapped; you can still make mana with:`,card:t.card,options:[...mm.map((m,j)=>({label:m.label,value:j})),{label:"Don't pay",value:-1}]});
+    if(v==null||v<0)break;const m=mm[v];let extra=null;
+    if(m.ab.tapElves){const el=G.bf.filter(x=>x.ctl===c&&isElf(x)&&!x.tapped);const r=await HOOKS.ui.cards({title:NM(m.q),text:`Tap ${m.ab.tapElves} untapped Elves you control.`,cards:el,min:m.ab.tapElves,max:m.ab.tapElves});if(!r)break;extra={tapList:r};}
+    activateMana(m.q,m.i,m.units.map(x=>({sym:x,restrict:m.ab.restrict||null,ctype:m.q.chosenType})),extra);sol=solve(c,cost,ctx);if(sol){pay=true;}}
+    if(pay){payMana(c,sol,cost,ctx);log(`${who(c)} paid {${n}} for ${by}`);return;}}
   if(sol){if(isHuman(c))pay=await HOOKS.ui.choose({title:by,text:`Pay {${n}}, or ${NM(t.card)} is countered.`,card:t.card,options:[{label:`Pay {${n}}`,value:true},{label:"Don't pay",value:false}]});else pay=true;}
   if(pay){payMana(c,sol,cost,ctx);log(`${who(c)} paid {${n}} for ${by}`);}else counterItem(t,by);}
 
