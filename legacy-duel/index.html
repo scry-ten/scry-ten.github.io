@@ -703,6 +703,9 @@ body.logopen #side{transform:none}
 .grid .slot.tapped{width:var(--cw);height:calc(var(--cw)*1.4)}.grid .slot.tapped .mc{transform:none;left:0}
 .ztag{position:absolute;z-index:3;top:-9px;left:50%;transform:translateX(-50%);background:#5a4bb0;color:#fff;font:600 10px/1 Inter;font-style:normal;padding:3px 6px;border-radius:6px;white-space:nowrap}
 
+.bigwrap .bptlive{position:absolute;right:4%;bottom:3%;z-index:5;padding:4px 12px;border-radius:10px;font:900 26px/1 Inter,system-ui,sans-serif;color:#fff;background:rgba(12,16,24,.92);border:2px solid #d9dde4;box-shadow:0 3px 12px rgba(0,0,0,.6)}
+.bigwrap .bptlive.up{border-color:#4ade80;color:#bbf7d0}.bigwrap .bptlive.down{border-color:#f87171;color:#fecaca}
+
 #preview.wide{width:calc(clamp(220px,40vh,330px)*2 + 12px)}#preview .pvpair{display:flex;gap:12px;align-items:flex-start}#preview .pvpair>div{flex:1 1 0;min-width:0}#preview .pvnamed{position:relative}
 #preview .pvlab{font:700 11px/1 Inter,system-ui;letter-spacing:.12em;text-transform:uppercase;color:#ffd27a;margin:0 0 6px 4px}
 #preview .pvlab.solo{margin:8px 0 0;padding:6px 10px;border-radius:8px;background:rgba(10,14,22,.92);border:1px solid rgba(255,210,122,.5);font-size:13px;letter-spacing:.02em;text-transform:none;color:#f3e6c4}
@@ -5536,7 +5539,9 @@ function bigCard0(name,q){const d=DB[name]||TOK[name];if(!d)return'';
     if(isCreature(q)&&!q.sts&&!hasKw(q,'haste'))st.push('Summoning sick');if(q.haste||q.eot.haste)st.push('Has haste');if(q.eot.p)st.push(`+${q.eot.p}/+0 until end of turn`);if(heraldBonus(q))st.push(`+${heraldBonus(q)}/+${heraldBonus(q)} from It That Heralds the End`);
     if(q.imprint)st.push(`Imprinted: ${q.imprint.name}`);if(q.chosenType)st.push(`Chosen type: ${q.chosenType}`);st.push(`Controller: ${isMe(q.ctl)?'you':'opponent'}`);}
   const pt=d.pt?`<b class="bpt">${q?power(q):d.pt[0]}/${q?tough(q):d.pt[1]}</b>`:'';
-  return `<div class="bigwrap">${artImg(name,'normal').replace('class="ai"','class="real"')}<div class="big ${frame(d)}"><div class="hd"><span class="nm">${esc(d.name)}</span><span class="cost">${pips(d.cost)}</span></div>
+  // on the battlefield: current power/toughness over the card picture (green when pumped, red when shrunk)
+  let live='';if(q&&d.pt&&isCreature(q)){const P0=power(q),T0=tough(q),bp=+d.pt[0],bt=+d.pt[1];const cls=(P0>bp||T0>bt)?'up':(P0<bp||T0<bt)?'down':'';live=`<b class="bptlive ${cls}">${P0}/${T0}</b>`;}
+  return `<div class="bigwrap">${live}${artImg(name,'normal').replace('class="ai"','class="real"')}<div class="big ${frame(d)}"><div class="hd"><span class="nm">${esc(d.name)}</span><span class="cost">${pips(d.cost)}</span></div>
    <div class="art">${glyph(d)}${artImg(name,'art_crop')}</div><div class="tl">${esc(typeLine(d))}</div><div class="ot">${d.text.split('\n').map(l=>`<p>${pips(l)}</p>`).join('')}</div>${pt}</div></div>
    ${st.length?`<ul class="state">${st.map(s=>`<li>${esc(s)}</li>`).join('')}</ul>`:''}`;}
 function showPreview(name,pid,anchor){const q=pid&&G?byId(+pid):null;const el=$('#preview');el.innerHTML=bigCard(name,q);
@@ -7226,6 +7231,19 @@ body.lite .avmotes{display:none}
 #combatArrows .arwl{font:800 13px Inter,system-ui,sans-serif;fill:#ffe9a8;paint-order:stroke;stroke:#000;stroke-width:4px;text-anchor:middle}
 @keyframes arwflow{to{stroke-dashoffset:-22}}
 @media (prefers-reduced-motion:reduce){#combatArrows .arw{animation:none}}`;document.head.appendChild(st);
+})();
+// ===================== Battlefield auto-fit =====================
+// When a battlefield gets crowded, its rows shrink (zoom) until every permanent and its stats fit; they grow back as
+// the board empties. Hovering any permanent still shows the full-size card with its current power/toughness.
+(function(){let raf=0;
+  function fit(bf){const rows=[...bf.children];if(!rows.length)return;let z=1;const set=v=>{for(const r of rows)r.style.zoom=v===1?'':String(v);};
+    set(1);const room=bf.clientHeight;if(!room)return;
+    for(let k=0;k<14&&bf.scrollHeight>room+2&&z>0.42;k++){z=+(z-0.05).toFixed(2);set(z);}
+    bf.classList.toggle('fitted',z<1);}
+  function run(){raf=0;for(const id of ['oppBf','myBf']){const bf=document.getElementById(id);if(bf)fit(bf);}}
+  const sched=()=>{if(!raf)raf=requestAnimationFrame(()=>requestAnimationFrame(run));};
+  {const _r=HOOKS.render;HOOKS.render=function(){const r=_r.apply(this,arguments);try{sched();}catch(e){}return r;};}
+  window.addEventListener('resize',sched);
 })();
 
 // ===================== Battlefields =====================
