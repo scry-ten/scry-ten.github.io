@@ -7246,6 +7246,61 @@ body.lite .avmotes{display:none}
   window.addEventListener('resize',sched);
 })();
 
+// ===================== Deck list button =====================
+// Bottom-left corner: "Deck" opens a neat list of the cards left in your library, grouped by type with quantities.
+// A tab switches to the full deck (every card you started with, wherever it is now). Hover a name to see the card.
+(function(){
+  const btn=document.createElement('button');btn.id='deckBtn';btn.type='button';btn.title='Cards in your deck';btn.innerHTML='<span>📜</span> Deck';
+  const panel=document.createElement('div');panel.id='deckPanel';panel.hidden=true;panel.setAttribute('role','dialog');panel.setAttribute('aria-label','Your deck');
+  document.body.append(btn,panel);let tab='lib';
+  const GROUPS=[['Creature','Creatures'],['Planeswalker','Planeswalkers'],['Instant','Instants'],['Sorcery','Sorceries'],['Artifact','Artifacts'],['Enchantment','Enchantments'],['Battle','Battles'],['Land','Lands']];
+  function groupOf(d){for(const [t] of GROUPS)if(t!=='Artifact'&&t!=='Land'&&d.types.includes(t))return t;if(d.types.includes('Land'))return 'Land';if(d.types.includes('Artifact'))return 'Artifact';return 'Other';}
+  function cardsFor(){const pl=P(ME);if(tab==='lib')return pl.lib.filter(c=>!c.prepCopy);
+    // everything you own that isn't a token or a copy: library, hand, graveyard, exile, battlefield and the stack
+    return [...pl.lib,...pl.hand,...pl.gy,...pl.exile,...G.bf.filter(q=>q.card.owner===ME).map(q=>q.card),...G.stack.filter(x=>x.card&&x.card.owner===ME&&!x.copy).map(x=>x.card)].filter(c=>c&&!c.token&&!c.prepCopy&&DB[c.name]);}
+  function draw(){if(typeof G==='undefined'||!G||!G.players){panel.innerHTML='<p class="dl-empty">Start a game to see your deck.</p>';return;}
+    const cs=cardsFor();const cnt=new Map();for(const c of cs)cnt.set(c.name,(cnt.get(c.name)||0)+1);
+    const by={};for(const [n,k] of cnt){const d=DB[n];const g=groupOf(d);(by[g]=by[g]||[]).push([n,k,d]);}
+    const order=[...GROUPS.map(g=>g[0]),'Other'];const label=t=>(GROUPS.find(g=>g[0]===t)||[0,'Other'])[1];
+    let html=`<div class="dl-head"><b>${tab==='lib'?'Left in your library':'Your whole deck'}</b><span>${cs.length} card${cs.length===1?'':'s'}</span><button class="dl-x" type="button" aria-label="Close">×</button></div>
+      <div class="dl-tabs"><button type="button" data-tab="lib" class="${tab==='lib'?'on':''}">Library</button><button type="button" data-tab="all" class="${tab==='all'?'on':''}">Whole deck</button></div><div class="dl-body">`;
+    for(const g of order){const rows=by[g];if(!rows)continue;rows.sort((a,b)=>(a[2].mv-b[2].mv)||a[0].localeCompare(b[0]));const n=rows.reduce((s,r)=>s+r[1],0);
+      html+=`<section><h4>${label(g)} <small>${n}</small></h4><ul>${rows.map(([nm,k,d])=>`<li data-name="${esc(nm)}"><b class="q">${k}</b><span class="n">${esc(nm)}</span><span class="c">${d.cost?pips(d.cost):''}</span></li>`).join('')}</ul></section>`;}
+    if(!cs.length)html+='<p class="dl-empty">Your library is empty.</p>';
+    panel.innerHTML=html+'</div>';}
+  const open=v=>{panel.hidden=!v;btn.classList.toggle('on',v);if(v)draw();};
+  btn.addEventListener('click',()=>open(panel.hidden));
+  panel.addEventListener('click',e=>{if(e.target.closest('.dl-x'))open(false);const t=e.target.closest('[data-tab]');if(t){tab=t.dataset.tab;draw();}});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden)open(false);});
+  {const _r=HOOKS.render;HOOKS.render=function(){const r=_r.apply(this,arguments);try{btn.hidden=!document.body.classList.contains('ingame');if(!panel.hidden)draw();}catch(e){}return r;};}
+  const st=document.createElement('style');st.textContent=`
+#deckBtn{position:fixed;left:14px;bottom:14px;z-index:40;display:flex;align-items:center;gap:6px;padding:9px 14px;border-radius:999px;border:1px solid rgba(242,184,75,.55);
+  background:rgba(14,18,28,.92);color:#f3e6c4;font:700 14px/1 Inter,system-ui,sans-serif;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.5)}
+#deckBtn:hover,#deckBtn.on{background:#2a2114;border-color:#f6d27a}
+body:not(.ingame) #deckBtn{display:none}
+#deckPanel{position:fixed;left:14px;bottom:62px;z-index:41;width:min(360px,calc(100vw - 28px));max-height:min(72vh,640px);display:flex;flex-direction:column;
+  background:rgba(12,16,24,.97);border:1px solid rgba(242,184,75,.45);border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.65);color:#e8edf4;overflow:hidden}
+#deckPanel[hidden]{display:none}
+#deckPanel .dl-head{display:flex;align-items:center;gap:10px;padding:12px 14px 8px;border-bottom:1px solid rgba(255,255,255,.08)}
+#deckPanel .dl-head b{font:400 17px/1.1 'Marcellus SC',Georgia,serif;color:#f6d27a;flex:1}#deckPanel .dl-head span{font:600 12px Inter,system-ui;opacity:.7}
+#deckPanel .dl-x{background:none;border:0;color:#9fb0c6;font-size:22px;line-height:1;cursor:pointer;padding:0 2px}#deckPanel .dl-x:hover{color:#fff}
+#deckPanel .dl-tabs{display:flex;gap:6px;padding:8px 14px}
+#deckPanel .dl-tabs button{flex:1;padding:6px 8px;border-radius:8px;border:1px solid rgba(255,255,255,.14);background:transparent;color:#c9d3e0;font:600 12px Inter,system-ui;cursor:pointer}
+#deckPanel .dl-tabs button.on{background:#2a2114;border-color:#f6d27a;color:#ffe3ad}
+#deckPanel .dl-body{overflow:auto;padding:2px 14px 14px}
+#deckPanel section h4{margin:12px 0 4px;font:700 11px/1 Inter,system-ui;letter-spacing:.12em;text-transform:uppercase;color:#9fb0c6;display:flex;justify-content:space-between}
+#deckPanel section h4 small{font-size:11px;color:#f6d27a;letter-spacing:0}
+#deckPanel ul{list-style:none;margin:0;padding:0}
+#deckPanel li{display:flex;align-items:center;gap:10px;padding:5px 6px;border-radius:7px;font:15px/1.2 'Crimson Text',Georgia,serif;cursor:default}
+#deckPanel li:hover{background:rgba(242,184,75,.1)}
+#deckPanel li .q{min-width:22px;text-align:right;font:800 14px Inter,system-ui;color:#f6d27a}
+#deckPanel li .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#deckPanel li .c{display:flex;gap:2px;flex:none}#deckPanel li .c .pip{width:16px;height:16px;font-size:10px}
+#deckPanel .dl-empty{padding:16px 0;opacity:.7;font:14px Inter,system-ui}
+body.mob-port #deckBtn,body.mob-land #deckBtn{padding:6px 10px;font-size:12px;left:8px;bottom:8px}`;
+  document.head.appendChild(st);
+})();
+
 // ===================== Battlefields =====================
 // The table takes on the two heroes: the opponent's half shows their colour's realm, yours shows yours, and a
 // current of both colours runs along the middle. Every realm has its own moving parts. Only transform and
