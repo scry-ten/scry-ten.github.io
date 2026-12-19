@@ -702,6 +702,17 @@ body.logopen #side{transform:none}
 .grid .slot{transition:transform .15s}.grid .slot:hover{transform:translateY(-4px)}
 .grid .slot.tapped{width:var(--cw);height:calc(var(--cw)*1.4)}.grid .slot.tapped .mc{transform:none;left:0}
 .ztag{position:absolute;z-index:3;top:-9px;left:50%;transform:translateX(-50%);background:#5a4bb0;color:#fff;font:600 10px/1 Inter;font-style:normal;padding:3px 6px;border-radius:6px;white-space:nowrap}
+
+.msearch{display:flex;align-items:center;gap:10px;margin:4px 0 10px;position:sticky;top:0;z-index:2}
+#mSearch{flex:1;font:16px/1.2 'Crimson Text',Georgia,serif;padding:10px 12px;border-radius:9px;border:1px solid #c9a45a;background:#14100a;color:#f3e6c4;outline:none}
+#mSearch:focus{box-shadow:0 0 0 3px rgba(246,210,122,.35)}#mSearchN{font:600 12px system-ui;opacity:.75;white-space:nowrap}
+#modal .opts .opt[hidden]{display:none}#modal .opts .opt.first{box-shadow:0 0 0 2px #f6d27a}
+
+/* castable from the graveyard: bright purple glow and a GRAVEYARD banner on top */
+.gyslot .ztag{top:-13px;font:700 11px/1 'Marcellus SC',Georgia,serif;letter-spacing:.12em;text-transform:uppercase;padding:4px 10px;border-radius:7px;
+  background:linear-gradient(180deg,#c77dff,#8a2be2);color:#fff;border:1px solid #e6c2ff;box-shadow:0 0 12px 2px rgba(190,100,255,.8);z-index:5}
+.mc.gyc,.hand.me .mc.gyc.glow,.mc.gyc.glow{animation:gyglow 1.8s ease-in-out infinite!important;outline:2px solid #d9a6ff;outline-offset:-1px}
+@keyframes gyglow{0%,100%{box-shadow:0 0 0 2px #b14dff,0 0 16px 4px rgba(177,77,255,.7)}50%{box-shadow:0 0 0 3px #e2b8ff,0 0 30px 10px rgba(190,100,255,.95)}}
 .ord{position:absolute;z-index:4;top:-8px;left:-8px;width:24px;height:24px;border-radius:50%;background:var(--gold);color:#1d1406;font:700 13px/24px Inter;text-align:center;font-style:normal}
 .mbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;justify-content:flex-end}.mbtns .btn.prim{border-radius:999px;padding:8px 26px}
 .opts{display:flex;flex-direction:column;gap:8px;margin-top:12px}
@@ -1819,7 +1830,8 @@ function shouldStop(p){if(G.fullControl)return true;
   // every play you could make counts — fetch lands, cycling and Simian Spirit Guide included
   const acts=playableActions(p,false);if(!acts.length)return false;
   const top=G.stack[G.stack.length-1];
-  if(top)return top.controller!==p;
+  // your own spell or trigger on top: you hold priority when you could respond to it (e.g. Thassa's Oracle trigger → Demonic Consultation)
+  if(top)return top.controller!==p||(G.passTurn!==G.turnNo&&playableActions(p,true).some(a=>a.k!=='land'));
   if(G.passTurn===G.turnNo)return false;
   if((G.active===p?G.stops.me:G.stops.op).has(G.step))return true;
   // smart stop: an instant-speed play (an instant you can pay for, a fetch land, an activated ability) stops at every step
@@ -3821,11 +3833,11 @@ D({name:'Dark Petition',cost:'{3}{B}{B}',type:'Sorcery',text:'Search your librar
   spell:{effect:async it=>{const p=it.controller;const m=P(p).gy.filter(c=>DEF(c).types.some(t=>t==='Instant'||t==='Sorcery')).length>=2;await tutorToHand(p,()=>true,'any card','Dark Petition');if(m){P(p).pool.push(...['B','B','B'].map(sym=>({sym,src:'Dark Petition'})));log(`${who(p)} add${vs(p,'s')} {B}{B}{B} (spell mastery)`);}}}});
 D({name:'Demonic Consultation',cost:'{B}',type:'Instant',text:'Choose a card name. Exile the top six cards of your library, then reveal cards from the top of your library until you reveal a card with the chosen name. Put that card into your hand and exile all other cards revealed this way.',
   spell:{effect:async it=>{const p=it.controller,pl=P(p);let name;
-    if(isHuman(p))name=await nameACard({ctl:p,card:it.card},'Demonic Consultation: name a card',()=>true,null);
+    if(isHuman(p)){const o={ctl:p,card:it.card};await nameACard(o,'Demonic Consultation',()=>true,null);name=o.named;}
     else{const oracleReady=pl.hand.some(c=>c.name==="Thassa's Oracle")||G.stack.some(x=>x.controller===p&&NM(x.card)==="Thassa's Oracle");
       if(oracleReady)name='Black Lotus'===pl.lib.find(c=>c.name==='Black Lotus')?.name?'Strip Mine':'Black Lotus';
       else{const want=["Thassa's Oracle",'Doomsday','Tendrils of Agony','Necropotence','Demonic Tutor'];name=want.find(n=>pl.lib.slice(6).some(c=>c.name===n))||(pl.lib[6]||{}).name;}}
-    if(!name)return;log(`${who(p)} name${vs(p,'s')} ${name}`);const ex=pl.lib.splice(0,6);for(const c of ex)pl.exile.push(c);
+    if(!name)return;if(!isHuman(p))log(`${who(p)} name${vs(p,'s')} ${name}`);const ex=pl.lib.splice(0,6);for(const c of ex)pl.exile.push(c);
     let got=null;while(pl.lib.length){const c=pl.lib.shift();if(c.name===name){got=c;break;}pl.exile.push(c);}
     if(got){pl.hand.push(got);log(`${who(p)} find${vs(p,'s')} ${cn(got)}`);}else log(`${name} wasn't found: ${who(p)} exile${vs(p,'s')} ${seatHuman(p)?'your':'their'} whole library`);}}});
 D({name:'Gitaxian Probe',cost:'{U/P}',type:'Sorcery',phy:{c:'U',n:1},text:'({U/P} can be paid with either {U} or 2 life.)\nLook at target player\'s hand.\nDraw a card.',
@@ -5376,7 +5388,7 @@ function renderTable(){const before=snapRects();
   const acts=G.wait?playableActions(ME,false):[];const playable=new Set(acts.filter(a=>a.c).map(a=>a.c.id));
   const extra=acts.filter(a=>a.c&&!P(ME).hand.includes(a.c)).map(a=>a.c).filter((c,i,arr)=>arr.indexOf(c)===i);
   for(const a of acts)if(a.c&&a.k!=='land'&&a.k!=='cast')playable.add(a.c.id);
-  const hand=[...P(ME).hand.map(c=>({c,o:{hand:1,glow:playable.has(c.id)}})),...extra.map(c=>({c,o:{hand:1,glow:1,cls:'ext',tag:zoneOf(c)==='gy'?'Graveyard':'Exile'}}))];
+  const hand=[...P(ME).hand.map(c=>({c,o:{hand:1,glow:playable.has(c.id)}})),...extra.map(c=>{const g=zoneOf(c)==='gy';return{c,o:{hand:1,glow:1,cls:g?'ext gyc':'ext',slotCls:g?'gyslot':'',tag:g?'Graveyard':'Exile'}};})];
   const n=hand.length,rs=Math.min(3.2,26/Math.max(n,1)),ys=Math.min(5,36/Math.max(n,1));
   const hm=$('#myHand');hm.style.setProperty('--ov',n<=5?'-0.04':(-0.04-(n-5)*0.045).toFixed(3));
   hm.innerHTML=hand.map(({c,o},k)=>{const off=k-(n-1)/2;return cardHTML(c,Object.assign(o,{live:1,style:`--r:${(off*rs).toFixed(2)}deg;--y:${(off*off*ys/2).toFixed(1)}px;--z:${k+1}`}));}).join('');
@@ -5479,12 +5491,24 @@ function openModal(o){return new Promise(res=>{M=Object.assign(o,{res});drawModa
 function closeModal(v){const r=M.res;M=null;$('#modal').innerHTML='';$('#modal').className='';r(v);render();}
 function drawModal(){const o=M;const el=$('#modal');hidePreview();el.className='on'+(o.peek?' peek':'');
   let body='';
-  if(o.kind==='choose'){body=`${o.card?`<div class="mcard">${bigCard(NM(o.card),o.card.card?o.card:null)}</div>`:''}<div class="opts">${o.options.map((x,k)=>`<button class="opt" data-k="${k}">${x.card?`<span class="thumb">${cardHTML(x.card)}</span>`:''}<span>${x.html?x.label:esc(x.label)}</span></button>`).join('')}</div>`;}
+  if(o.kind==='choose'){const srch=o.options.length>12;body=`${o.card?`<div class="mcard">${bigCard(NM(o.card),o.card.card?o.card:null)}</div>`:''}${srch?`<div class="msearch"><input id="mSearch" type="search" placeholder="Type to search (${o.options.length} choices)…" autocomplete="off" autocapitalize="off" spellcheck="false"><span id="mSearchN"></span></div>`:''}<div class="opts">${o.options.map((x,k)=>`<button class="opt" data-k="${k}">${x.card?`<span class="thumb">${cardHTML(x.card)}</span>`:''}<span>${x.html?x.label:esc(x.label)}</span></button>`).join('')}</div>`;}
   else{const valid=o.sel.length>=o.min&&o.sel.length<=o.max&&(!o.validate||o.validate(o.sel));
     body=`<div class="grid${o.view||o.zoneView?' view':''}">${o.cards.map((c,k)=>{const i=o.sel.indexOf(c);return cardHTML(c,{sel:i>=0,num:o.ordered&&i>=0?i+1:0,cls:'pick',tag:o.zoneView&&k===0&&o.cards.length>1?'Newest':''}).replace(/^<div class="slot/,`<div data-k="${k}" class="slot`);}).join('')}</div>
      <div class="mbtns">${o.max>0?`<button class="btn prim" data-m="ok" ${valid?'':'disabled'}>${esc(o.ok||'Confirm')}${o.max>1?` (${o.sel.length})`:''}</button>`:''}${o.min===0&&o.max>0&&o.zeroLabel?`<button class="btn" data-m="zero">${esc(o.zeroLabel)}</button>`:''}
      ${(o.extra||[]).map((x,k)=>`<button class="btn${x.primary?' prim':''}" data-x="${k}">${esc(x.label)}</button>`).join('')}${o.max===0&&!(o.extra||[]).length&&!o.cancel?`<button class="btn prim" data-m="zero">${esc(o.ok||'Close')}</button>`:''}</div>`;}
-  el.innerHTML=`<div class="mbox" role="dialog" aria-modal="true"><div class="mh"><h2>${esc(o.title||'')}</h2><button class="btn ghost" data-m="peek">${o.peek?'Show choice':'See board'}</button></div>${o.text?`<p class="mt">${esc(o.text)}</p>`:''}${body}${o.cancel?'<button class="btn ghost cancel" data-m="cancel">Cancel</button>':''}</div>`;}
+  el.innerHTML=`<div class="mbox" role="dialog" aria-modal="true"><div class="mh"><h2>${esc(o.title||'')}</h2><button class="btn ghost" data-m="peek">${o.peek?'Show choice':'See board'}</button></div>${o.text?`<p class="mt">${esc(o.text)}</p>`:''}${body}${o.cancel?'<button class="btn ghost cancel" data-m="cancel">Cancel</button>':''}</div>`;
+  const si=$('#mSearch');if(si){if(o.q){si.value=o.q;mFilter();}setTimeout(()=>{try{si.focus();}catch(e){}},30);}}
+// search box for long lists (naming a card for Cabal Therapy, Demonic Consultation, Pithing Needle...)
+const mNorm=t=>String(t||'').toLowerCase().replace(/<[^>]*>/g,'').normalize('NFD').replace(/[^a-z0-9]/g,'');
+function mFilter(){const si=$('#mSearch');if(!si||!M)return;M.q=si.value;const q=mNorm(si.value);let n=0;
+  const bs=[...document.querySelectorAll('#modal .opts .opt')];
+  for(const b of bs){const lab=mNorm(M.options[+b.dataset.k].label);const hit=!q||lab.includes(q);b.hidden=!hit;b.classList.remove('first');if(hit)n++;}
+  // exact or starts-with matches first
+  const box=document.querySelector('#modal .opts');if(box&&q){bs.sort((a,b)=>{const la=mNorm(M.options[+a.dataset.k].label),lb=mNorm(M.options[+b.dataset.k].label);return (la===q?0:la.startsWith(q)?1:2)-(lb===q?0:lb.startsWith(q)?1:2)||(+a.dataset.k)-(+b.dataset.k);});for(const b of bs)box.appendChild(b);}
+  const f=bs.find(b=>!b.hidden);if(f&&q)f.classList.add('first');
+  const c=$('#mSearchN');if(c)c.textContent=q?(n?`${n} match${n===1?'':'es'}`:'No matches'):'';}
+document.addEventListener('input',e=>{if(e.target&&e.target.id==='mSearch')mFilter();});
+document.addEventListener('keydown',e=>{if(e.target&&e.target.id==='mSearch'&&e.key==='Enter'){const f=document.querySelector('#modal .opts .opt:not([hidden])');if(f){e.preventDefault();f.click();}}},true);
 document.addEventListener('click',e=>{const t=e.target;
   if(M&&t.closest('#modal')){const k=t.closest('[data-k]'),m=t.closest('[data-m]'),x=t.closest('[data-x]');
     if(m){const a=m.dataset.m;if(a==='cancel')closeModal(null);else if(a==='peek'){M.peek=!M.peek;drawModal();}else if(a==='ok')closeModal(M.sel.slice());else if(a==='zero')closeModal([]);return;}
