@@ -423,7 +423,7 @@ body.opturn .ph.on .phl{background:linear-gradient(180deg,#ff8b74,#c73a2a);color
 
 /* library + graveyard column (right edge) */
 .pcol{position:absolute;right:clamp(10px,1.2vw,20px);z-index:9;display:flex;flex-direction:column;align-items:center;gap:calc(var(--bw)*.62)}
-.pcol.opp{top:calc(var(--hud) + 4px)}.pcol.me{bottom:calc(var(--peek) + 26px)}
+.pcol.opp{top:calc(var(--hud) + 4px)}.pcol.me{top:calc(50% + 26px);bottom:auto;flex-direction:row-reverse;align-items:flex-start}
 .lib{position:relative;width:calc(var(--bw)*1.4);height:var(--bw)}
 .layers{position:absolute;inset:0}
 .sback{position:absolute;inset:0;border-radius:calc(var(--bw)*.07);border:2px solid #0b0704;transform:translate(calc(var(--k)*-1.6px),calc(var(--k)*-1.6px));
@@ -641,7 +641,7 @@ body.hasstack .ticker{visibility:hidden}
 .hand.me .mc.glow{box-shadow:0 0 0 2px var(--blue),0 0 18px 3px rgba(87,180,255,.6),0 6px 18px rgba(0,0,0,.6)}
 
 /* dock */
-#dock{position:absolute;right:calc(var(--bw)*1.4 + clamp(28px,2.6vw,44px));bottom:calc(var(--peek) + 12px);z-index:20;display:flex;flex-direction:column;align-items:flex-end;gap:8px;max-width:min(320px,30vw)}
+#dock{position:absolute;right:14px;bottom:14px;z-index:20;display:flex;flex-direction:column;align-items:flex-end;gap:8px;max-width:min(320px,30vw)}
 .prompt{margin:0;padding:7px 12px;border-radius:12px;background:var(--glass);border:1px solid var(--line);font-size:13px;line-height:1.35;text-align:right;backdrop-filter:blur(6px)}
 body.mypri .prompt{border-color:rgba(242,184,75,.5);color:#ffe3ad}
 .btns{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
@@ -809,7 +809,7 @@ body.mob-land .ticker{max-width:18vw}
 body.mob-land .pcol{gap:14px}
 body.mob-land .pcol .pl{display:none}
 body.mob-land .pcol.opp{top:calc(var(--hud) + 26px)}
-body.mob-land .pcol.me{bottom:calc(var(--peek) + 8px)}
+body.mob-land .pcol.me{top:calc(50% + 10px);bottom:auto;right:150px}body.mob-land #dock{right:8px!important;bottom:8px!important}body.mob-land #dock .prompt{display:none}
 body.mob-land #dock{right:calc(var(--bw)*1.4 + 22px);bottom:calc(var(--peek) + 4px)}
 body.mob-land .prompt{font-size:11px;padding:4px 8px}
 body.mob-land #dock .btn.prim{min-height:42px;min-width:120px;font-size:15px;padding:4px 16px}
@@ -7144,7 +7144,7 @@ body.mob-port #table .bf,body.mob-land #table .bf{padding-left:calc(var(--avw) +
 /* the whole picture: art fitted to the portrait's width, with a blurred copy filling the space above and below */
 .avatar .avpic{background-size:calc(var(--fz,1) * 100%) auto!important;background-position:var(--fx,50%) var(--fy,50%)!important}
 .avatar .avbg{position:absolute;inset:-12px;background-size:cover;background-position:50% 50%;filter:blur(10px) brightness(.55) saturate(1.2);transform:scale(1.1)}
-#table .hand.me{padding-left:max(var(--side),calc(var(--avw) + 20px))}body.mob-port #table .hand.me,body.mob-land #table .hand.me{padding-left:calc(var(--avw) + 16px)}
+#table .hand.me{padding-left:max(var(--side),calc(var(--avw) + 20px));padding-right:max(var(--side),230px)}body.mob-port #table .hand.me,body.mob-land #table .hand.me{padding-left:calc(var(--avw) + 16px)}
 #known{left:calc(var(--avw,200px) + 44px)!important;top:78px;bottom:auto!important;max-height:40vh}
 body.mob-port .avatar .life,body.mob-land .avatar .life{font-size:20px!important;min-width:44px!important;padding:5px 7px 10px!important;bottom:-12px!important}
 /* a living portrait: breathing, a slow sway and drifting mana motes */
