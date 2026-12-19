@@ -7039,7 +7039,7 @@ function avMoodNow(i){const m=AV.mood[i];if(m&&(m.dur===Infinity||performance.no
 // where each painting's face is (x%, y%, zoom). Defaults look at the upper middle; Menu → Adjust portraits saves your own.
 const AV_FOCUS={'Liliana of the Veil':[50,22,2.2],'Jace, the Mind Sculptor':[50,26,2.0],'Jace Beleren':[50,26,1.6],'Tamiyo, the Moon Sage':[50,24,1.7],'Teferi, Hero of Dominaria':[50,22,1.7],'Venser, Shaper Savant':[50,24,1.7],'Karn Liberated':[50,16,2],'Elspeth, Sun\'s Champion':[50,18,2.2],'Griselbrand':[50,14,1.9],
   'Ugin, the Spirit Dragon':[40,20,1.7],'Emrakul, the Aeons Torn':[50,30,1.5],'Kozilek, Butcher of Truth':[50,26,1.6],'Ulamog, the Infinite Gyre':[50,26,1.6],'Polukranos, World Eater':[50,20,1.7]};
-function avFocusOf(name){let f=null;try{f=JSON.parse(localStorage.getItem('ld_avfocus')||'{}')[name];}catch(e){}return f||AV_AUTO[name]||AV_FOCUS[name]||[50,20,2.1];}
+function avFocusOf(name){let f=null;try{f=JSON.parse(localStorage.getItem('ld_avfocus2')||'{}')[name];}catch(e){}return f||[50,45,1];}// zoomed all the way out: the whole art, so you see the whole character
 // ---- find the face automatically: a small face detector (face-api, loaded from jsDelivr on first use) looks at the art and
 // centres the portrait on the largest face it finds. Results are remembered per character; "Adjust portraits" still wins.
 const AV_AUTO=(()=>{try{return JSON.parse(localStorage.getItem('ld_avauto')||'{}');}catch(e){return{};}})();
@@ -7048,7 +7048,7 @@ function avLoadFaceApi(){if(AVF.lib)return AVF.lib;AVF.lib=new Promise((res,rej)
   sc.src='https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.js';sc.onload=async()=>{try{await faceapi.nets.tinyFaceDetector.loadFromUri('https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/model/');res(faceapi);}catch(e){rej(e);}};sc.onerror=rej;document.head.appendChild(sc);});
   return AVF.lib;}
 async function avAutoFace(s){const name=s.name;if(!name||s.fail||AVF.tried[name]||AV_AUTO[name])return;AVF.tried[name]=1;
-  try{const manual=JSON.parse(localStorage.getItem('ld_avfocus')||'{}')[name];if(manual)return;}catch(e){}
+  try{const manual=JSON.parse(localStorage.getItem('ld_avfocus2')||'{}')[name];if(manual)return;}catch(e){}
   try{const fa=await avLoadFaceApi();const img=new Image();img.crossOrigin='anonymous';img.src=s.url;await img.decode();
     const det=await fa.detectAllFaces(img,new fa.TinyFaceDetectorOptions({inputSize:416,scoreThreshold:.25}));if(!det||!det.length)return;
     const b=det.map(d=>d.box).sort((x,y)=>y.width*y.height-x.width*x.height)[0];const W=img.naturalWidth,H=img.naturalHeight;
@@ -7067,7 +7067,7 @@ function avSet(i,m,dur,line,quiet){if(!avEnsure())return;AV.mood[i]={m,t0:perfor
   if(!quiet)avPaint(i);else setTimeout(()=>avPaint(i),0);if(dur!==Infinity)setTimeout(()=>avPaint(i),(dur||1500)+30);}
 function avBubble(i){const e=AV.emote[i];const now=performance.now();if(!e||now-e.t0>=3000)return '';
   return `<span class="avemote" data-t="${e.t0}" style="animation-delay:-${Math.round(now-e.t0)}ms">“${esc(e.text)}”<small>— ${esc(AV.spec[i].short)}</small></span>`;}
-function avPaint(i){const el=document.getElementById('av'+i);if(!el||!AV.spec[i])return;if(!AVF.tried[AV.spec[i].name])setTimeout(()=>avAutoFace(AV.spec[i]),1500);const m=avMoodNow(i);
+function avPaint(i){const el=document.getElementById('av'+i);if(!el||!AV.spec[i])return;const m=avMoodNow(i);
   if(m)el.dataset.mood=m.m;else delete el.dataset.mood;
   const e=AV.emote[i];const old=el.querySelector('.avemote');
   if(e&&performance.now()-e.t0<3000){if(!old||old.dataset.t!==String(e.t0)){if(old)old.remove();el.insertAdjacentHTML('beforeend',avBubble(i));}}else if(old)old.remove();}
@@ -7092,7 +7092,7 @@ function avTrack(i){const L=P(i).life,d=L-AV.life[i];AV.life[i]=L;
 // ---- Adjust portraits: drag to move, scroll or pinch to zoom; saved per character ----
 (function(){const bar=document.createElement('div');bar.id='avAdjBar';bar.hidden=true;bar.innerHTML='<span>Drag a portrait to show the face. Scroll or pinch to zoom.</span><button type="button" id="avAdjReset">Reset</button><button type="button" id="avAdjDone">Done</button>';
   document.body.appendChild(bar);
-  const save=(name,f)=>{try{const m=JSON.parse(localStorage.getItem('ld_avfocus')||'{}');if(f)m[name]=f;else delete m[name];localStorage.setItem('ld_avfocus',JSON.stringify(m));}catch(e){}};
+  const save=(name,f)=>{try{const m=JSON.parse(localStorage.getItem('ld_avfocus2')||'{}');if(f)m[name]=f;else delete m[name];localStorage.setItem('ld_avfocus2',JSON.stringify(m));}catch(e){}};
   const on=()=>document.body.classList.contains('avadjust');
   const setMode=v=>{document.body.classList.toggle('avadjust',v);bar.hidden=!v;};
   document.addEventListener('click',e=>{if(e.target.closest('#avAdjBtn')){try{closeMenu();}catch(x){}setMode(true);}
