@@ -703,33 +703,6 @@ body.logopen #side{transform:none}
 .grid .slot.tapped{width:var(--cw);height:calc(var(--cw)*1.4)}.grid .slot.tapped .mc{transform:none;left:0}
 .ztag{position:absolute;z-index:3;top:-9px;left:50%;transform:translateX(-50%);background:#5a4bb0;color:#fff;font:600 10px/1 Inter;font-style:normal;padding:3px 6px;border-radius:6px;white-space:nowrap}
 
-/* ---------- Old border (1997 frame) for every card ---------- */
-body.oldborder .mc,body.oldborder .big{--ob-frame:#cfc6b0;--ob-ink:#111;border:0!important;background:#0c0c0c!important;padding:calc(var(--cw)*.055)!important;color:var(--ob-ink)!important}
-body.oldborder .big{padding:14px!important;border-radius:14px!important}
-body.oldborder .mc>.hd,body.oldborder .mc>.art,body.oldborder .mc>.tl,body.oldborder .mc>.tx,body.oldborder .big>.hd,body.oldborder .big>.art,body.oldborder .big>.tl,body.oldborder .big>.ot{position:relative}body.oldborder .mc .ptb,body.oldborder .mc .bds{z-index:3}
-body.oldborder .mc::before,body.oldborder .big::before{content:"";position:absolute;inset:calc(var(--cw)*.055);border-radius:3px;background:var(--ob-tex);z-index:0}
-body.oldborder .big::before{inset:14px}
-body.oldborder .f-W{--ob-tex:radial-gradient(circle at 30% 20%,#fbf6e3,#e6dcc0 55%,#cfc39f);--ob-frame:#e9e1c8}
-body.oldborder .f-U{--ob-tex:radial-gradient(circle at 30% 20%,#7fb4e6,#2f6eb3 60%,#1e4f86)}
-body.oldborder .f-B{--ob-tex:radial-gradient(circle at 30% 20%,#6d6670,#3a3440 60%,#1d1a20)}
-body.oldborder .f-R{--ob-tex:radial-gradient(circle at 30% 20%,#f0957b,#c4472b 60%,#8c2a17)}
-body.oldborder .f-G{--ob-tex:radial-gradient(circle at 30% 20%,#86c48f,#3d8a50 60%,#215c31)}
-body.oldborder .f-m{--ob-tex:radial-gradient(circle at 30% 20%,#f1dc9a,#c9a548 60%,#8f6d22)}
-body.oldborder .f-c{--ob-tex:radial-gradient(circle at 30% 20%,#c9b9a4,#9b8670 60%,#6f5d4b)}
-body.oldborder .f-land{--ob-tex:radial-gradient(circle at 30% 20%,#c9b296,#8f7656 60%,#5c4a33)}
-body.oldborder .mc .hd,body.oldborder .big .hd{z-index:1;padding:1px 3px}
-body.oldborder .mc .nm,body.oldborder .big .nm{font-family:'Goudy Bookletter 1911',Georgia,serif!important;font-weight:400!important;color:#111;text-shadow:0 0 1px rgba(255,255,255,.4)}
-body.oldborder .f-B .nm,body.oldborder .f-U .nm,body.oldborder .f-R .nm,body.oldborder .f-G .nm,body.oldborder .f-land .nm,body.oldborder .f-c .nm{color:#fff;text-shadow:0 1px 1px #000}
-body.oldborder .mc .art,body.oldborder .big .art{z-index:1;border-radius:0!important;border:2px solid #0c0c0c;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25),0 0 0 1px rgba(255,255,255,.18);background:#222!important}
-body.oldborder .big .art{height:44%!important;margin:6px 4px!important}
-body.oldborder .mc .art .ai,body.oldborder .big .art .ai{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-body.oldborder .mc .tl,body.oldborder .big .tl{z-index:1;font-family:'Goudy Bookletter 1911',Georgia,serif;font-weight:400;border:0;color:#111}
-body.oldborder .f-B .tl,body.oldborder .f-U .tl,body.oldborder .f-R .tl,body.oldborder .f-G .tl,body.oldborder .f-land .tl,body.oldborder .f-c .tl{color:#fff;text-shadow:0 1px 1px #000}
-body.oldborder .mc .tx,body.oldborder .big .ot{z-index:1;border-radius:0!important;background:rgba(236,228,206,.95)!important;border:2px solid #0c0c0c;box-shadow:inset 0 0 0 1px rgba(255,255,255,.4);font-family:'Goudy Bookletter 1911',Georgia,serif!important;color:#111!important;margin:0 4px}
-body.oldborder .big .bpt{font-family:'Goudy Bookletter 1911',Georgia,serif!important;font-weight:400!important;background:transparent!important;color:#111!important;border:0!important;box-shadow:none!important;text-shadow:0 0 2px rgba(255,255,255,.7)}
-body.oldborder .f-B .bpt,body.oldborder .f-U .bpt,body.oldborder .f-R .bpt,body.oldborder .f-G .bpt,body.oldborder .f-c .bpt{color:#fff!important;text-shadow:0 1px 2px #000}
-body.oldborder .mc.artmode .bfa{inset:auto;left:9%;right:9%;top:17%;width:auto;height:46%;border:1px solid #0c0c0c;z-index:1;transform:none;object-position:50% 35%}
-body.oldborder .mc.artmode .hd{z-index:2}
 
 .bigwrap .bptlive{position:absolute;right:4%;bottom:3%;z-index:5;padding:4px 12px;border-radius:10px;font:900 26px/1 Inter,system-ui,sans-serif;color:#fff;background:rgba(12,16,24,.92);border:2px solid #d9dde4;box-shadow:0 3px 12px rgba(0,0,0,.6)}
 .bigwrap .bptlive.up{border-color:#4ade80;color:#bbf7d0}.bigwrap .bptlive.down{border-color:#f87171;color:#fecaca}
@@ -5535,7 +5508,7 @@ function cardHTML0(x,o={}){const q=x.card?x:null;const c=q?q.card:x;const d=DEF(
       <span class="afb">${glyph(d)}</span>${art}<span class="np">${esc(q.faceName||d.name)}</span>${stat}${bd.length?`<div class="bds">${bd.join('')}</div>`:''}${sick?'<i class="zz" title="Summoning sick">z<sup>z</sup></i>':''}${FOILFX()}</div></div>`;}
   return `<div class="slot${q&&q.tapped?' tapped':''}${o.num?' numd':''}${o.slotCls?' '+o.slotCls:''}${o.live&&FLY.hide.has(cid)?' arriving':''}" ${attr}${o.live&&cid?` data-c="${cid}"`:''} data-name="${esc(d.name)}"${o.style?` style="${o.style}"`:''}>${o.num?`<i class="ord">${o.num}</i>`:''}${o.tag?`<i class="ztag">${o.tag}</i>`:''}<div class="${cl.join(' ')}">
     <div class="hd"><span class="nm">${esc(d.name)}</span>${o.hand?nowCostHTML(c,d):`<span class="cost">${pips(d.cost)}</span>`}</div>
-    <div class="art">${glyph(d)}${(REAL&&!OLDB)?'':artImg(d.name,'art_crop')}</div><div class="tl">${esc(typeLine(d))}</div>${d.supers.includes('Basic')?'':`<div class="tx">${miniText(d)}</div>`}${(REAL&&!OLDB)?artImg(d.name,'normal').replace('class="ai"','class="full"'):''}${pt}${badges.length?`<div class="bds">${badges.join('')}</div>`:''}${FOILFX()}</div></div>`;}
+    <div class="art">${glyph(d)}${(REAL&&!OLDB)?'':artImg(d.name,'art_crop')}</div><div class="tl">${esc(typeLine(d))}</div>${d.supers.includes('Basic')?'':`<div class="tx">${miniText(d)}</div>`}${(REAL&&!OLDB)?artImg(d.name,'normal').replace('class="ai"','class="full"'):''}${OLDB?obImg(d.name,'full'):''}${pt}${badges.length?`<div class="bds">${badges.join('')}</div>`:''}${FOILFX()}</div></div>`;}
 let REAL=true;try{REAL=localStorage.getItem('ld_real')!=='0';}catch(e){}
 let OLDB=false;try{OLDB=localStorage.getItem('ld_old')==='1';}catch(e){}
 const ARTFAIL=new Set();
@@ -5575,7 +5548,7 @@ function bigCard0(name,q){const d=DB[name]||TOK[name];if(!d)return'';
   const pt=d.pt?`<b class="bpt">${q?power(q):d.pt[0]}/${q?tough(q):d.pt[1]}</b>`:'';
   // on the battlefield: current power/toughness over the card picture (green when pumped, red when shrunk)
   let live='';if(q&&d.pt&&isCreature(q)){const P0=power(q),T0=tough(q),bp=+d.pt[0],bt=+d.pt[1];const cls=(P0>bp||T0>bt)?'up':(P0<bp||T0<bt)?'down':'';live=`<b class="bptlive ${cls}">${P0}/${T0}</b>`;}
-  return `<div class="bigwrap">${live}${OLDB?'':artImg(name,'normal').replace('class="ai"','class="real"')}<div class="big ${frame(d)}"><div class="hd"><span class="nm">${esc(d.name)}</span><span class="cost">${pips(d.cost)}</span></div>
+  return `<div class="bigwrap">${live}${OLDB?obImg(name,'real'):artImg(name,'normal').replace('class="ai"','class="real"')}<div class="big ${frame(d)}"><div class="hd"><span class="nm">${esc(d.name)}</span><span class="cost">${pips(d.cost)}</span></div>
    <div class="art">${glyph(d)}${artImg(name,'art_crop')}</div><div class="tl">${esc(typeLine(d))}</div><div class="ot">${d.text.split('\n').map(l=>`<p>${pips(l)}</p>`).join('')}</div>${pt}</div></div>
    ${st.length?`<ul class="state">${st.map(s=>`<li>${esc(s)}</li>`).join('')}</ul>`:''}`;}
 function showPreview(name,pid,anchor){const q=pid&&G?byId(+pid):null;const el=$('#preview');el.innerHTML=bigCard(name,q);
@@ -5631,7 +5604,7 @@ function stackHTML(){const items=G.stack.slice();if(!items.length)return '';
     const fresh=!SEEN.has(it);SEEN.add(it);
     const sc=it.kind==='spell'&&it.card?it.card.id:0;
     return `<div class="sitem ${isMe(it.controller)?'mine':'theirs'}${top?' stop':''}${fresh&&!sc?' new':''}${G.resolving===it?' res':''}${it.kind!=='spell'?' abil':''}${sc&&FLY.hide.has(sc)?' arriving':''}" data-name="${esc(nm)}"${sc?` data-c="${sc}"`:''} data-sid="${it.id}" style="--k:${k}">
-      <div class="simg">${artImg(nm,OLDB?'art_crop':'normal')}<span class="sfb">${esc(nm2)}</span></div>
+      <div class="simg">${OLDB?(obImg(nm,'ai')||artImg(nm,'art_crop')):artImg(nm,'normal')}<span class="sfb">${esc(nm2)}</span></div>
       <div class="scap"><b>${esc(nm2)}</b><span>${kind}${it.kind!=='spell'?': '+esc(it.label||''):''}${it.uncounterable?' · can\'t be countered':''}</span>${tl}${(typeof counterHint==='function'&&!isMe(it.controller)&&it.kind==='spell'&&!it.uncounterable)?counterHint(it):''}</div></div>`;}).join('')}</div>`;}
 function nextStepLabel(){const i=STEPS.indexOf(G.step);for(let k=i+1;k<STEPS.length;k++){const s=STEPS[k];if(s==='cleanup')break;if(['blockers','damage','combat_end'].includes(s)&&G.skipCombat)continue;return STEP_LABEL[s];}return 'Next turn';}
 const PH_TINY={upkeep:'Up',draw:'Draw',main1:'M1',combat_begin:'Cmb',attackers:'Atk',blockers:'Blk',damage:'Dmg',combat_end:'EoC',main2:'M2',end:'End'};
@@ -6014,6 +5987,72 @@ document.addEventListener('click',e=>{const wb=e.target.closest('#warnBtn');if(w
   if(f){FOIL=!FOIL;try{localStorage.setItem('ld_foil',FOIL?'1':'0');}catch(x){}}
   artBtns();document.querySelectorAll('img[data-n]').forEach(i=>{const s=artURL(i.dataset.n,i.dataset.v);if(i.src!==s)i.src=s;});if(G)render();});
 artBtns();
+
+// ===================== Old border (1997 frame) =====================
+// 1. If a card was ever printed in the old frame (1993/1997), the real old-border scan from Scryfall is used.
+// 2. Otherwise the card is drawn in a faithful 1997-style frame: black border, mottled coloured frame, bevelled art
+//    window, type line on the frame, tinted text box and power/toughness on the frame — around the card's own art.
+const OB={cache:{},queue:[],busy:false,dirty:false};
+try{OB.cache=JSON.parse(localStorage.getItem('ld_obcache')||'{}');}catch(e){}
+function obReal(name){if(!OLDB||!name)return null;const v=OB.cache[name];if(v===undefined){obQueue(name);return null;}return v==='-'?null:v;}
+function obQueue(name){if(OB.queue.includes(name))return;OB.queue.push(name);if(!OB.busy)obPump();}
+async function obPump(){OB.busy=true;
+  while(OB.queue.length){const name=OB.queue.shift();if(OB.cache[name]!==undefined)continue;
+    try{const q=`!"${name}" (frame:1993 OR frame:1997) -is:digital -is:oversized`;
+      const r=await fetch('https://api.scryfall.com/cards/search?unique=prints&order=released&dir=asc&q='+encodeURIComponent(q));
+      if(r.status===404){OB.cache[name]='-';}
+      else if(r.ok){const j=await r.json();const cs=(j.data||[]).filter(c=>c.lang==='en');
+        const pick=cs.find(c=>c.border_color==='black')||cs[0];const iu=pick&&(pick.image_uris||(pick.card_faces&&pick.card_faces[0].image_uris));
+        OB.cache[name]=iu&&iu.normal?iu.normal:'-';}
+      else{await new Promise(r=>setTimeout(r,1500));continue;}
+      OB.dirty=true;}catch(e){OB.cache[name]='-';}
+    await new Promise(r=>setTimeout(r,110));}
+  OB.busy=false;try{localStorage.setItem('ld_obcache',JSON.stringify(OB.cache));}catch(e){}
+  if(OB.dirty&&typeof G!=='undefined'&&G){OB.dirty=false;try{render();}catch(e){}}}
+function obImg(name,cls){const u=obReal(name);return u?`<img class="${cls} obreal" alt="" loading="lazy" decoding="async" src="${u}">`:'';}
+{const N=(f,o)=>`url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='${f}' numOctaves='${o}' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .6 0'/></filter><rect width='100%' height='100%' filter='url(#n)'/></svg>`)}")`;
+  const FINE=N('.9',3),MARB=N('.035',4),MID=N('.18',3);
+  // [frame colour, frame highlight, text box, name/type ink]
+  const COL={W:['#e9e0c4','#faf5e4','#f3eedd','#111'],U:['#2a6db0','#6fa6dc','#c4d8ec','#fff'],B:['#2a2526','#5b5456','#b9b4b1','#fff'],
+    R:['#b4402a','#e47a5c','#ecccbb','#fff'],G:['#2c7a42','#64ad72','#c9dcc3','#fff'],m:['#c7a245','#ecd48d','#f0e3b6','#111'],
+    c:['#9c8b79','#c9b9a6','#ddd2c4','#111'],land:['#94754f','#c3a37a','#dccbb0','#111']};
+  let css=`
+body.oldborder .mc,body.oldborder .big{container-type:inline-size;background:#090909!important;border:0!important;padding:0!important;color:#111!important;overflow:hidden;box-shadow:0 2px 6px rgba(0,0,0,.6)}
+body.oldborder .big,body.oldborder .mc{border-radius:4.6% / 3.3%!important}body.oldborder .big{aspect-ratio:63/88;height:auto!important}
+body.oldborder .mc::before,body.oldborder .big::before{content:"";position:absolute;inset:4.6cqw 4.6cqw 4.6cqw;border-radius:1.2cqw;z-index:0;
+  background:${FINE},${MARB},radial-gradient(120% 90% at 30% 20%,var(--obh),var(--obf) 60%,color-mix(in srgb,var(--obf) 70%,#000));background-blend-mode:multiply,soft-light,normal;
+  box-shadow:inset 0 0 0 .5cqw rgba(0,0,0,.35)}
+body.oldborder .mc>*,body.oldborder .big>*{position:absolute!important;margin:0!important;z-index:1}
+body.oldborder .mc .hd,body.oldborder .big .hd{left:8.6cqw;right:8cqw;top:5.6cqw;height:9cqw;display:flex!important;align-items:center;justify-content:space-between;gap:1cqw;padding:0!important;background:none!important;border:0!important}
+body.oldborder .mc .nm,body.oldborder .big .nm{font:400 6.4cqw/1 'Goudy Bookletter 1911','Palatino Linotype',Georgia,serif!important;color:var(--obi)!important;text-shadow:${'0 .3cqw .5cqw rgba(0,0,0,.55)'};-webkit-line-clamp:1!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.01em}
+body.oldborder .mc .cost,body.oldborder .big .cost{display:flex;gap:.6cqw;flex:none}
+body.oldborder .mc .cost .pip,body.oldborder .big .cost .pip{width:6.4cqw!important;height:6.4cqw!important;font-size:4.2cqw!important;box-shadow:-.3cqw .4cqw 0 #000!important}
+body.oldborder .mc .art,body.oldborder .big .art{left:9.4cqw;right:9.4cqw;top:15.5cqw;height:60cqw!important;border-radius:0!important;overflow:hidden;background:#1a1a1a!important;
+  border:.9cqw solid;border-color:#1b1b1b rgba(255,255,255,.45) rgba(255,255,255,.55) #1b1b1b;box-shadow:0 0 0 .4cqw rgba(0,0,0,.55);display:block!important}
+body.oldborder .mc .art .ai,body.oldborder .big .art .ai{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 30%;border-radius:0}
+body.oldborder .mc .art .gl,body.oldborder .big .art .gl{opacity:.35}
+body.oldborder .mc .tl,body.oldborder .big .tl{left:9.4cqw;right:9.4cqw;top:79.5cqw;height:7.4cqw;padding:0!important;border:0!important;font:400 5.6cqw/7.4cqw 'Goudy Bookletter 1911','Palatino Linotype',Georgia,serif!important;color:var(--obi)!important;text-shadow:0 .3cqw .5cqw rgba(0,0,0,.5);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.oldborder .mc .tx,body.oldborder .big .ot{left:9.4cqw;right:9.4cqw;top:88.5cqw;bottom:13cqw;padding:2.4cqw 3cqw!important;border-radius:0!important;overflow:hidden;
+  background:${FINE},linear-gradient(var(--obt),var(--obt))!important;background-blend-mode:soft-light,normal!important;border:.8cqw solid;border-color:#1b1b1b rgba(255,255,255,.4) rgba(255,255,255,.5) #1b1b1b;
+  font:400 5cqw/1.25 'Goudy Bookletter 1911','Palatino Linotype',Georgia,serif!important;color:#111!important}
+body.oldborder .big .ot p{margin:0 0 1.6cqw}body.oldborder .big .ot .pip{width:4.6cqw;height:4.6cqw;font-size:3cqw}
+body.oldborder .big .bpt{left:auto!important;top:auto!important;right:8cqw!important;bottom:4.3cqw!important;background:none!important;border:0!important;box-shadow:none!important;padding:0!important;
+  font:400 8cqw/1 'Goudy Bookletter 1911','Palatino Linotype',Georgia,serif!important;color:var(--obi)!important;text-shadow:0 .3cqw .6cqw rgba(0,0,0,.8),0 0 .2cqw rgba(0,0,0,.8)}
+body.oldborder .mc .pt{left:auto!important;top:auto!important;right:6cqw!important;bottom:3.4cqw!important;padding:.6cqw 3cqw!important;border-radius:3cqw!important;border:0!important;
+  background:rgba(12,10,8,.78)!important;box-shadow:0 0 0 .5cqw rgba(214,190,140,.55)!important;font:700 11cqw/1 'Goudy Bookletter 1911','Palatino Linotype',Georgia,serif!important;color:#fff!important;text-shadow:0 .3cqw .4cqw #000}
+body.oldborder .mc .pt.mod{color:#b9f7c4!important;box-shadow:0 0 0 .5cqw rgba(110,220,140,.7)!important}
+body.oldborder .big::after{content:"Illus. \\00a0 Legacy Duel";position:absolute;left:9.4cqw;bottom:5.2cqw;z-index:1;font:italic 3.4cqw/1 Georgia,serif;color:var(--obi);opacity:.75}
+/* battlefield art mode: the crop goes into the art window */
+body.oldborder .mc.artmode .bfa{left:9.4cqw!important;right:9.4cqw!important;top:15.5cqw!important;bottom:auto!important;width:auto!important;height:60cqw!important;inset:auto;transform:none!important;object-position:50% 30%;border:.9cqw solid;border-color:#1b1b1b rgba(255,255,255,.45) rgba(255,255,255,.55) #1b1b1b;z-index:1;filter:none!important}
+/* a real old-border scan covers everything */
+body.oldborder .obreal{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;object-fit:cover;border-radius:4.6% / 3.3%;z-index:6!important;display:block!important}
+body.oldborder .mc .bds,body.oldborder .mc .ztag{z-index:7!important}
+body.oldborder .mc:has(.obreal) .pt{z-index:7!important;background:rgba(10,10,10,.82)!important;padding:.6cqw 2cqw!important;border-radius:2cqw!important;color:#fff!important;font-family:Inter,system-ui,sans-serif!important;font-weight:800!important;font-size:9cqw!important}
+`;
+  for(const [k,[f,h,t,i]] of Object.entries(COL)){const sel=k==='m'?'f-m':k==='c'?'f-c':k==='land'?'f-land':'f-'+k;
+    css+=`body.oldborder .${sel}{--obf:${f};--obh:${h};--obt:${t};--obi:${i}}\n`;}
+  css+=`body.oldborder .f-W .nm,body.oldborder .f-W .tl,body.oldborder .f-m .nm,body.oldborder .f-m .tl,body.oldborder .f-c .nm,body.oldborder .f-c .tl,body.oldborder .f-land .nm,body.oldborder .f-land .tl,body.oldborder .f-W .ptb,body.oldborder .f-m .ptb,body.oldborder .f-c .ptb,body.oldborder .f-land .ptb,body.oldborder .f-W .bpt,body.oldborder .f-m .bpt,body.oldborder .f-c .bpt,body.oldborder .f-land .bpt{text-shadow:none!important;color:#0b0b0b!important;font-weight:400}\n`;
+  const st=document.createElement('style');st.id='obStyle';st.textContent=css;document.head.appendChild(st);}
 
 // ===================== sound (synthesised with Web Audio: no files to load) =====================
 const SFX=(()=>{let ctx=null,out=null,rev=null,on=true,last={};
