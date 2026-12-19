@@ -1433,7 +1433,7 @@ function costModes(p,card){const d=DEF(card);const pl=P(p);const out=[];const z=
 function escapeOK(p,card){const others=P(p).gy.filter(c=>c!==card);const es=DEF(card).escape;if(es.exile)return others.length>=es.exile;return new Set(others.flatMap(c=>DEF(c).types)).size>=4;}
 const citadelOn=p=>G.bf.some(q=>q.ctl===p&&NM(q)==='Bolas\'s Citadel');
 function isSorceryTime(p){return G.active===p&&(G.step==='main1'||G.step==='main2')&&!G.stack.length;}
-function timingOK(p,card,mode){const d=DEF(card);if(d.types.includes('Land'))return false;if(mode==='energy'||mode==='miracle')return true;
+function timingOK(p,card,mode){const d=DEF(card);if(d.types.includes('Land'))return false;if(mode==='energy'||mode==='miracle')return true;if(mode==='free'&&card.castNow===G.turnNo)return true;
   if(G.bf.some(q=>q.ctl!==p&&NM(q)==='Lavinia, Azorius Renegade')&&!d.types.includes('Creature')&&d.mv>G.bf.filter(q=>q.ctl===p&&isLand(q)).length)return false;
   if(!d.types.includes('Creature')&&G.bf.some(q=>NM(q)==='Gaddock Teeg')&&(d.mv>=4||parseCost(d.cost).x))return false;
   if(mode==='free'&&d.types.includes('Creature')&&d.mv<=3&&G.bf.some(q=>NM(q)==='Aluren'))return true;
@@ -1787,7 +1787,7 @@ async function doStep(st){const a=G.active;
     for(const c of [...P(a).gy])if(DEF(c).gyUpkeep)DEF(c).gyUpkeep(c,a);
     if(G.initiative===a)trig(a,{name:'The initiative'},'Venture into the dungeon (initiative)',async()=>venture(a));
     for(const q of [...G.bf])if(DEF(q).onAnyUpkeep)await DEF(q).onAnyUpkeep(q,a);
-    for(const c of P(a).exile.filter(c=>c.suspendN>0&&c.suspendBy===a)){c.suspendN--;log(`${cn(c)} has ${c.suspendN} time counter${c.suspendN===1?'':'s'} left`);if(c.suspendN===0)trig(a,c,`Cast ${c.name} without paying its mana cost (suspend)`,async()=>{if(zoneOf(c)!=='exile')return;c.dauthiFree=G.turnNo;c.dauthiBy=a;if(isHuman(a))await castSpell(a,c,null);else await castSpell(a,c,{mode:'free',targets:[]}).catch(()=>false);});}
+    for(const c of P(a).exile.filter(c=>c.suspendN>0&&c.suspendBy===a)){c.suspendN--;log(`${cn(c)} has ${c.suspendN} time counter${c.suspendN===1?'':'s'} left`);if(c.suspendN===0)trig(a,c,`Cast ${c.name} without paying its mana cost (suspend)`,async()=>{if(zoneOf(c)!=='exile')return;c.dauthiFree=G.turnNo;c.dauthiBy=a;c.castNow=G.turnNo;try{if(isHuman(a))await castSpell(a,c,null);else await castSpell(a,c,{mode:'free',targets:[]}).catch(()=>false);}finally{c.castNow=null;}});}
     const due=G.delayed.filter(x=>x.at==='upkeep'||(x.at==='upkeepOf'&&x.p===a));G.delayed=G.delayed.filter(x=>!due.includes(x));for(const x of due)x.fire();await priorityRound();return;}
   if(st==='draw'){for(const q of G.bf)if(q.ctl===a&&DEF(q).onDrawStep)DEF(q).onDrawStep(q);
     if(G.turnNo!==1&&!G.bf.some(q=>q.ctl===a&&(NM(q)==='Necrodominance'||NM(q)==='Necropotence'))&&!(await tryDredge(a)))draw(a,1,{drawStep:true});
@@ -3651,8 +3651,9 @@ function aiNameFromOpp(p){const foe=opp(p);const seen=[...P(foe).hand,...P(foe).
 async function cascade(p,mv,src){const pl=P(p);const ex=[];let hit=null;while(pl.lib.length){const c=pl.lib.shift();ex.push(c);if(!DEF(c).types.includes('Land')&&DEF(c).mv<mv){hit=c;break;}}
   log(`${who(p)} cascade${vs(p,'s')} into ${hit?cn(hit):'nothing'}`);const rest=ex.filter(c=>c!==hit);
   if(hit){pl.exile.push(hit);hit.dauthiFree=G.turnNo;hit.dauthiBy=p;let go=true;if(isHuman(p))go=await HOOKS.ui.choose({title:'Cascade',text:`Cast ${hit.name} without paying its mana cost?`,card:hit,options:[{label:'Cast it',value:true},{label:'Don\'t',value:false}]});
+    hit.castNow=G.turnNo;
     if(go){if(isHuman(p))await castSpell(p,hit,null);else{const i2={kind:'spell',card:hit,controller:p,x:0,modes:[],def:DEF(hit)};const sp=specsFor(DEF(hit),i2);if(!sp.length||aiTargets(p,i2,sp))await castSpell(p,hit,{mode:'free',targets:i2.targets}).catch(()=>false);}}
-    if(zoneOf(hit)==='exile'){removeFromZones(hit);rest.push(hit);}}
+    hit.castNow=null;if(zoneOf(hit)==='exile'){removeFromZones(hit);rest.push(hit);}}
   for(const c of shuffleArr(rest))pl.lib.push(c);}
 const cascadeTrig=(it,n)=>{for(let k=0;k<(n||1);k++)trig(it.controller,{name:NM(it.card)},'Cascade',async()=>cascade(it.controller,DEF(it.card).mv,it.card));};
 const randDiscard=(p,n)=>{const h=P(p).hand;for(let k=0;k<n&&h.length;k++){const c=h[Math.floor(RNG.float()*h.length)];discard(p,c);log(`${who(p)} discard${vs(p,'s')} ${cn(c)} at random`);}};
