@@ -1155,9 +1155,11 @@ async function putOntoBattlefield(card,ctl,o={}){const fromZ=zoneOf(card);
   G.bf.push(q);
   const torpor=(G.bf.some(k=>NM(k)==='Karn, Argent Defender'||NM(k)==='Doorkeeper Thrull')&&(isCreature(q)||DEF(q).types.includes('Artifact')))||(G.bf.some(k=>NM(k)==='Torpor Orb')&&isCreature(q));
   if(DEF(q).entersPrepared)prepareCreature(q);
-  if(DEF(q).etb&&!moonLand&&!torpor)DEF(q).etb(q);
+  // Dress Down: creatures have no abilities, so a creature's own enters trigger (Phyrexian Dreadnought's sacrifice) doesn't happen
+  const dressed=isCreature(q)&&G.bf.some(o=>NM(o)==='Dress Down');
+  if(DEF(q).etb&&!moonLand&&!torpor&&!dressed)DEF(q).etb(q);
   if(q.offspring)trig(ctl,q,'Offspring: create a 1/1 token copy',async()=>{await copyToken(ctl,q,{pt:[1,1]});});
-  if(!torpor)for(const w of [...G.bf])if(w!==q&&DEF(w).onOtherEnter)DEF(w).onOtherEnter(w,q);
+  if(!torpor)for(const w of [...G.bf])if(w!==q&&DEF(w).onOtherEnter&&!(isCreature(w)&&G.bf.some(o=>NM(o)==='Dress Down')))DEF(w).onOtherEnter(w,q);
   if(isLand(q)){for(const c of P(ctl).gy.filter(c=>c.name==='Bloodghast'))trig(ctl,c,'Landfall: return Bloodghast to the battlefield',async()=>{if(P(ctl).gy.includes(c)){const ok=isHuman(ctl)?await HOOKS.ui.choose({title:'Bloodghast',text:'Return Bloodghast from your graveyard to the battlefield?',card:c,options:[{label:'Return it',value:true},{label:'Leave it',value:false}]}):true;if(ok){await putOntoBattlefield(c,ctl);log(`${cn(c)} returns to the battlefield`);}}});
     for(const w of G.bf)if(w!==q&&w.ctl===ctl&&DEF(w).landfall)DEF(w).landfall(w);}
   if(q.warped){const qq=q;G.delayed.push({at:'end',fire:()=>trig(qq.ctl,qq,`Exile ${NM(qq)} (warp)`,async()=>{if(onBF(qq)){const c=qq.card;leaveBF(qq,'exile');c.warpFrom=G.turnNo;log(`${cn(qq)} is exiled; it can be cast from exile on a later turn`);}})});}
@@ -5088,6 +5090,20 @@ function ninjaRank(c){const k=NINJA_PREF.indexOf(c.name);return k<0?9:k;}
 
 CARD_VALUE['Standstill']=4;CARD_VALUE['Jace, the Mind Sculptor']=8;CARD_VALUE['Counterspell']=4.5;CARD_VALUE['Timeless Dragon']=4;CARD_VALUE['Dovin\'s Veto']=4;CARD_VALUE['Peek']=2;
 for(const [n,v] of [['Goblin Lackey',4.5],['Goblin Ringleader',4],['Muxus, Goblin Grandee',6],['Phyrexian Dreadnought',6],['Rundvelt Hordemaster',4],['Munitions Expert',4],['Nulldrifter',4.5]])CARD_VALUE[n]=v;
+// Pact of Negation (computer): only cast it if next upkeep's {3}{U}{U} will be payable — or when it's the computer's own
+// turn and the Pact protects its own spell on the stack (going off with a combo). Never to stop an opponent's spell otherwise.
+function pactPayableNextTurn(p){let total=0,blue=0;for(const q of G.bf){if(q.ctl!==p)continue;let best=0,u=false;
+    for(const ab of manaAbs(q)){if(ab.manual||!ab.tap)continue;for(const o of ab.opts){best=Math.max(best,o.length);if(o.includes('U'))u=true;}}
+    total+=best;if(u)blue++;}
+  const land=P(p).hand.find(c=>DEF(c).types.includes('Land'));if(land){total++;if(manaAbsOfCard(land).some(o=>o.includes('U')))blue++;}
+  return total>=5&&blue>=2;}
+function manaAbsOfCard(c){try{const d=DEF(c);const m=d.manaFn?[]:(d.mana||[]);return m.flatMap(ab=>ab.opts||[]);}catch(e){return[];}}
+{const _cs=castSpell;castSpell=async function(p,c,plan){
+  try{if(c&&c.name==='Pact of Negation'&&!SIMDEPTH&&G&&!G.players[p].human){
+    const ref=plan&&plan.targets&&plan.targets[0]&&plan.targets[0][0];const tgt=ref&&G.stack.find(x=>x.id===ref.id);
+    const protecting=G.active===p&&tgt&&tgt.controller!==p&&G.stack.some(x=>x!==tgt&&x.controller===p&&x.kind==='spell');
+    if(!protecting&&!pactPayableNextTurn(p))return false;}}catch(e){}
+  return _cs.apply(this,arguments);};}
 
 // ===================== Counter policy: is this spell worth a Force of Will? =====================
 // Every card the decks play, rated three ways:
