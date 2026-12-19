@@ -7053,7 +7053,7 @@ function avMoodNow(i){const m=AV.mood[i];if(m&&(m.dur===Infinity||performance.no
 // where each painting's face is (x%, y%, zoom). Defaults look at the upper middle; Menu → Adjust portraits saves your own.
 const AV_FOCUS={'Liliana of the Veil':[50,22,2.2],'Jace, the Mind Sculptor':[50,26,2.0],'Jace Beleren':[50,26,1.6],'Tamiyo, the Moon Sage':[50,24,1.7],'Teferi, Hero of Dominaria':[50,22,1.7],'Venser, Shaper Savant':[50,24,1.7],'Karn Liberated':[50,16,2],'Elspeth, Sun\'s Champion':[50,18,2.2],'Griselbrand':[50,14,1.9],
   'Ugin, the Spirit Dragon':[40,20,1.7],'Emrakul, the Aeons Torn':[50,30,1.5],'Kozilek, Butcher of Truth':[50,26,1.6],'Ulamog, the Infinite Gyre':[50,26,1.6],'Polukranos, World Eater':[50,20,1.7]};
-function avFocusOf(name){let f=null;try{f=JSON.parse(localStorage.getItem('ld_avfocus2')||'{}')[name];}catch(e){}return f||[50,45,1];}// zoomed all the way out: the whole art, so you see the whole character
+function avFocusOf(name){let f=null;try{f=JSON.parse(localStorage.getItem('ld_avfocus2')||'{}')[name];}catch(e){}return f||[50,38,1];}// zoomed all the way out: the whole art, so you see the whole character
 // ---- find the face automatically: a small face detector (face-api, loaded from jsDelivr on first use) looks at the art and
 // centres the portrait on the largest face it finds. Results are remembered per character; "Adjust portraits" still wins.
 const AV_AUTO=(()=>{try{return JSON.parse(localStorage.getItem('ld_avauto')||'{}');}catch(e){return{};}})();
@@ -7074,7 +7074,7 @@ async function avAutoFace(s){const name=s.name;if(!name||s.fail||AVF.tried[name]
     AV_AUTO[name]=f;try{localStorage.setItem('ld_avauto',JSON.stringify(AV_AUTO));}catch(e){}
     for(const pic of document.querySelectorAll(`.avpic[data-name="${CSS.escape(name)}"]`)){pic.style.setProperty('--fx',f[0]+'%');pic.style.setProperty('--fy',f[1]+'%');pic.style.setProperty('--fz',f[2]);}
   }catch(e){console.warn('face detection unavailable',e&&e.message);}}
-function avInner(i){const s=AV.spec[i];const f=avFocusOf(s.name);const pic=s.fail?avCrest(s):`<span class="avpic" data-name="${esc(s.name)}" style="background-image:url('${s.url.replace(/'/g,'%27')}');--fx:${f[0]}%;--fy:${f[1]}%;--fz:${f[2]}"></span>`;
+function avInner(i){const s=AV.spec[i];const f=avFocusOf(s.name);const pic=s.fail?avCrest(s):`<span class="avbg" style="background-image:url('${s.url.replace(/'/g,'%27')}')"></span><span class="avpic" data-name="${esc(s.name)}" style="background-image:url('${s.url.replace(/'/g,'%27')}');--fx:${f[0]}%;--fy:${f[1]}%;--fz:${f[2]}"></span>`;
   return `${pic}<span class="avaura"></span><span class="avshade"></span><span class="avmotes">${'<i></i>'.repeat(7)}</span>`;}
 function avSet(i,m,dur,line,quiet){if(!avEnsure())return;AV.mood[i]={m,t0:performance.now(),dur:dur||1500};
   if(line){const arr=AV_LINES[line]||[line];AV.emote[i]={text:pickR(arr),t0:performance.now()};}
@@ -7140,7 +7140,10 @@ body.mob-port #table .hud.opp .avatar,body.mob-land #table .hud.opp .avatar{top:
 #table .bf{padding-left:max(var(--side),calc(var(--avw) + 30px))}
 body.mob-port #table .bf,body.mob-land #table .bf{padding-left:calc(var(--avw) + 18px)}
 #table .hud{padding-left:calc(var(--avw) + 28px)}
-#table .avatar .avname{top:14px;bottom:auto;z-index:4}
+#table .avatar .avname{display:none!important}
+/* the whole picture: art fitted to the portrait's width, with a blurred copy filling the space above and below */
+.avatar .avpic{background-size:calc(var(--fz,1) * 100%) auto!important;background-position:var(--fx,50%) var(--fy,50%)!important}
+.avatar .avbg{position:absolute;inset:-12px;background-size:cover;background-position:50% 50%;filter:blur(10px) brightness(.55) saturate(1.2);transform:scale(1.1)}
 #table .hand.me{padding-left:max(var(--side),calc(var(--avw) + 20px))}body.mob-port #table .hand.me,body.mob-land #table .hand.me{padding-left:calc(var(--avw) + 16px)}
 #known{left:calc(var(--avw,200px) + 44px)!important;top:78px;bottom:auto!important;max-height:40vh}
 body.mob-port .avatar .life,body.mob-land .avatar .life{font-size:20px!important;min-width:44px!important;padding:5px 7px 10px!important;bottom:-12px!important}
