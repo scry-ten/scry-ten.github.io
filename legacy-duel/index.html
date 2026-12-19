@@ -703,6 +703,11 @@ body.logopen #side{transform:none}
 .grid .slot.tapped{width:var(--cw);height:calc(var(--cw)*1.4)}.grid .slot.tapped .mc{transform:none;left:0}
 .ztag{position:absolute;z-index:3;top:-9px;left:50%;transform:translateX(-50%);background:#5a4bb0;color:#fff;font:600 10px/1 Inter;font-style:normal;padding:3px 6px;border-radius:6px;white-space:nowrap}
 
+#preview.wide{width:calc(clamp(220px,40vh,330px)*2 + 12px)}#preview .pvpair{display:flex;gap:12px;align-items:flex-start}#preview .pvpair>div{flex:1 1 0;min-width:0}#preview .pvnamed{position:relative}
+#preview .pvlab{font:700 11px/1 Inter,system-ui;letter-spacing:.12em;text-transform:uppercase;color:#ffd27a;margin:0 0 6px 4px}
+#preview .pvlab.solo{margin:8px 0 0;padding:6px 10px;border-radius:8px;background:rgba(10,14,22,.92);border:1px solid rgba(255,210,122,.5);font-size:13px;letter-spacing:.02em;text-transform:none;color:#f3e6c4}
+#preview .pvlab.solo b{color:#ffd27a}
+
 .msearch{display:flex;align-items:center;gap:10px;margin:4px 0 10px;position:sticky;top:0;z-index:2}
 #mSearch{flex:1;font:16px/1.2 'Crimson Text',Georgia,serif;padding:10px 12px;border-radius:9px;border:1px solid #c9a45a;background:#14100a;color:#f3e6c4;outline:none}
 #mSearch:focus{box-shadow:0 0 0 3px rgba(246,210,122,.35)}#mSearchN{font:600 12px system-ui;opacity:.75;white-space:nowrap}
@@ -1276,7 +1281,17 @@ function fit(units,cost){const used=new Set();const take=pred=>{for(let i=0;i<un
   for(let k=0;k<cost.g;k++)if(!take(()=>true))return null;
   return[...used];}
 function sourcePenalty(q){const n=q.name;if(q.card.token)return 6;
-  return({'Ancient Tomb':5,'Lotus Petal':8,'Chrome Mox':1,'City of Traitors':0.5,'Eldrazi Temple':0,'Cavern of Souls':1.5,'Abundant Countryside':1.2})[n]??(DEF(q).supers.includes('Basic')?0:0.8);}
+  const base=({'Ancient Tomb':5,'Lotus Petal':8,'Chrome Mox':1,'City of Traitors':0.5,'Eldrazi Temple':0,'Cavern of Souls':1.5,'Abundant Countryside':1.2})[n]??(DEF(q).supers.includes('Basic')?0:0.8);
+  return base+flexPenalty(q);}
+// Keep flexible mana open: a land that makes more colours costs more to tap, and more again when it is the only untapped
+// source of a colour that cards still in hand need (tap the Island for Ponder, keep Underground Sea up for the black spell).
+function flexPenalty(q){try{const cols=new Set();for(const ab of manaAbs(q))for(const o of ab.opts)for(const sym of o)if(COLORS.includes(sym))cols.add(sym);
+    let pen=Math.max(0,cols.size-1)*0.35;if(!cols.size)return 0;
+    const p=q.ctl;const need=new Set();for(const c of P(p).hand){const cost=parseCost(DEF(c).cost||'');for(const k of COLORS)if(cost[k])need.add(k);for(const h of cost.h)for(const x of h)need.add(x);}
+    for(const col of cols){if(!need.has(col))continue;
+      const others=G.bf.filter(x=>x!==q&&x.ctl===p&&!x.tapped&&isLand(x)&&manaAbs(x).some(ab=>ab.opts.some(o=>o.includes(col)))).length;if(!others)pen+=0.6;}
+    if(isLand(q)&&(DEF(q).abilities||[]).length)pen+=0.3;// keep Wasteland / utility lands for their ability
+    return pen;}catch(e){return 0;}}
 function manaSources(p,ctx,cost,exclude){const need=new Set();for(const c of COLORS)if(cost[c])need.add(c);if(cost.C)need.add('C');for(const h of cost.h)h.forEach(x=>need.add(x));
   const out=[];
   for(const q of G.bf){if(q.ctl!==p||(exclude&&exclude.has(q.id)))continue;const abs=manaAbs(q);if(!abs.length)continue;
@@ -5525,6 +5540,10 @@ function bigCard0(name,q){const d=DB[name]||TOK[name];if(!d)return'';
    <div class="art">${glyph(d)}${artImg(name,'art_crop')}</div><div class="tl">${esc(typeLine(d))}</div><div class="ot">${d.text.split('\n').map(l=>`<p>${pips(l)}</p>`).join('')}</div>${pt}</div></div>
    ${st.length?`<ul class="state">${st.map(s=>`<li>${esc(s)}</li>`).join('')}</ul>`:''}`;}
 function showPreview(name,pid,anchor){const q=pid&&G?byId(+pid):null;const el=$('#preview');el.innerHTML=bigCard(name,q);
+  // a permanent that named something (Disruptor Flute, Pithing Needle, Cavern of Souls, Plague Engineer…) shows its choice
+  const ch=q&&(q.named||q.chosenType);el.classList.toggle('wide',!!(ch&&(DB[ch]||TOK[ch])));
+  if(ch){if(DB[ch]||TOK[ch])el.innerHTML=`<div class="pvpair"><div>${el.innerHTML}</div><div class="pvnamed"><div class="pvlab">Named card</div>${bigCard(ch,null)}</div></div>`;
+    else el.innerHTML+=`<div class="pvlab solo">Chosen: <b>${esc(ch)}</b></div>`;}
   if(!anchor){el.classList.remove('on');return;}
   const r=anchor.getBoundingClientRect(),W=innerWidth,H=innerHeight,pw=el.offsetWidth||280,ph=el.offsetHeight||400;
   let x=r.left+r.width/2<W/2?r.right+16:r.left-pw-16;x=Math.max(8,Math.min(W-pw-8,x));
