@@ -1032,6 +1032,7 @@ function ptMods(q){const d=DEF(q);const c=q.counters;let p=(c.p1p1||0)-(c.m1m1||
   for(const a of G.bf)if(a.attachedTo===q.id&&DEF(a).auraMod){p+=DEF(a).auraMod[0];t+=DEF(a).auraMod[1];}
   for(const a of G.bf)if(a.attachedTo===q.id&&DEF(a).equipMod){const m=typeof DEF(a).equipMod==='function'?DEF(a).equipMod(a,q):DEF(a).equipMod;p+=m[0];t+=m[1];}
   for(const pe of G.bf)if(NM(pe)==='Plague Engineer'&&pe.ctl!==q.ctl&&pe.named&&isCreature(q)&&hasSub(q,pe.named)){p--;t--;}
+  if(isCreature(q))for(const l of G.bf)if(l!==q&&l.ctl===q.ctl&&DEF(l).lord&&isCreature(l)&&hasSub(q,DEF(l).lord)){p++;t++;}
   if(isCreature(q)&&DEF(q).deliriumPT&&delirium(q.ctl)){p+=DEF(q).deliriumPT[0];t+=DEF(q).deliriumPT[1];}
   if(isCreature(q))for(const ds of G.bf)if(ds.ctl===q.ctl&&NM(ds)==='Deep Space 9'&&(ds.counters.charge||0)>=9){p+=3;t+=3;}
   return[p,t];}
@@ -1163,8 +1164,17 @@ function damage(t,n,src){if(n<=0)return 0;
 
 // ---------- triggers ----------
 function trig(ctl,source,label,effect,opt={}){G.pend.push(Object.assign({kind:'ability',id:uid(),controller:ctl,source,label,effect,targets:[],tspecs:null,trig:true},opt));}
+// several triggers of yours at once: you choose the order they resolve in (the first to resolve goes on the stack last)
+async function orderTriggers(p,ts){if(ts.length<2||!isHuman(p))return ts;
+  const key=t=>(t.source&&(t.source.name||NM(t.source)))+'|'+t.label;if(new Set(ts.map(key)).size<2)return ts;
+  const left=ts.slice(),first=[];
+  while(left.length>1){const v=await (ASK=p,HOOKS.ui).choose({title:'Order your triggers',text:first.length?`Which resolves next? (${first.length+1} of ${ts.length})`:`These trigger at the same time. Which should resolve first?`,
+      options:left.map((t,k)=>({label:`${t.source?cn(t.source):''}: ${t.label}`,value:k,html:true}))});
+    const k=typeof v==='number'&&left[v]?v:0;first.push(left.splice(k,1)[0]);}
+  first.push(left[0]);return first.reverse();}
 async function flushTriggers(){while(G.pend.length){const list=G.pend.splice(0);
-  const ordered=[...list.filter(t=>t.controller===G.active),...list.filter(t=>t.controller!==G.active)];
+  // APNAP: the active player's triggers go on the stack first; each player orders their own
+  const ordered=[];for(const pl of [G.active,1-G.active])ordered.push(...await orderTriggers(pl,list.filter(t=>t.controller===pl)));
   for(const t of ordered){
     if(t.tspecs){const ok=isHuman(t.controller)?await humanTargets(t.controller,t,t.tspecs,false):aiTargets(t.controller,t,t.tspecs);
       if(!ok){log(`${cn(t.source)}'s trigger has no legal target and is removed`);continue;}}
@@ -1363,7 +1373,7 @@ function costModes(p,card){const d=DEF(card);const pl=P(p);const out=[];const z=
     if(d.alt==='snuff')out.push({id:'snuff',label:'Pay 4 life (you control a Swamp)',ok:pl.life>=4&&G.bf.some(q=>q.ctl===p&&isLand(q)&&hasSub(q,'Swamp'))});
     if(d.adventure)out.push({id:'adventure',label:`Cast ${d.adventure.name} (${d.adventure.cost})`,ok:!!solve(p,spellCost(p,card,'adventure',0,null),spellCtx(card)),adv:true});
     if(d.warp)out.push({id:'warp',label:`Warp for ${d.warp}`,ok:!!solve(p,spellCost(p,card,'warp',0,null),spellCtx(card))});}
-  else if(z==='exile'&&own&&(card.onAdventure||(card.warpFrom&&G.turnNo>card.warpFrom)))out.push({id:'normal',label:`Cast ${d.name} from exile (${d.cost})`,ok:okPay('normal')});
+  else if(z==='exile'&&own&&(card.onAdventure||(card.warpFrom&&G.turnNo>card.warpFrom)||(card.mayCastUntil&&G.turnNo<=card.mayCastUntil)))out.push({id:'normal',label:`Cast ${d.name} from exile (${d.cost})`,ok:okPay('normal')});
   else if(z==='exile'&&card.energyCast&&card.energyCast.by===p&&card.energyCast.turn===G.turnNo&&G.energyWindow===card.id)out.push({id:'energy',label:`Pay ${DEF(card).mv} energy`,ok:P(p).energy>=DEF(card).mv&&!!solve(p,spellCost(p,card,'energy',0,null),spellCtx(card))});
   else if(z==='exile'&&card.playBy===p&&card.playUntil>=G.turnNo)out.push({id:'normal',label:`Cast ${d.name} from exile (${d.cost})`,ok:okPay('normal')});
   else if(z==='lib'&&P(p).lib[0]===card&&forgeOK(p,card))out.push({id:'normal',label:`Cast ${d.name} from the top of your library (${d.cost})`,ok:okPay('normal')});
@@ -1619,7 +1629,7 @@ async function handAction(p,card,kind,plan){const H=!plan;const d=DEF(card);cons
       if(!cy.search)return draw(p,1);const f=pl.lib.filter(c=>DEF(c).subs.includes(cy.search));let pick=null;
       if(f.length){if(isHuman(p)){const r=await (ASK=p,HOOKS.ui).cards({title:`Search for ${cy.search==='Island'?'an':'a'} ${cy.search}`,cards:f,min:0,max:1,zeroLabel:'Find nothing'});pick=r&&r[0];}else pick=f[0];}
       if(pick){toZone(pick,'hand');log(`${who(p)} reveal${vs(p,'s')} ${cn(pick)} and put${vs(p,'s')} it into hand`);}shuffleLib(p);}});
-    log(`${who(p)} cycle${vs(p,'s')} ${cn(card)}`,seatHuman(p)?'me':'op');return true;}
+    log(`${who(p)} cycle${vs(p,'s')} ${cn(card)}`,seatHuman(p)?'me':'op');if(d.onCycle)d.onCycle(p,card);return true;}
   if(kind==='channel'){const ch=d.channel;const it={kind:'ability',id:uid(),controller:p,source:card,label:ch.label,targets:[],tspecs:null,effect:ch.effect};
     if(ch.targets){if(H){if(!await humanTargets(p,it,ch.targets,true))return false;}else{it.tspecs=ch.targets;if(!aiTargets(p,it,ch.targets))return false;}}
     const c=parseCost(typeof ch.costFn==='function'?ch.costFn(p):ch.cost);const s=solve(p,c,{kind:'ability'});if(!s)return false;payMana(p,s,c,{kind:'ability'});if(!ch.keep)discard(p,card);G.stack.push(it);log(`${who(p)} channel${vs(p,'s')} ${cn(card)}`,seatHuman(p)?'me':'op');return true;}
@@ -4106,6 +4116,155 @@ PRESETS.push({id:'ninjas',name:'UB Ninjas',source:'Kahn_Sado — 3-1, Mont Weekl
     ['Brainstorm',4],['Fatal Push',3],['Force of Negation',2],['Force of Will',4],['Sheoldred\'s Edict',1],['Daze',2],['Ponder',3],['Retrofitter Foundry',2],['Kaito, Bane of Nightmares',3]],
   side:[['Barrowgoyf',2],['Flusterstorm',2],['Thoughtseize',3],['Back to Basics',2],['Leyline of the Void',4],['Null Rod',2]]});
 
+// ===================== Landstill =====================
+// UW(x) control: Standstill locks the game while Wasteland, Swords and counters hold the line; Timeless Dragon,
+// Jace and Teferi win it. List: XShockWaveX, #13 MTGO Legacy Challenge 32, 27 May 2026 (mtgtop8).
+D({name:'Counterspell',cost:'{U}{U}',type:'Instant',text:'Counter target spell.',
+  spell:{needTarget:it=>G.stack.some(x=>x.kind==='spell'),targets:()=>[spellT('target spell')],effect:async it=>{const t=T1(it,0);if(t)counterItem(t.x,'Counterspell');}}});
+D({name:'Dovin\'s Veto',cost:'{W}{U}',type:'Instant',uncounterable:1,text:'This spell can\'t be countered.\nCounter target noncreature spell.',
+  spell:{needTarget:it=>G.stack.some(x=>x.kind==='spell'&&!SD(x).types.includes('Creature')),targets:()=>[spellT('target noncreature spell',x=>!SD(x).types.includes('Creature'))],effect:async it=>{const t=T1(it,0);if(t)counterItem(t.x,'Dovin\'s Veto');}}});
+D({name:'Peek',cost:'{U}',type:'Instant',text:'Look at target player\'s hand.\nDraw a card.',
+  spell:{targets:()=>[{label:'target player',k:'player'}],effect:async it=>{const t=T1(it,0);if(t&&isHuman(it.controller)&&t.i!==it.controller)await HOOKS.ui.cards({title:'Peek',text:"Your opponent's hand",cards:P(t.i).hand.slice(),min:0,max:0,view:true});draw(it.controller,1);}},aiTargets:p=>[[{k:'player',i:opp(p)}]]});
+D({name:'Standstill',cost:'{1}{U}',type:'Enchantment',text:'When a player casts a spell, sacrifice Standstill. If you do, each of that player\'s opponents draws three cards.',
+  onAnyCast:(q,it)=>{if(it.kind!=='spell'||q.ssFired)return;q.ssFired=1;const caster=it.controller;
+    trig(q.ctl,q,'Sacrifice Standstill; the other player draws three',async()=>{if(!G.bf.includes(q))return;sacrifice(q);log(`Standstill is sacrificed: ${who(1-caster)} draw${vs(1-caster,'s')} three cards`);draw(1-caster,3);});}});
+TK({name:'Timeless Dragon',type:'Token Creature — Zombie Dragon',colors:['B'],pt:[4,4],kw:['flying'],text:'Flying'});
+D({name:'Timeless Dragon',cost:'{3}{W}{W}',type:'Creature — Dragon',pt:[5,5],kw:['flying'],cycling:{mana:'{2}',search:'Plains'},
+  text:'Flying\nPlainscycling {2} ({2}, Discard this card: Search your library for a Plains card, reveal it, put it into your hand, then shuffle.)\nEternalize {2}{W}{W} ({2}{W}{W}, Exile this card from your graveyard: Create a token that\'s a copy of it, except it\'s a 4/4 black Zombie Dragon. Eternalize only as a sorcery.)',
+  gyAbility:{cost:'{2}{W}{W}',sorcery:1,exileSelf:1,label:'Eternalize: make a 4/4 black Zombie Dragon copy',effect:async it=>{await makeToken(it.controller,'Timeless Dragon');log(`${who(it.controller)} eternalize${vs(it.controller,'s')} Timeless Dragon`);}}});
+async function fateseal(p,t){const pl=P(t);const c=pl.lib[0];if(!c)return;let bottom;
+  if(isHuman(p)){const mine=t===p;const r=await HOOKS.ui.choose({title:'Jace, the Mind Sculptor',text:`Top card of ${mine?'your':'your opponent\'s'} library: ${c.name}`,card:c,
+      options:[{label:`Leave ${c.name} on top`,value:'top'},{label:'Put it on the bottom',value:'bottom'}]});bottom=r==='bottom';}
+  else{const land=DEF(c).types.includes('Land');const lands=G.bf.filter(q=>q.ctl===t&&isLand(q)).length;
+    bottom=t===p?(land?lands>=5:cardValue(c)<3):(land?lands<4:cardValue(c)>=3);}
+  if(bottom){pl.lib.shift();pl.lib.push(c);}
+  log(`${who(p)} look${vs(p,'s')} at the top card of ${t===p?'their own':whose(t)} library and ${bottom?'put it on the bottom':'leave it on top'}`);}
+D({name:'Jace, the Mind Sculptor',cost:'{2}{U}{U}',type:'Legendary Planeswalker — Jace',loyalty:3,
+  text:'+2: Look at the top card of target player\'s library. You may put that card on the bottom of that player\'s library.\n0: Draw three cards, then put two cards from your hand on top of your library in any order.\n−1: Return target creature to its owner\'s hand.\n−12: Exile all cards from target player\'s library, then that player shuffles their hand into their library.',
+  abilities:[{label:'Fateseal: look at the top card of a library',loyalty:2,targets:[{label:'target player',k:'player'}],effect:async it=>{const t=T1(it,0);if(t)await fateseal(it.controller,t.i);}},
+    {label:'Brainstorm',loyalty:0,effect:async it=>{await DB['Brainstorm'].spell.effect(it);}},
+    {label:'Return target creature to its owner\'s hand',loyalty:-1,targets:[{label:'target creature',k:'perm',f:q=>isCreature(q)}],effect:async it=>{const t=T1(it,0);if(t){leaveBF(t.q,'hand');log(`${cn(t.q)} returns to its owner's hand`);}}},
+    {label:'Exile their library; they shuffle their hand into it',loyalty:-12,targets:[{label:'target player',k:'player'}],effect:async it=>{const t=T1(it,0);if(!t)return;const pl=P(t.i);
+      for(const c of pl.lib.slice())toZone(c,'exile');for(const c of pl.hand.slice())toZone(c,'top');shuffleLib(t.i);log(`${whose(t.i)} library is exiled and their hand shuffled into it`);}}],
+  aiTargets:p=>[[{k:'player',i:opp(p)}]]});
+TK({name:'Samurai',type:'Token Creature — Samurai',colors:['W'],pt:[2,2],kw:['vigilance'],text:'Vigilance'});
+D({name:'The Wandering Emperor',cost:'{2}{W}{W}',type:'Legendary Planeswalker — Emperor',loyalty:3,kw:['flash'],
+  text:'Flash\n+1: Put a +1/+1 counter on up to one target creature. It gains first strike until end of turn.\n−1: Create a 2/2 white Samurai creature token with vigilance.\n−2: Exile target tapped creature. You gain 2 life.',
+  abilities:[{label:'+1/+1 counter and first strike',loyalty:1,targets:[{label:'up to one target creature',k:'perm',min:0,max:1,f:q=>isCreature(q)}],effect:async it=>{const t=T1(it,0);if(t){t.q.counters.p1p1=(t.q.counters.p1p1||0)+1;(t.q.eot.kw=t.q.eot.kw||[]).push('first strike');}}},
+    {label:'Create a 2/2 Samurai with vigilance',loyalty:-1,effect:async it=>{await makeToken(it.controller,'Samurai');}},
+    {label:'Exile target tapped creature; gain 2 life',loyalty:-2,targets:[{label:'target tapped creature',k:'perm',f:q=>isCreature(q)&&q.tapped}],effect:async it=>{const t=T1(it,0);if(t){leaveBF(t.q,'exile');log(`${cn(t.q)} is exiled`);}gainLife(it.controller,2);}}]});
+
+PRESETS.push({id:'landstill',name:'Landstill',source:'XShockWaveX — #13, MTGO Legacy Challenge 32, 27 May 2026 (mtgtop8)',
+  cards:[['Flooded Strand',4],['Island',2],['Mystic Sanctuary',1],['Otawara, Soaring City',2],['Plains',2],['Plateau',1],['Scalding Tarn',2],['Tundra',3],['Underground Sea',1],['Volcanic Island',1],['Wasteland',4],
+    ['Snapcaster Mage',2],['Timeless Dragon',4],
+    ['Brainstorm',1],['Counterspell',1],['Dovin\'s Veto',1],['Force of Will',4],['Lórien Revealed',2],['Peek',3],['Prismatic Ending',1],['Spell Pierce',4],['Swords to Plowshares',4],['Wrath of the Skies',3],
+    ['Jace, the Mind Sculptor',1],['Standstill',4],['Teferi, Time Raveler',2]],
+  side:[['Consign to Memory',4],['Dovin\'s Veto',1],['Harbinger of the Seas',4],['Supreme Verdict',1],['Surgical Extraction',4],['The Wandering Emperor',1]]});
+
+// AI and Standstill: don't break your own Standstill on an empty stack, and don't hand the Standstill player
+// three cards for a minor spell (threats, planeswalkers and answers to Standstill itself are still fine).
+{const _cs=castSpell;castSpell=async function(p,c,plan){
+  try{if(c&&!SIMDEPTH&&G&&!G.players[p].human&&!G.stack.length){const ss=G.bf.find(q=>NM(q)==='Standstill');
+    if(ss){const d=DEF(c);const threat=d.types.includes('Creature')||d.types.includes('Planeswalker');
+      if(ss.ctl===p)return false;
+      const small=P(p).hand.length<=1;if(!threat&&!small&&!(d.types.includes('Instant')&&G.active!==p&&G.step==='end'))return false;}}}catch(e){}
+  return _cs.apply(this,arguments);};}
+
+// ===================== Goblins, Pox, Stiflenought =====================
+// Goblins: Jbonini, 1st at 11ª etapa SP (São Paulo), 28 Nov 2026. Pox: unstar, 3rd–4th at MTGO Legacy Challenge 32,
+// 24 Nov 2026. Stiflenought: Severin Schwarzhuber, Top 8 at the Eternal Weekend EU Legacy Championship, 5 Dec 2026.
+// All from mtgtop8.
+const isGob=c=>{const d=DEF(c);return !!d.changeling||d.subs.includes('Goblin');};
+const goblinsOf=p=>G.bf.filter(q=>q.ctl===p&&isCreature(q)&&hasSub(q,'Goblin'));
+async function sacAGoblin(p,q,plan,title){const el=goblinsOf(p);let s;
+  if(isHuman(p)&&!plan){const r=await HOOKS.ui.cards({title,text:'Sacrifice a Goblin.',cards:el,min:1,max:1,cancel:true});s=r&&r[0];}
+  else s=el.slice().sort((a,b)=>(a.card.token?0:1)-(b.card.token?0:1)||(a===q?1:0)-(b===q?1:0)||permValue(a)-permValue(b))[0];
+  if(!s)return null;sacrifice(s);return q;}
+// echo: at your next upkeep, pay the echo cost or sacrifice it
+const echoUpkeep=cost=>q=>{if(!q.echoDue)return;q.echoDue=0;trig(q.ctl,q,`Echo ${cost}: pay it or sacrifice ${NM(q)}`,async()=>{if(!onBF(q))return;const p=q.ctl;const c=parseCost(cost);const s=solve(p,c,{kind:'ability'});
+  let pay=false;if(s){if(isHuman(p))pay=await HOOKS.ui.choose({title:`Echo — ${NM(q)}`,text:`Pay ${cost} to keep it, or sacrifice it.`,card:q,options:[{label:`Pay ${cost}`,value:true},{label:'Sacrifice it',value:false}]});else pay=DEF(q).aiEcho?DEF(q).aiEcho(q):false;}
+  if(pay){payMana(p,s,c,{kind:'ability'});log(`${who(p)} pay${vs(p,'s')} echo for ${cn(q)}`);}else{sacrifice(q);log(`${cn(q)} is sacrificed (echo not paid)`);}});};
+
+D({name:'Goblin Lackey',cost:'{R}',type:'Creature — Goblin',pt:[1,1],text:'Whenever Goblin Lackey deals damage to a player, you may put a Goblin permanent card from your hand onto the battlefield.',
+  onCombatDamage:a=>{if(power(a)<=0)return;trig(a.ctl,a,'Put a Goblin from your hand onto the battlefield',async()=>{const p=a.ctl;const gs=P(p).hand.filter(c=>isGob(c)&&!DEF(c).types.includes('Instant')&&!DEF(c).types.includes('Sorcery'));if(!gs.length)return;let c;
+    if(isHuman(p)){const r=await HOOKS.ui.cards({title:'Goblin Lackey',text:'You may put a Goblin permanent card from your hand onto the battlefield.',cards:gs,min:0,max:1,zeroLabel:'None'});c=r&&r[0];}
+    else c=gs.slice().sort((x,y)=>DEF(y).mv-DEF(x).mv||cardValue(y)-cardValue(x))[0];
+    if(c){await putOntoBattlefield(c,p);log(`${who(p)} put${vs(p,'s')} ${cn(c)} onto the battlefield`);}});}});
+D({name:'Goblin Ringleader',cost:'{3}{R}',type:'Creature — Goblin',pt:[2,2],kw:['haste'],text:'Haste\nWhen Goblin Ringleader enters, reveal the top four cards of your library. Put all Goblin cards revealed this way into your hand and the rest on the bottom of your library in any order.',
+  etb:q=>trig(q.ctl,q,'Reveal the top four; Goblins to hand',async()=>{const pl=P(q.ctl);const top=pl.lib.slice(0,4);const gob=top.filter(isGob),rest=top.filter(c=>!isGob(c));
+    for(const c of gob)toZone(c,'hand');for(const c of rest){const i=pl.lib.indexOf(c);if(i>=0){pl.lib.splice(i,1);pl.lib.push(c);}}
+    log(`${who(q.ctl)} reveal${vs(q.ctl,'s')} ${top.map(c=>c.name).join(', ')||'nothing'} — ${gob.length} Goblin${gob.length===1?'':'s'} to hand`);})});
+D({name:'Gempalm Incinerator',cost:'{2}{R}',type:'Creature — Goblin',pt:[2,1],cycling:{mana:'{1}{R}'},text:'Cycling {1}{R} ({1}{R}, Discard this card: Draw a card.)\nWhen you cycle Gempalm Incinerator, you may have it deal X damage to target creature, where X is the number of Goblins on the battlefield.',
+  onCycle:(p,card)=>{if(!G.bf.some(isCreature))return;trig(p,card,'Deal X damage to target creature (X = Goblins on the battlefield)',async it=>{const t=T1(it,0);if(!t)return;const n=G.bf.filter(q=>isCreature(q)&&hasSub(q,'Goblin')).length;damage(t,n,{ctl:p,colors:['R'],name:'Gempalm Incinerator'});},
+    {tspecs:[{label:'target creature',k:'perm',min:0,max:1,f:x=>isCreature(x)}],ai:(i,legal)=>{const n=G.bf.filter(q=>isCreature(q)&&hasSub(q,'Goblin')).length;const ps=legal.map(r=>byId(r.id)).filter(o=>o&&o.ctl!==p&&tough(o)<=n).sort((a,b)=>permValue(b)-permValue(a));return ps.length?[{k:'perm',id:ps[0].id}]:[];}});}});
+D({name:'Mogg War Marshal',cost:'{1}{R}',type:'Creature — Goblin Warrior',pt:[1,1],text:'Echo {1}{R} (At the beginning of your upkeep, if this came under your control since the beginning of your last upkeep, sacrifice it unless you pay its echo cost.)\nWhen Mogg War Marshal enters or dies, create a 1/1 red Goblin creature token.',
+  etb:q=>{q.echoDue=1;trig(q.ctl,q,'Create a 1/1 Goblin',async()=>makeToken(q.ctl,'Goblin',1));},dies:q=>trig(q.ctl,q,'Create a 1/1 Goblin',async()=>makeToken(q.ctl,'Goblin',1)),onUpkeep:echoUpkeep('{1}{R}')});
+D({name:'Munitions Expert',cost:'{B}{R}',type:'Creature — Goblin',pt:[1,1],kw:['flash'],text:'Flash\nWhen Munitions Expert enters, you may have it deal damage to target creature or planeswalker equal to the number of Goblins you control.',
+  etb:q=>trig(q.ctl,q,'Deal damage equal to your Goblins to a creature or planeswalker',async it=>{const t=T1(it,0);if(!t)return;damage(t,goblinsOf(q.ctl).length,{ctl:q.ctl,colors:['B','R'],name:'Munitions Expert'});},
+    {tspecs:[{label:'target creature or planeswalker',k:'perm',min:0,max:1,f:x=>isCreature(x)||isPW(x)}],ai:(i,legal)=>{const n=goblinsOf(q.ctl).length;const ps=legal.map(r=>byId(r.id)).filter(o=>o&&o.ctl!==q.ctl&&(isPW(o)?(o.counters.loyalty||0)<=n:tough(o)<=n)).sort((a,b)=>permValue(b)-permValue(a));return ps.length?[{k:'perm',id:ps[0].id}]:[];}})});
+D({name:'Skirk Prospector',cost:'{R}',type:'Creature — Goblin',pt:[1,1],text:'Sacrifice a Goblin: Add {R}.',
+  abilities:[{label:'Sacrifice a Goblin: add {R}',cost:{},ok:q=>goblinsOf(q.ctl).length>0,preCost:async(p,q,plan)=>sacAGoblin(p,q,plan,'Skirk Prospector'),effect:async it=>{poolAdd(it.controller,'R');},ai:()=>false}]});
+D({name:'Sling-Gang Lieutenant',cost:'{3}{B}',type:'Creature — Goblin',pt:[1,1],text:'Afflict 1 (Whenever this creature becomes blocked, defending player loses 1 life.)\nWhen Sling-Gang Lieutenant enters, create two 1/1 red Goblin creature tokens.\nSacrifice a Goblin: Target player loses 1 life and you gain 1 life.',
+  etb:q=>trig(q.ctl,q,'Create two 1/1 Goblins',async()=>makeToken(q.ctl,'Goblin',2)),
+  abilities:[{label:'Sacrifice a Goblin: a player loses 1 life, you gain 1',cost:{},ok:q=>goblinsOf(q.ctl).length>0,preCost:async(p,q,plan)=>sacAGoblin(p,q,plan,'Sling-Gang Lieutenant'),targets:[{label:'target player',k:'player'}],
+    effect:async it=>{const t=T1(it,0);if(t){loseLife(t.i,1);gainLife(it.controller,1);log(`${who(t.i)} lose${vs(t.i,'s')} 1 life`);}},ai:q=>P(1-q.ctl).life<=goblinsOf(q.ctl).length}],
+  aiTargets:p=>[[{k:'player',i:opp(p)}]]});
+D({name:'Stingscourger',cost:'{1}{R}',type:'Creature — Goblin Warrior',pt:[2,1],text:'Echo {3}{R}\nWhen Stingscourger enters, return target creature an opponent controls to its owner\'s hand.',
+  etb:q=>{q.echoDue=1;if(G.bf.some(x=>x.ctl!==q.ctl&&isCreature(x)))trig(q.ctl,q,'Return target creature an opponent controls to hand',async it=>{const t=T1(it,0);if(t){leaveBF(t.q,'hand');log(`${cn(t.q)} returns to its owner's hand`);}},{tspecs:[{label:'target creature an opponent controls',k:'perm',f:x=>x.ctl!==q.ctl&&isCreature(x)}]});},
+  onUpkeep:echoUpkeep('{3}{R}')});
+D({name:'Tarfire',cost:'{R}',type:'Kindred Instant — Goblin',text:'Tarfire deals 2 damage to any target.',
+  spell:{targets:()=>[{label:'any target',k:'any'}],effect:async it=>{const t=T1(it,0);if(t)damage(t,2,{ctl:it.controller,colors:['R'],isSpell:true,name:'Tarfire'});}}});
+D({name:'Pashalik Mons',cost:'{2}{R}',type:'Legendary Creature — Goblin Warrior',pt:[2,2],text:'Whenever Pashalik Mons or another Goblin you control dies, Pashalik Mons deals 1 damage to any target.\n{3}{R}, Sacrifice a Goblin: Create two 1/1 red Goblin creature tokens.',
+  onCreatureDies:(w,q)=>{if(q.ctl!==w.ctl||!hasSub(q,'Goblin'))return;trig(w.ctl,w,'1 damage to any target',async it=>{const t=T1(it,0);if(t)damage(t,1,{ctl:w.ctl,colors:['R'],name:'Pashalik Mons'});},{tspecs:[{label:'any target',k:'any'}]});},
+  abilities:[{label:'Sacrifice a Goblin: create two 1/1 Goblins',cost:{mana:'{3}{R}'},ok:q=>goblinsOf(q.ctl).length>0,preCost:async(p,q,plan)=>sacAGoblin(p,q,plan,'Pashalik Mons'),effect:async it=>makeToken(it.controller,'Goblin',2)}]});
+D({name:'Rundvelt Hordemaster',cost:'{1}{R}',type:'Creature — Goblin Warrior',pt:[1,1],lord:'Goblin',text:'Other Goblins you control get +1/+1.\nWhenever Rundvelt Hordemaster or another Goblin you control dies, exile the top card of your library. If it\'s a Goblin creature card, you may cast that card until the end of your next turn.',
+  onCreatureDies:(w,q)=>{if(q.ctl!==w.ctl||!hasSub(q,'Goblin'))return;trig(w.ctl,w,'Exile the top card; you may cast it if it\'s a Goblin',async()=>{const p=w.ctl;const c=P(p).lib[0];if(!c)return;toZone(c,'exile');
+    if(isGob(c)&&DEF(c).types.includes('Creature')){c.mayCastUntil=G.turnNo+2;log(`${who(p)} exile${vs(p,'s')} ${cn(c)} — ${seatHuman(p)?'you':'they'} may cast it until the end of ${seatHuman(p)?'your':'their'} next turn`);}
+    else log(`${who(p)} exile${vs(p,'s')} ${cn(c)}`);});}});
+D({name:'Grub, Storied Matriarch',cost:'{2}{B}',type:'Legendary Creature — Goblin Warlock',pt:[2,1],kw:['menace'],text:'Menace\nWhenever this creature enters, return up to one target Goblin card from your graveyard to your hand.',
+  etb:q=>{if(P(q.ctl).gy.some(isGob))trig(q.ctl,q,'Return a Goblin card from your graveyard to hand',async it=>{const t=T1(it,0);const c=t&&(t.c||deref(t)&&deref(t).c);if(c&&P(q.ctl).gy.includes(c)){toZone(c,'hand');log(`${cn(c)} returns to ${whose(q.ctl)} hand`);}},
+    {tspecs:[{label:'up to one target Goblin card in your graveyard',k:'mygy',min:0,max:1,f:c=>isGob(c)}],ai:(i,legal)=>{const b=legal.map(r=>({r,c:deref(r)&&deref(r).c})).filter(x=>x.c).sort((a,b)=>cardValue(b.c)-cardValue(a.c))[0];return b?[b.r]:[];}});}});
+D({name:'Masked Vandal',cost:'{1}{G}',type:'Creature — Shapeshifter',pt:[1,3],changeling:1,text:'Changeling (This card is every creature type.)\nWhen Masked Vandal enters, you may exile a creature card from your graveyard. If you do, exile target artifact or enchantment an opponent controls.',
+  etb:q=>{if(P(q.ctl).gy.some(c=>DEF(c).types.includes('Creature'))&&G.bf.some(x=>x.ctl!==q.ctl&&(isArt(x)||DEF(x).types.includes('Enchantment'))))
+    trig(q.ctl,q,'Exile a creature card from your graveyard to exile an artifact or enchantment',async it=>{const t=T1(it,0);if(!t)return;const cs=P(q.ctl).gy.filter(c=>DEF(c).types.includes('Creature'));if(!cs.length)return;let c;
+      if(isHuman(q.ctl)){const r=await HOOKS.ui.cards({title:'Masked Vandal',text:'You may exile a creature card from your graveyard.',cards:cs,min:0,max:1,zeroLabel:'Don\'t'});c=r&&r[0];}else c=cs.slice().sort((a,b)=>cardValue(a)-cardValue(b))[0];
+      if(!c)return;toZone(c,'exile');leaveBF(t.q,'exile');log(`${cn(t.q)} is exiled`);},{tspecs:[{label:'target artifact or enchantment an opponent controls',k:'perm',f:x=>x.ctl!==q.ctl&&(isArt(x)||DEF(x).types.includes('Enchantment'))}]});}});
+// ---- Stiflenought ----
+D({name:'Phyrexian Dreadnought',cost:'{1}',type:'Artifact Creature — Phyrexian Dreadnought',pt:[12,12],kw:['trample'],text:'Trample\nWhen Phyrexian Dreadnought enters, sacrifice it unless you sacrifice any number of creatures with total power 12 or greater.',
+  etb:q=>trig(q.ctl,q,'Sacrifice it unless you sacrifice creatures with total power 12 or more',async()=>{if(!onBF(q))return;const p=q.ctl;const others=G.bf.filter(x=>x!==q&&x.ctl===p&&isCreature(x));
+    const total=others.reduce((s,x)=>s+Math.max(0,power(x)),0);let pick=null;
+    if(total>=12){if(isHuman(p)){const r=await HOOKS.ui.cards({title:'Phyrexian Dreadnought',text:'Sacrifice creatures with total power 12 or more, or sacrifice the Dreadnought.',cards:others,min:0,max:others.length,validate:s=>!s.length||s.reduce((a,x)=>a+Math.max(0,power(x)),0)>=12,zeroLabel:'Sacrifice the Dreadnought'});if(r&&r.length)pick=r;}
+      else{const srt=others.slice().sort((a,b)=>power(b)-power(a));let s=0;pick=[];for(const x of srt){if(s>=12)break;pick.push(x);s+=Math.max(0,power(x));}}}
+    if(pick){for(const x of pick)sacrifice(x);log(`${who(p)} sacrifice${vs(p,'s')} ${pick.map(cn).join(', ')} to keep the Dreadnought`);}else{sacrifice(q);log(`${cn(q)} is sacrificed`);}})});
+D({name:'Nulldrifter',cost:'{7}',type:'Creature — Eldrazi Elemental',pt:[4,4],kw:['flying'],annihilator:1,evoke:'{2}{U}',colors:['U'],text:'When you cast this spell, draw two cards.\nFlying\nAnnihilator 1 (Whenever this creature attacks, defending player sacrifices a permanent.)\nEvoke {2}{U} (You may cast this spell for its evoke cost. If you do, it\'s sacrificed when it enters.)',
+  onCastSelf:it=>trig(it.controller,it.card,'Nulldrifter: draw two cards',async()=>draw(it.controller,2)),
+  etb:q=>{if(q.evoked)trig(q.ctl,q,'Evoked: sacrifice Nulldrifter',async()=>{if(onBF(q)){sacrifice(q);log(`${cn(q)} is sacrificed (evoke)`);}});}});
+
+PRESETS.push({id:'goblins',name:'Goblins',source:'Jbonini — 1st, 11ª etapa SP (São Paulo), 28 Nov 2026 (mtgtop8)',
+  cards:[['Ancient Tomb',2],['Badlands',2],['Bloodstained Mire',4],['Cavern of Souls',4],['Karakas',1],['Mountain',3],['Raucous Theater',1],['Taiga',1],['Wasteland',4],['Wooded Foothills',2],
+    ['Boggart Trawler',1],['Broadside Bombardiers',2],['Gempalm Incinerator',1],['Goblin Lackey',4],['Goblin Matron',4],['Goblin Ringleader',2],['Grub, Storied Matriarch',1],['Howlsquad Heavy',2],['Masked Vandal',1],
+    ['Mogg War Marshal',2],['Munitions Expert',3],['Muxus, Goblin Grandee',2],['Pashalik Mons',1],['Rundvelt Hordemaster',2],['Skirk Prospector',2],['Sling-Gang Lieutenant',1],['Stingscourger',1],
+    ['Tarfire',1],['Aether Vial',4]],
+  side:[['Disruptor Flute',2],['Leyline of the Void',4],['Pyroblast',2],['Pyrokinesis',3],['Red Elemental Blast',2],['Void Mirror',2]]});
+PRESETS.push({id:'pox',name:'Loam Pox',source:'unstar — 3rd–4th, MTGO Legacy Challenge 32, 24 Nov 2026 (mtgtop8)',
+  cards:[['Bayou',2],['Boseiju, Who Endures',2],['Eumidian Hatchery',4],['Forest',1],['Ghost Quarter',1],['Karakas',1],['Swamp',2],['Underground Mortuary',1],['Urza\'s Saga',4],['Verdant Catacombs',4],['Wasteland',4],
+    ['Carnivorous Cultivator',2],['Hogaak, Arisen Necropolis',2],['Orcish Bowmasters',4],
+    ['Life from the Loam',3],['Malevolent Rumble',4],['Smallpox',4],['Thoughtseize',4],['Witherbloom Charm',1],['Witherbloom Command',2],
+    ['Grist, the Hunger Tide',1],['Mox Diamond',4],['Nihil Spellbomb',1],['Pithing Needle',1],['Skateboard',1]],
+  side:[['Barrowgoyf',2],['Disruptor Flute',1],['Duress',2],['Fatal Push',2],['Force of Vigor',2],['Leyline of the Void',4],['Massacre',1],['Toxic Deluge',1]]});
+PRESETS.push({id:'stiflenought',name:'Stiflenought',source:'Severin Schwarzhuber — Top 8, Eternal Weekend EU Legacy Championship, 5 Dec 2026 (mtgtop8)',
+  cards:[['Arid Mesa',1],['Flooded Strand',4],['Island',2],['Karakas',1],['Meticulous Archive',1],['Misty Rainforest',1],['Plains',1],['Polluted Delta',1],['Scalding Tarn',1],['Tundra',2],['Volcanic Island',2],['Wasteland',3],
+    ['Doorkeeper Thrull',3],['Murktide Regent',2],['Nulldrifter',1],['Phyrexian Dreadnought',2],['Tamiyo, Inquisitive Student',4],
+    ['Brainstorm',4],['Erode',1],['Flow State',4],['Force of Negation',2],['Force of Will',4],['Ponder',4],['Prismatic Ending',3],['Swords to Plowshares',4],
+    ['Dress Down',2],['Teferi, Time Raveler',1]],
+  side:[['Celestial Purge',1],['Consign to Memory',2],['Containment Priest',1],['Damping Sphere',1],['Force of Negation',1],['Forth Eorlingas!',1],['Karakas',1],['Narset, Parter of Veils',1],['Pyroblast',2],['Rough // Tumble',1],['Surgical Extraction',1],['Wrath of the Skies',2]]});
+
+// AI: don't cast Phyrexian Dreadnought into its own sacrifice trigger without Doorkeeper Thrull (or enough power to keep it)
+{const _cs=castSpell;castSpell=async function(p,c,plan){
+  try{if(c&&c.name==='Phyrexian Dreadnought'&&!SIMDEPTH&&G&&!G.players[p].human){const lock=G.bf.some(k=>['Doorkeeper Thrull','Torpor Orb','Karn, Argent Defender'].includes(NM(k)));
+    const pw=G.bf.filter(x=>x.ctl===p&&isCreature(x)).reduce((s,x)=>s+Math.max(0,power(x)),0);if(!lock&&pw<12)return false;}}catch(e){}
+  return _cs.apply(this,arguments);};}
+
 // ===================== AI (pilots Eldrazi Aggro; generic fallbacks for everything else) =====================
 const CARD_VALUE={'Show and Tell':10,'Sneak Attack':9.5,'Omniscience':9,'Force of Will':8.5,'Emrakul, the Aeons Torn':8,'Atraxa, Grand Unifier':8,'Raph & Mikey, Troublemakers':7,'Force of Negation':7.5,
   'Thought-Knot Seer':7,'Reality Smasher':7,'Chalice of the Void':6.5,'Kozilek\'s Command':6,'Brainstorm':6,'Stock Up':5.5,'Ponder':5,'Spell Pierce':5,'Flusterstorm':5,'Daze':5,'Lightning Bolt':5,'Swords to Plowshares':5.5,'Thoughtseize':5,'Prismari Charm':4.5,
@@ -4885,6 +5044,9 @@ function ninjaRank(c){const k=NINJA_PREF.indexOf(c.name);return k<0?9:k;}
     if(carrier)return false;}}catch(e){}
   return _cs.apply(this,arguments);};}
 
+CARD_VALUE['Standstill']=4;CARD_VALUE['Jace, the Mind Sculptor']=8;CARD_VALUE['Counterspell']=4.5;CARD_VALUE['Timeless Dragon']=4;CARD_VALUE['Dovin\'s Veto']=4;CARD_VALUE['Peek']=2;
+for(const [n,v] of [['Goblin Lackey',4.5],['Goblin Ringleader',4],['Muxus, Goblin Grandee',6],['Phyrexian Dreadnought',6],['Rundvelt Hordemaster',4],['Munitions Expert',4],['Nulldrifter',4.5]])CARD_VALUE[n]=v;
+
 // ===================== Counter policy: is this spell worth a Force of Will? =====================
 // Every card the decks play, rated three ways:
 //   ALWAYS  — a must-counter: it wins the game, locks you out, or breaks parity on its own.
@@ -5038,10 +5200,21 @@ const CP_DEPENDS={
   'Phyrexian Dragon Engine':{why:'A sticky threat in artifact decks — counter it if you can\'t remove artifacts.',f:()=>6.5},
   'Glaring Fleshraker':{why:'Grows their board every turn in Eldrazi decks — answer it early.',f:(it,p)=>danger(p,2)>=2?7.6:6},
   'Loki, God of Mischief':{why:'Part of the Cephalid combo — counter it if the combo is close.',f:()=>6.5},
+  'Standstill':{why:'Only counter Standstill if you are the one who will be locked — usually let it resolve, then make them break it.',f:()=>5},
+  'Jace, the Mind Sculptor':{why:'Jace takes over a game by itself — counter it.',f:()=>8},
+  'Timeless Dragon':{why:'A 5/5 flier that comes back from the graveyard — counter it only if you can\'t remove it.',f:()=>6},
+  'The Wandering Emperor':{why:'Flash planeswalker that makes blockers and exiles attackers — counter it if you can.',f:()=>7},
+  'Peek':{why:'A cantrip — let it go.',f:()=>2},'Counterspell':{why:'Only worth fighting over if it protects your key spell.',f:()=>4},'Dovin\'s Veto':{why:'It can\'t be countered.',f:()=>0},
+  'Phyrexian Dreadnought':{why:'Counter it if Doorkeeper Thrull or Stifle can keep it on the battlefield — a 12/12 trampler ends the game.',f:(it)=>G&&G.bf.some(k=>NM(k)==='Doorkeeper Thrull')?9:5},
+  'Doorkeeper Thrull':{why:'Half of the Dreadnought combo — counter it if they play Phyrexian Dreadnought.',f:()=>6},
+  'Goblin Lackey':{why:'A turn-one Lackey can cheat out Muxus — counter it early.',f:()=>G&&G.turnNo<=4?7:4.5},'Muxus, Goblin Grandee':{why:'Can put six Goblins into play — counter it.',f:()=>8},
+  'Goblin Ringleader':{why:'Card advantage — usually let it go.',f:()=>4.5},'Aether Vial':{why:'Counter an early Vial: it gets every Goblin past your counters.',f:()=>G&&G.turnNo<=4?7.5:5},
+  'Smallpox':{why:'Wrecks a developing board — counter it if you can\'t afford to lose a land and a creature.',f:()=>6.5},'Life from the Loam':{why:'Their recursion engine — counter it if they have Wasteland.',f:()=>6},
+  'Grist, the Hunger Tide':{why:'A planeswalker that keeps making insects — counter it.',f:()=>7},
   'Snapcaster Mage':{why:'Rebuys a spell — usually let it go.',f:()=>5.5},
   'Ingenious Infiltrator':{why:'Usually comes in with ninjutsu, which can\'t be countered — hard-cast, it\'s a card-draw engine.',f:()=>6},
   'Yuriko, the Tiger\'s Shadow':{why:'Hard-cast Yuriko is a card and damage engine — counter it if you can\'t block or kill it.',f:()=>6.5},
-  'Sol Ring':{why:'Counter it on turn one or two — fast mana.',f:()=>G.turnNo<=4?7.6:4},'Mana Crypt':{why:'Counter it on turn one or two.',f:()=>G.turnNo<=4?7.6:4},
+  'Sol Ring':{why:'Counter it on turn one or two — fast mana.',f:()=>G&&G.turnNo<=4?7.6:4},'Mana Crypt':{why:'Counter it on turn one or two.',f:()=>G&&G.turnNo<=4?7.6:4},
   'Black Lotus':{why:'Counter the spell it pays for.',f:()=>5},'Grim Monolith':{why:'Counter it early in artifact ramp.',f:()=>6},
 };
 function counterCount(p){return P(p).hand.filter(c=>/counter target/i.test(DEF(c).text||'')).length;}
@@ -5106,7 +5279,7 @@ const SIDES={
  hogaak19:[['Thoughtseize',3],['Fatal Push',2],['Snuff Out',1],['Pithing Needle',2],['Collector Ouphe',2],['Force of Negation',2],['Spell Pierce',2],['Dauthi Voidwalker',1]]};
 for(const p of PRESETS)if(!p.side)p.side=SIDES[p.id]||[];
 // decks the computer can pilot, and the pool a random opponent is drawn from
-const AI_CHOICES=[...AI_DECKS,...['ninjas','elves','cephalid','boros','stompy','dnt','urtempo','lands','aluren','welder','forge','storm','post','affinity','mardu','initiative','oops','painter','cradle','dragon'].filter(id=>!AI_DECKS.includes(id))];
+const AI_CHOICES=[...AI_DECKS,...['landstill','goblins','pox','stiflenought','ninjas','elves','cephalid','boros','stompy','dnt','urtempo','lands','aluren','welder','forge','storm','post','affinity','mardu','initiative','oops','painter','cradle','dragon'].filter(id=>!AI_DECKS.includes(id))];
 // --- computer sideboarding: bring in cards that answer what the human deck does, take out what is weak against it ---
 function deckTraits(cards){const has=n=>cards.some(c=>c[0]===n);const cnt=f=>cards.reduce((a,[n,k])=>a+(DB[n]&&f(DB[n],n)?k:0),0);
   return{blue:cnt(d=>d.colors.includes('U'))>=12,creatures:cnt(d=>d.types.includes('Creature')),
@@ -5247,7 +5420,7 @@ HOOKS.render=()=>{if(!rq){rq=requestAnimationFrame(()=>{rq=0;render();});}};let 
 HOOKS.logged=()=>{};
 function zoneBtn(i,z,label){const n=P(i)[z].length;return `<button class="zone" data-zone="${i}:${z}" ${n?'':'disabled'}><span>${label}</span><b>${n}</b></button>`;}
 function poolHTML(i){const pl=P(i).pool;if(!pl.length)return'';return `<span class="pool" title="Mana pool">${pl.map(u=>`<i class="pip p-${u.sym}${u.restrict?' r':''}" title="${u.restrict?'Restricted mana from '+esc(u.src||''):'From '+esc(u.src||'')}">${u.sym}</i>`).join('')}</span>`;}
-const SIG={ninjas:'Yuriko, the Tiger\'s Shadow',sns:'Emrakul, the Aeons Torn',eldrazi:'Thought-Knot Seer',doomsday:'Doomsday',hogaak:'Hogaak, Arisen Necropolis',reanimator:'Archon of Cruelty',dimir:'Murktide Regent',beans:'Up the Beanstalk',uwc:'Teferi, Time Raveler',elves:'Craterhoof Behemoth',cephalid:'Cephalid Illusionist',hogaak19:'Vengevine',boros:'Ocelot Pride',stompy:'Fable of the Mirror-Breaker',dnt:'Stoneforge Mystic',urtempo:'Dragon\'s Rage Channeler',lands:'Dark Depths',aluren:'Aluren',welder:'Goblin Welder',forge:'Mystic Forge',storm:'Tendrils of Agony',post:'Karn, the Great Creator',affinity:'Deep Space 9',mardu:'Ajani, Nacatl Pariah',initiative:'Seasoned Dungeoneer',oops:'Balustrade Spy',painter:'Painter\'s Servant',cradle:'Gaea\'s Cradle',dragon:'Broadside Bombardiers',vmud:'Mishra\'s Workshop',vhate:'Archon of Emeria',vbazaar:'Bazaar of Baghdad',vbug:'Psychic Frog',vblack:'Dark Ritual',veldrazi:'Thought-Knot Seer',vesper:'Ancestral Recall',vgrixis:'Time Walk',voath:'Oath of Druids',voutcome:'Paradoxical Outcome',vjewel:'Coveted Jewel',vbreach:'Underworld Breach',vdredge:'Ichorid',vdoom:'Doomsday',vstorm:'Black Lotus',vspy:'Balustrade Spy'};
+const SIG={goblins:'Goblin Lackey',pox:'Smallpox',stiflenought:'Phyrexian Dreadnought',landstill:'Standstill',ninjas:'Yuriko, the Tiger\'s Shadow',sns:'Emrakul, the Aeons Torn',eldrazi:'Thought-Knot Seer',doomsday:'Doomsday',hogaak:'Hogaak, Arisen Necropolis',reanimator:'Archon of Cruelty',dimir:'Murktide Regent',beans:'Up the Beanstalk',uwc:'Teferi, Time Raveler',elves:'Craterhoof Behemoth',cephalid:'Cephalid Illusionist',hogaak19:'Vengevine',boros:'Ocelot Pride',stompy:'Fable of the Mirror-Breaker',dnt:'Stoneforge Mystic',urtempo:'Dragon\'s Rage Channeler',lands:'Dark Depths',aluren:'Aluren',welder:'Goblin Welder',forge:'Mystic Forge',storm:'Tendrils of Agony',post:'Karn, the Great Creator',affinity:'Deep Space 9',mardu:'Ajani, Nacatl Pariah',initiative:'Seasoned Dungeoneer',oops:'Balustrade Spy',painter:'Painter\'s Servant',cradle:'Gaea\'s Cradle',dragon:'Broadside Bombardiers',vmud:'Mishra\'s Workshop',vhate:'Archon of Emeria',vbazaar:'Bazaar of Baghdad',vbug:'Psychic Frog',vblack:'Dark Ritual',veldrazi:'Thought-Knot Seer',vesper:'Ancestral Recall',vgrixis:'Time Walk',voath:'Oath of Druids',voutcome:'Paradoxical Outcome',vjewel:'Coveted Jewel',vbreach:'Underworld Breach',vdredge:'Ichorid',vdoom:'Doomsday',vstorm:'Black Lotus',vspy:'Balustrade Spy'};
 function sigOf(d){if(SIG[d.id])return SIG[d.id];const nl=d.cards.map(c=>c[0]).filter(n=>DB[n]&&!DB[n].types.includes('Land'));
   const score=n=>{const x=DB[n];return(x.supers.includes('Legendary')?20:0)+(x.types.includes('Creature')||x.types.includes('Planeswalker')?10:0)+((x.cost||'').match(/\{/g)||[]).length;};
   return nl.sort((a,b)=>score(b)-score(a))[0]||'Force of Will';}
@@ -5585,7 +5758,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('#fmtBtn');const 
 // ---- main page ----
 const ARCH={sns:['Combo','Show and Tell or Sneak Attack an Emrakul or Atraxa onto the table on turn two.'],eldrazi:['Aggro','Fast colorless threats off Ancient Tomb and Eldrazi Temple, backed by Chalice.'],
  doomsday:['Combo','Stack a five-card pile with Doomsday, then dig to Thassa\'s Oracle.'],hogaak:['Graveyard','Fill the graveyard and convoke out a turn-two Hogaak.'],reanimator:['Combo','Entomb or discard a fatty, then Reanimate it on turn one or two.'],
- dimir:['Tempo','Cheap threats, Force of Will and Daze; Murktide Regent closes it out.'],ninjas:['Tempo','Evasive one-drops sneak in, then ninjutsu swaps them for Yuriko, Infiltrator or Kaito.'],beans:['Midrange','Four-color value: Up the Beanstalk, Uro and free spells.'],uwc:['Control','Counter everything, sweep the board, win with planeswalkers.'],
+ dimir:['Tempo','Cheap threats, Force of Will and Daze; Murktide Regent closes it out.'],goblins:['Aggro','Goblin Lackey and Aether Vial cheat Goblins in; Matron and Ringleader keep the horde coming.'],pox:['Prison','Smallpox and Rumble wreck both boards while Life from the Loam rebuilds yours.'],stiflenought:['Tempo','Doorkeeper Thrull stops Phyrexian Dreadnought\'s trigger: a 12/12 trampler for one mana.'],landstill:['Control','Standstill locks the board; Wasteland, Swords and counters hold it while Timeless Dragon and Jace win.'],ninjas:['Tempo','Evasive one-drops sneak in, then ninjutsu swaps them for Yuriko, Infiltrator or Kaito.'],beans:['Midrange','Four-color value: Up the Beanstalk, Uro and free spells.'],uwc:['Control','Counter everything, sweep the board, win with planeswalkers.'],
  elves:['Combo','Mana elves into Natural Order or Craterhoof Behemoth for a single huge turn.'],cephalid:['Combo','Cephalid Illusionist plus Nomads en-Kor mills the whole library, then Thassa\'s Oracle.'],hogaak19:['Graveyard','The 2019 Bridgevine list that got Hogaak banned.'],
  boros:['Aggro','Hasty red-white creatures and burn; races everything.'],stompy:['Prison','Blood Moon, Chalice and big red threats off fast mana.'],dnt:['Aggro','Thalia, Stoneforge and Wasteland: taxing creatures with Yorion.'],
  urtempo:['Tempo','Delver, Murktide, Lightning Bolt and countermagic.'],lands:['Control','Dark Depths, Thespian\'s Stage and Wasteland lock from a deck of lands.'],aluren:['Combo','Aluren loops Acererak for the win; Show and Tell as backup.'],
@@ -6059,16 +6232,25 @@ function tgtPaint(){document.querySelectorAll('.tgt-ok,.tgt-chosen').forEach(e=>
   document.body.classList.toggle('targeting',!!t);const bar=document.getElementById('tgtBar');if(!t){if(bar)bar.hidden=true;return;}
   for(const o of t.o.options){if(o.value==='done')continue;for(const el of tgtEls(o.value))el.classList.add('tgt-ok');}
   for(const r of t.o.chosen||[])for(const el of tgtEls(r))el.classList.add('tgt-chosen');
-  if(bar){bar.hidden=false;bar.querySelector('.tgtt').textContent=t.o.title||'Choose a target';
+  if(bar){bar.hidden=false;bar.querySelector('.tgtt').textContent=t.o.title||'Choose a target';bar.querySelector('small').textContent=t.o.hiddenN?`Click a glowing target (${t.o.hiddenN} more in the list)`:'Click a glowing target';
     bar.querySelector('#tgtDone').hidden=!t.o.options.some(o=>o.value==='done');bar.querySelector('#tgtDone').textContent=(t.o.options.find(o=>o.value==='done')||{}).label||'Done';
     bar.querySelector('#tgtCancel').hidden=!t.o.cancel;}}
 function tgtFinish(v){const t=TGT.on;if(!t)return;TGT.on=null;tgtPaint();t.res(v);}
 {const _ch=ui.choose;ui.choose=async function(o){
   const vis=o&&o.targetPick&&o.options.every(x=>x.value==='done'||(x.value&&['perm','player','stack'].includes(x.value.k)));
   if(!vis||!document.body.classList.contains('ingame'))return _ch.call(this,o);
-  // a target that isn't drawn (for example scrolled away) falls back to the list
-  if(o.options.some(x=>x.value!=='done'&&!tgtEls(x.value).length))return _ch.call(this,o);
+  // targets that aren't drawn can still be picked with "Show list"; only if none are drawn does the list open
+  const drawn=o.options.filter(x=>x.value!=='done'&&tgtEls(x.value).length).length;if(!drawn)return _ch.call(this,o);
+  o.hiddenN=o.options.filter(x=>x.value!=='done').length-drawn;
   return new Promise(res=>{TGT.on={o,res,list:()=>{TGT.on=null;tgtPaint();_ch.call(ui,o).then(res);}};tgtPaint();});};
+  const tgtChoose=ui.choose;
+  // "choose a permanent" prompts (sacrifice a creature, pick a land...) are click-to-pick on the table too
+  const _cd=ui.cards;ui.cards=async function(o){
+    try{if(o&&!o.view&&!o.zoneView&&o.max===1&&(o.min||0)<=1&&o.cards&&o.cards.length&&o.cards.every(c=>G.bf.includes(c))&&document.body.classList.contains('ingame')){
+      const opts=o.cards.map(q=>({label:NM(q),value:{k:'perm',id:q.id}}));if(!o.min)opts.push({label:o.zeroLabel||'None',value:'done'});
+      const v=await tgtChoose.call(ui,{title:o.title+(o.text?': '+o.text.replace(/\.$/,''):''),options:opts,cancel:!!o.cancel,targetPick:true,_fromCards:o});
+      if(v==null)return null;if(v==='done')return[];const q=byId(v.id);return q?[q]:[];}}catch(e){console.error(e);}
+    return _cd.call(this,o);};
   HOOKS.ui=ui;}
 (function(){const bar=document.createElement('div');bar.id='tgtBar';bar.hidden=true;bar.setAttribute('role','status');bar.setAttribute('aria-live','polite');
   bar.innerHTML='<span class="tgtt"></span><small>Click a glowing target</small><button type="button" class="btn" id="tgtList">Show list</button><button type="button" class="btn" id="tgtDone" hidden>Done</button><button type="button" class="btn" id="tgtCancel">Cancel</button>';
@@ -6492,6 +6674,22 @@ dimir:{plan:'Cheap threats backed by Force of Will, Daze and removal. Trade one-
   lines:['Turn 1: Moonshadow or Nethergoyf; hold Daze up on turn two.','Kill their first threat with Fatal Push; counter their bomb with Force of Will.',
     'Brainstorm at the end of their turn, then fetch to shuffle.'],
   tips:['Don\'t Force cantrips.','Bowmasters at instant speed punishes their draw spells.']},
+goblins:{plan:'Flood the board with Goblins: Goblin Lackey and Aether Vial cheat them in, Goblin Matron and Ringleader find more, and Muxus or a wide attack ends it. Munitions Expert, Gempalm Incinerator and Tarfire clear blockers.',
+  mull:'Goblin Lackey or Aether Vial on turn one is the dream. Otherwise two lands with two- and three-drop Goblins; Cavern of Souls stops counterspells.',
+  lines:['Turn 1: Goblin Lackey (or Vial). If Lackey connects, put Muxus or Ringleader in for free.','Goblin Matron finds whatever you need: Muxus to win, Munitions Expert to kill a blocker, Lackey to start again.','Mogg War Marshal: let the echo go — you get a second Goblin token when it dies.','Rundvelt Hordemaster gives every other Goblin +1/+1; keep it out of combat.'],
+  tips:['Aether Vial on 2 lets you flash in Goblins at the end of their turn, dodging sorcery-speed removal and counters.','Skirk Prospector turns chump blockers into mana.','Sling-Gang Lieutenant can drain the last few points by sacrificing Goblins.']},
+pox:{plan:'Prison: Smallpox and Malevolent Rumble make both players discard, sacrifice a creature and a land, while Life from the Loam, Eumidian Hatchery and Urza\'s Saga rebuild your side. Bowmasters, Hogaak and Grist finish the game.',
+  mull:'A land-heavy hand with Smallpox or Thoughtseize is fine. Mox Diamond plus extra lands gives you fast Smallpox.',
+  lines:['Turn 1–2: Thoughtseize, then Smallpox when your board is empty and theirs isn\'t.','Life from the Loam brings back Wastelands and fetchlands you lost; dredge it instead of drawing.','Urza\'s Saga makes constructs and finds Skateboard, Nihil Spellbomb or Pithing Needle.'],
+  tips:['Plan your Smallpox so you sacrifice something you want in the graveyard (Hatchery, a fetchland).','Hogaak delves your graveyard — cast it once your Loam engine is running.']},
+stiflenought:{plan:'Tempo with a combo threat: Phyrexian Dreadnought is a 12/12 trampler for one mana, and Doorkeeper Thrull stops its "sacrifice it" trigger. Tamiyo, Murktide and counterspells hold the fort.',
+  mull:'Keep cantrips with Force of Will and a threat. Dreadnought plus Doorkeeper Thrull is a two-card win; Tamiyo alone is fine too.',
+  lines:['Cast Doorkeeper Thrull first (flash — at the end of their turn), then Dreadnought for {1}: no sacrifice trigger, just a 12/12.','Without Thrull, never cast Dreadnought on its own — it dies to its own trigger.','Nulldrifter evokes for {2}{U} to draw two cards.'],
+  tips:['Swords to Plowshares and Prismatic Ending handle their threats; Dress Down stops creature abilities.','Teferi, Time Raveler shuts off instant-speed answers to your Dreadnought.']},
+landstill:{plan:'Control: trade one-for-one with Swords, Spell Pierce, Force of Will and Wasteland, then lay Standstill on an empty board. Whoever casts the next spell gives the other player three cards, so the opponent is stuck. Win with Timeless Dragon, Jace or Teferi.',
+  mull:'Two or three lands with Standstill or Force of Will and a removal spell. Peek, Brainstorm and Lórien Revealed smooth out land-light hands.',
+  lines:['Turn 2 on an empty stack: Standstill. Then just play lands and pass: if they cast a spell you draw three.','Plainscycle Timeless Dragon for {2} early to hit land drops; later eternalize it from the graveyard as a 4/4 flier.','Wasteland their dual lands while Standstill stops them from rebuilding with spells.','Jace: +2 to fateseal while you are ahead, 0 (Brainstorm) to dig, −1 to bounce a creature.'],
+  tips:['Don\'t break your own Standstill: anything you cast gives them three cards. Use lands and planeswalker abilities instead — abilities don\'t count as spells.','Teferi, Time Raveler stops instant-speed counters and bounces a threat.','Snapcaster Mage rebuys Swords or a counterspell.']},
 ninjas:{plan:'Attack with cheap evasive creatures (Ornithopter, Changeling Outcast, Tamiyo), then after blockers use ninjutsu to swap one for Yuriko, Ingenious Infiltrator or Kaito. Every Ninja hit draws cards or drains life; Force of Will and Daze protect the tempo.',
   mull:'Keep two lands with a one-drop carrier (Ornithopter or Changeling Outcast) and a Ninja, or a carrier plus Force of Will. Hold {U}{B} open on your attack turns.',
   lines:['Turn 1: Ornithopter or Changeling Outcast (Ornithopter is free, so add a one-drop too).','Turn 2: attack with the carrier; after no blocks, ninjutsu Yuriko for {U}{B} — reveal the top card and drain for its mana value.',
