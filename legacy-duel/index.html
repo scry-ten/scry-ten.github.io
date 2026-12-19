@@ -126,7 +126,7 @@ input[type=text]{width:100%;min-height:44px;background:#080d15;color:var(--ink);
  <div class="sx2">
   <div class="hero">
    <div class="hero-copy"><p class="kicker">Legacy · Real rules engine · 28 tournament decks</p>
-    <h1>Malfegor <span class="fmtwrap"><button type="button" id="fmtBtn" class="fmtbtn" aria-haspopup="true" aria-expanded="false" title="Switch format">Legacy <span class="caret" aria-hidden="true">▾</span></button><span id="fmtMenu" class="fmtmenu" role="menu" hidden><button type="button" role="menuitemradio" data-fmt="legacy"><b>Legacy Showdown</b><small>Eternal format without the Power Nine · 28 decks</small></button><button type="button" role="menuitemradio" data-fmt="vintage"><b>Vintage Showdown</b><small>Power Nine, Workshops, Bazaar and the restricted list</small></button></span></span> <em>Showdown</em></h1>
+    <h1>Malfegor <span class="fmtwrap"><button type="button" id="fmtBtn" class="fmtbtn" aria-haspopup="true" aria-expanded="false" title="Switch format">Legacy <span class="caret" aria-hidden="true">▾</span></button><span id="fmtMenu" class="fmtmenu" role="menu" hidden><button type="button" role="menuitemradio" data-fmt="legacy"><b>Legacy Showdown</b><small>Eternal format without the Power Nine</small></button><button type="button" role="menuitemradio" data-fmt="vintage"><b>Vintage Showdown</b><small>Power Nine, Workshops, Bazaar and the restricted list</small></button><button type="button" role="menuitemradio" data-fmt="throwback"><b>Throwback 2013</b><small>The top 10 decks of GP Strasbourg 2013 · they only face each other</small></button></span></span> <em>Showdown</em></h1>
     <p class="lede">Pick a deck, pick your opponent, and play Legacy against a computer that looks ahead before every move.</p></div>
    <div class="matchup" aria-label="Your matchup">
     <button class="side you" id="heroYou" type="button" data-pickfor="you"></button>
@@ -1025,11 +1025,13 @@ const NM=x=>{if(!x)return'';if(x.copyOf)return x.copyOf;if(x.faceName)return x.f
 const isCreature=q=>!!(q.animate&&onBF(q))||(DEF(q).types.includes('Creature')&&!(DEF(q).impending&&(q.counters&&q.counters.time>0))&&!(DEF(q).reconfigure&&q.attachedTo>0&&byId(q.attachedTo)))||(!!DEF(q).kaito&&q.ctl===G.active&&(q.counters.loyalty||0)>0);
 const isPW=q=>DEF(q).types.includes('Planeswalker');
 const isLand=q=>DEF(q).types.includes('Land');
+function proOf(q){const d=DEF(q);const s=[...(d.proFrom||[])];if(q.eot&&q.eot.pro)s.push(...[].concat(q.eot.pro));if(G.bf)for(const a of G.bf)if(a.attachedTo===q.id&&DEF(a).equipPro)s.push(...DEF(a).equipPro);return s;}
 const colorless=q=>DEF(q).colors.length===0;
-const hasSub=(q,s)=>(q.card&&mooned(q))?s===moonType()[0]:(s==='Forest'&&q.card&&yavOn()&&isLand(q))?true:(s==='Swamp'&&q.card&&isLand(q)&&G.bf.some(u=>NM(u)==='Urborg, Tomb of Yawgmoth'&&!mooned(u)))?true:!!DEF(q).changeling||DEF(q).subs.includes(s)||(q.addSub||[]).includes(s)||(s==='Ninja'&&!!DEF(q).kaito&&isCreature(q));
+const hasSub=(q,s)=>(q.card&&mooned(q))?s===moonType()[0]:(s==='Forest'&&q.card&&yavOn()&&isLand(q))?true:(s==='Swamp'&&q.card&&isLand(q)&&G.bf.some(u=>NM(u)==='Urborg, Tomb of Yawgmoth'&&!mooned(u)))?true:!!DEF(q).changeling||DEF(q).subs.includes(s)||(q.addSub||[]).includes(s)||!!(q.animate&&q.card&&(q.animate.changeling||(q.animate.subs||[]).includes(s)))||(s==='Ninja'&&!!DEF(q).kaito&&isCreature(q));
 const onBF=q=>G.bf.includes(q);
 const byId=id=>G.bf.find(q=>q.id===id);
-function hasKw(q,k){const d=DEF(q);if(G.dressDown&&isCreature(q)&&G.bf.some(o=>NM(o)==='Dress Down'))return false;
+const humble=q=>!!(G.bf&&G.bf.some(h=>NM(h)==='Humility'))&&isCreature(q);
+function hasKw(q,k){const d=DEF(q);if(k==='indestructible'&&q.ctl!==undefined&&P(q.ctl)&&(P(q.ctl).emblems||[]).includes('elspeth')&&(isArt(q)||isCreature(q)||isLand(q)||DEF(q).types.includes('Enchantment')))return true;if(humble(q))return !!((q.eot.kw||[]).includes(k)||(k==='haste'&&q.eot.haste));if(q.animate&&(q.animate.kw||[]).includes(k))return true;if(G.dressDown&&isCreature(q)&&G.bf.some(o=>NM(o)==='Dress Down'))return false;
   if((k==='hexproof'||k==='indestructible')&&G.spear&&G.spear[opp(q.ctl)]===G.turnNo)return false;
   if(k==='haste'&&isCreature(q)&&G.bf.some(x=>x.ctl===q.ctl&&(NM(x)==='Samut, Hazoret\'s Champion'||(NM(x)==='Howlsquad Heavy'&&x!==q&&hasSub(q,'Goblin')))))return true;
   if(k==='hexproof'&&isLand(q)&&G.bf.some(x=>x.ctl===q.ctl&&NM(x)==='Marwyn, the Preserver'))return true;
@@ -1042,17 +1044,19 @@ function ptMods(q){const d=DEF(q);const c=q.counters;let p=(c.p1p1||0)-(c.m1m1||
   for(const a of G.bf)if(a.attachedTo===q.id&&DEF(a).equipMod){const m=typeof DEF(a).equipMod==='function'?DEF(a).equipMod(a,q):DEF(a).equipMod;p+=m[0];t+=m[1];}
   for(const pe of G.bf)if(NM(pe)==='Plague Engineer'&&pe.ctl!==q.ctl&&pe.named&&isCreature(q)&&hasSub(q,pe.named)){p--;t--;}
   if(isCreature(q))for(const l of G.bf)if(l!==q&&l.ctl===q.ctl&&DEF(l).lord&&isCreature(l)&&hasSub(q,DEF(l).lord)){p++;t++;}
+  if(isCreature(q))for(const l of G.bf){if(l!==q&&DEF(l).anthem&&!humble(l)){const m=DEF(l).anthem(l,q);if(m){p+=m[0];t+=m[1];}}if(NM(l)==='Engineered Plague'&&l.named&&hasSub(q,l.named)){p--;t--;}}
   if(isCreature(q)&&DEF(q).deliriumPT&&delirium(q.ctl)){p+=DEF(q).deliriumPT[0];t+=DEF(q).deliriumPT[1];}
   if(isCreature(q))for(const ds of G.bf)if(ds.ctl===q.ctl&&NM(ds)==='Deep Space 9'&&(ds.counters.charge||0)>=9){p+=3;t+=3;}
   return[p,t];}
-function basePT(q){const d=DEF(q);if(q.eot.base)return q.eot.base;if(q.ptSet)return q.ptSet;if(q.animate&&!d.pt)return q.animate.pt;if(d.ptFn)return d.ptFn(q);return d.pt||[0,0];}
+function basePT(q){const d=DEF(q);if(q.eot.base)return q.eot.base;if(humble(q))return[1,1];if(q.ptSet)return q.ptSet;if(q.animate&&!d.pt)return q.animate.pt;if(d.ptFn)return d.ptFn(q);return d.pt||[0,0];}
 function power(q){return basePT(q)[0]+q.eot.p+ptMods(q)[0];}
 function tough(q){return basePT(q)[1]+q.eot.t+ptMods(q)[1];}
 function canAttack(q){if(!(isCreature(q)&&!q.tapped&&(q.sts||hasKw(q,'haste'))))return false;if(G.noAttack===G.turnNo)return false;if(hasKw(q,'defender'))return false;for(const b of G.bf)if(NM(b)==='Ensnaring Bridge'&&power(q)>P(b.ctl).hand.length)return false;return true;}
 function canTapCreature(q){return q.sts||hasKw(q,'haste');}
-function canBlock(b,a){if(!isCreature(b)||b.tapped)return false;{const pa=DEF(a);if(pa.proFrom&&DEF(b).colors.some(c=>pa.proFrom.includes(c)))return false;if(pa.proMulti&&DEF(b).colors.length>1)return false;}if(G.noBlock===G.turnNo&&!hasKw(b,'flying'))return false;if(hasKw(b,'cantblock')||DEF(a).proEverything||hasKw(a,'unblockable'))return false;if(hasKw(a,'flying')&&!hasKw(b,'flying')&&!hasKw(b,'reach'))return false;
+function canBlock(b,a){if(!isCreature(b)||b.tapped)return false;{const pa=DEF(a);if(DEF(b).colors.some(c=>proOf(a).includes(c)))return false;if(pa.proMulti&&DEF(b).colors.length>1)return false;}if(G.noBlock===G.turnNo&&!hasKw(b,'flying'))return false;if(hasKw(b,'cantblock')||DEF(a).proEverything||hasKw(a,'unblockable'))return false;if(hasKw(a,'flying')&&!hasKw(b,'flying')&&!hasKw(b,'reach'))return false;
   if(hasKw(a,'shadow')!==hasKw(b,'shadow'))return false;if(DEF(b).blockFlyersOnly&&!hasKw(a,'flying'))return false;
-  if(hasKw(a,'swampwalk')&&G.bf.some(x=>x.ctl===b.ctl&&isLand(x)&&hasSub(x,'Swamp')))return false;return true;}
+  if(hasKw(a,'swampwalk')&&G.bf.some(x=>x.ctl===b.ctl&&isLand(x)&&hasSub(x,'Swamp')))return false;
+  for(const [w,s] of [['islandwalk','Island'],['forestwalk','Forest']])if(hasKw(a,w)&&G.bf.some(x=>x.ctl===b.ctl&&isLand(x)&&hasSub(x,s)))return false;return true;}
 function loseLife(i,n){if(n<=0)return;P(i).life-=n;G.lostLife[i]=true;}
 function log(msg,cls){G.log.push({msg,cls,turn:G.turnNo});HOOKS.logged(msg,cls);}
 const who=i=>G.pnp?G.players[i].name:seatHuman(i)?'You':'Opponent';
@@ -1106,7 +1110,7 @@ function bowmastersTrig(b){trig(b.ctl,b,'Deal 1 damage to any target, then amass
 async function amass(p,n){let army=G.bf.find(q=>q.ctl===p&&hasSub(q,'Army'));if(!army){await makeToken(p,'Orc Army',1);army=G.bf.filter(q=>q.ctl===p&&hasSub(q,'Army')).pop();}if(army){army.counters.p1p1=(army.counters.p1p1||0)+n;log(`${who(p)} amass${vs(p,'es')} Orcs ${n}`);}}
 function shuffleLib(i){shuffleArr(P(i).lib);P(i).shuffles=(P(i).shuffles||0)+1;}
 // a card already taken off the library goes to the graveyard the proper way (triggers, Rest in Peace, Wheel)
-function gainLife(p,n){if(n>0){P(p).life+=n;log(`${who(p)} gain${vs(p,'s')} ${n} life`);}}
+function gainLife(p,n){if(n>0){P(p).life+=n;log(`${who(p)} gain${vs(p,'s')} ${n} life`);if(HOOKS.lifeGained)HOOKS.lifeGained(p,n);}}
 function gyFromLib(c){P(c.owner).lib.push(c);toZone(c,'gy');}
 function discard(i,card){G.discards=G.discards||{};const k=i+':'+G.turnNo;G.discards[k]=(G.discards[k]||0)+1;
   const d=DEF(card);
@@ -1115,6 +1119,7 @@ function discard(i,card){G.discards=G.discards||{};const k=i+':'+G.turnNo;G.disc
       if(costModes(i,card).some(m=>m.id==='madness'&&m.ok)){if(isHuman(i)){const y=await HOOKS.ui.choose({title:'Madness',text:`Cast ${card.name} for ${d.madness}?`,card,options:[{label:'Cast it',value:true},{label:'Put it into the graveyard',value:false}]});if(y)ok=await castSpell(i,card,{mode:'madness'});}else ok=await castSpell(i,card,{mode:'madness'});}
       if(!ok&&zoneOf(card)==='exile')toZone(card,'gy');card.madnessT=0;});return;}
   if(G.bf.some(q=>q.ctl===i&&NM(q)==='Necropotence')){toZone(card,'exile');log(`${who(i)} discarded ${cn(card)} (exiled by Necropotence)`);return;}
+  if(d.name==='Wilt-Leaf Liege'&&G.effCtl!=null&&G.effCtl!==i){log(`${who(i)} discarded ${cn(card)} — it goes onto the battlefield instead`);removeFromZones(card);putOntoBattlefield(card,i);return;}
   toZone(card,'gy');log(`${who(i)} discarded ${cn(card)}`);}
 const discardsThisTurn=p=>(G.discards||{})[p+':'+G.turnNo]||0;
 function leaveBF(q,zone){const i=G.bf.indexOf(q);if(i<0)return false;if(q.unearthed&&zone!=='exile'){zone='exile';}G.bf.splice(i,1);G.leftBF[q.ctl]=true;
@@ -1175,7 +1180,8 @@ function damage(t,n,src){if(n<=0)return 0;
   if(t.k==='player'&&G.prot[t.i]){log(`Protection prevents ${n} damage to ${seatHuman(t.i)?'you':'opponent'}`);return 0;}
   if(t.k==='player'){loseLife(t.i,n);log(`${src.name} deals ${n} damage to ${seatHuman(t.i)?'you':'opponent'}`);}
   else{const q=t.q;if(!onBF(q))return 0;
-    if(DEF(q).proFrom&&(src.colors||[]).some(c=>DEF(q).proFrom.includes(c))){log(`Protection prevents damage to ${cn(q)}`);return 0;}
+    if(q.prevent>0){const k=Math.min(n,q.prevent);q.prevent-=k;n-=k;log(`${k} damage to ${cn(q)} is prevented`);if(n<=0)return 0;}
+    if((src.colors||[]).some(c=>proOf(q).includes(c))){log(`Protection prevents damage to ${cn(q)}`);return 0;}
     if(src.isSpell&&src.colors.length&&DEF(q).proColoredSpells){log(`Protection prevents damage to ${cn(q)}`);return 0;}
     if(DEF(q).proEverything){log(`Protection prevents damage to ${cn(q)}`);return 0;}
     if(q.redirect&&q.redirect.length){const tgt=byId(q.redirect.shift());if(tgt&&tgt.ctl===q.ctl){log(`1 damage is redirected from ${cn(q)} to ${cn(tgt)}`);damage({k:'perm',q:tgt},1,src);n-=1;if(n<=0)return 0;}}
@@ -1203,7 +1209,7 @@ async function flushTriggers(){while(G.pend.length){const list=G.pend.splice(0);
     G.stack.push(t);log(`${cn(t.source)} triggers: ${t.label}`,'trig');if(t.tspecs)checkTargeted(t);}}}
 
 // ---------- targeting ----------
-function canTarget(q,item){const d=DEF(q);if(d.proEverything&&item)return false;if(d.proFrom&&item&&srcColors(item).some(c=>d.proFrom.includes(c)))return false;if(d.proMulti&&item&&srcColors(item).length>1)return false;if(item&&item.kind==='spell'&&d.proColoredSpells&&SD(item).colors.length)return false;if(item&&hasKw(q,'hexproof')&&item.controller!==q.ctl)return false;if(item&&hasKw(q,'shroud'))return false;if(item&&q.eot.pro&&srcColors(item).includes(q.eot.pro))return false;if(item&&G.veil&&G.veil[q.ctl]===G.turnNo&&item.controller!==q.ctl&&srcColors(item).some(c=>c==='U'||c==='B'))return false;return true;}
+function canTarget(q,item){const d=DEF(q);if(d.proEverything&&item)return false;if(item&&srcColors(item).some(c=>proOf(q).includes(c)))return false;if(d.proMulti&&item&&srcColors(item).length>1)return false;if(item&&item.kind==='spell'&&d.proColoredSpells&&SD(item).colors.length)return false;if(item&&hasKw(q,'hexproof')&&item.controller!==q.ctl)return false;if(item&&hasKw(q,'shroud'))return false;if(item&&G.veil&&G.veil[q.ctl]===G.turnNo&&item.controller!==q.ctl&&srcColors(item).some(c=>c==='U'||c==='B'))return false;return true;}
 function srcColors(item){try{return SD(item).colors||[];}catch(e){return[];}}
 function legalTargets(s,item){const out=[];const f=s.f||(()=>true);
   if(s.k==='spell'){for(const x of G.stack)if(x.kind==='spell'&&x!==item&&f(x,item))out.push({k:'stack',id:x.id});}
@@ -1219,7 +1225,7 @@ function deref(r){if(r.k==='player')return{k:'player',i:r.i};if(r.k==='perm'){co
   if(r.k==='stack'){const x=G.stack.find(s=>s.id===r.id);return x?{k:'stack',x}:null;}
   if(r.k==='card'){for(const pl of G.players){const c=pl.gy.find(c=>c.id===r.id);if(c)return{k:'card',c};}return null;}}
 function refLabel(r){const d=deref(r);if(!d)return'?';if(d.k==='player')return G.pnp?G.players[d.i].name:seatHuman(d.i)?'You':'Opponent';
-  if(d.k==='perm')return `${NM(d.q)} (${seatHuman(d.q.ctl)?'yours':"opponent's"})`;if(d.k==='stack')return `${NM(d.x)} on the stack (${seatHuman(d.x.controller)?'yours':"opponent's"})`;
+  if(d.k==='perm')return `${NM(d.q)} (${seatHuman(d.q.ctl)?'yours':"opponent's"})`;if(d.k==='stack')return `${d.x.kind==='ability'&&d.x.source?NM(d.x.source)+'\'s ability':NM(d.x)} on the stack (${seatHuman(d.x.controller)?'yours':"opponent's"})`;
   if(d.k==='card')return `${NM(d.c)} in ${whose(d.c.owner)} graveyard`;}
 function refCard(r){const d=deref(r);if(!d)return null;if(d.k==='perm')return d.q;if(d.k==='stack')return d.x.card;if(d.k==='card')return d.c;return null;}
 function tg(it,i){const s=it.tspecs&&it.tspecs[i];if(!s)return[];const legal=legalTargets(s,it);return(it.targets[i]||[]).map(r=>legal.some(x=>sameRef(x,r))?deref(r):null);}
@@ -1264,7 +1270,7 @@ const MOONS={'Blood Moon':['Mountain','R'],'Magus of the Moon':['Mountain','R'],
 const moonOn=()=>G.bf.some(q=>MOONS[NM(q)]);
 const moonType=()=>{let m=null;for(const q of G.bf)if(MOONS[NM(q)])m=MOONS[NM(q)];return m||['Mountain','R'];};
 const mooned=q=>isLand(q)&&!DEF(q).supers.includes('Basic')&&moonOn();
-function manaAbs(q){const d=DEF(q);if(ouphed(q))return[];if(mooned(q))return[tapM([[moonType()[1]]])];let m=d.manaFn?d.manaFn(q):(d.mana||[]);
+function manaAbs(q){const d=DEF(q);if(ouphed(q)||humble(q))return[];if(mooned(q))return[tapM([[moonType()[1]]])];let m=d.manaFn?d.manaFn(q):(d.mana||[]);
   if(isLand(q)&&G.bf.some(u=>NM(u)==='Urborg, Tomb of Yawgmoth'&&!mooned(u))&&!m.some(a=>a.tap&&a.opts.some(o=>o.length===1&&o[0]==='B')))m=[...m,tapM([['B']])];
   if(isLand(q)&&P(q.ctl).gy.some(c=>c.name==='Riftstone Portal'))m=[...m,tapM([['G'],['W']])];
   if(isLand(q)&&yavOn()&&!m.some(a=>a.tap&&a.opts.some(o=>o.length===1&&o[0]==='G')))m=[...m,tapM([['G']])];
@@ -1444,13 +1450,14 @@ const splitSecond=()=>G.stack.some(x=>x.kind==='spell'&&SD(x).splitSecond);
 function castable(p,card){const d=DEF(card);if(d.castOK&&!d.castOK(p))return false;if(splitSecond())return false;
   if(G.bf.some(q=>NM(q)==='Meddling Mage'&&q.named===d.name))return false;
   if(G.bf.some(q=>NM(q)==='Archon of Emeria')&&castN(p)>=1)return false;if(G.chant&&G.chant[p]===G.turnNo)return false;
+  if(!d.types.includes('Artifact')&&G.naCast&&G.naCast[p+':'+G.turnNo]&&G.bf.some(q=>NM(q)==='Ethersworn Canonist'))return false;
   for(const m of costModes(p,card)){if(!m.ok||!timingOK(p,card,m.id))continue;
     const sd=m.id==='adventure'?d.adventure:d;if(sd.spell&&sd.spell.needTarget&&!sd.spell.needTarget({kind:'spell',card,controller:p,x:0}))continue;return true;}
   return false;}
 function fluteTax(q,ab){if(ab&&ab.mana)return 0;return 3*G.bf.filter(f=>NM(f)==='Disruptor Flute'&&f.named===NM(q)).length+2*G.bf.filter(f=>NM(f)==='Anointed Peacekeeper'&&f.named===NM(q)&&f.ctl!==q.ctl).length;}
 function abManaCost(q,ab){const c=parseCost((ab.cost||{}).mana||'');c.g+=fluteTax(q,ab);return c;}
-function needled(name){return G.bf.some(n=>(NM(n)==='Pithing Needle'||NM(n)==='Petrified Hamlet')&&n.named===name);}
-function abilityOK(p,q,ab){if(q.ctl!==p)return false;if(splitSecond()&&!ab.mana)return false;if(needled(NM(q))||ouphed(q)||mooned(q))return false;if(ab.boast&&(!q.attackedTurn||q.attackedTurn!==G.turnNo||q.boastTurn===G.turnNo))return false;if(ab.oncePerTurn&&q.abTurn===G.turnNo)return false;const c=ab.cost||{};if(c.tap&&(q.tapped||(isCreature(q)&&!canTapCreature(q))))return false;
+function needled(name){return G.bf.some(n=>(NM(n)==='Pithing Needle'||NM(n)==='Petrified Hamlet'||NM(n)==='Phyrexian Revoker')&&n.named===name);}
+function abilityOK(p,q,ab){if(q.ctl!==p)return false;if(humble(q))return false;if(splitSecond()&&!ab.mana)return false;if(needled(NM(q))||ouphed(q)||mooned(q))return false;if(ab.boast&&(!q.attackedTurn||q.attackedTurn!==G.turnNo||q.boastTurn===G.turnNo))return false;if(ab.oncePerTurn&&q.abTurn===G.turnNo)return false;const c=ab.cost||{};if(c.tap&&(q.tapped||(isCreature(q)&&!canTapCreature(q))))return false;
   if(c.life&&P(p).life<c.life)return false;if(ab.sorcery&&!isSorceryTime(p))return false;if(ab.ok&&!ab.ok(q))return false;
   if(ab.loyalty!==undefined){if(!isSorceryTime(p)||q.loyaltyTurn===G.turnNo||(q.counters.loyalty||0)+ab.loyalty<0)return false;}
   {const mc=abManaCost(q,ab);if(costTotal(mc)>0){const ex=c.tap?new Set([q.id]):null;if(!solve(p,mc,abilityCtx(q),ex))return false;}}
@@ -1490,8 +1497,9 @@ async function castSpell(p,card,plan){const H=!plan;const pl=plan||{};const base
   const hv=base.halves&&base.halves.find(h=>h.id===mode);const d=mode==='adventure'?base.adventure:hv?hv.def:base;const from=zoneOf(card);
   const it={kind:'spell',id:uid(),card,controller:p,x:0,kicked:{},modes:[],targets:[],tspecs:null,mode,def:d,adv:mode==='adventure',from};
   if(card.prepCopy){const src=prepSource(card,p);if(src){src.prepared=false;log(`${cn(src)} is no longer prepared`);}}
-  if(parseCost(d.cost).x&&mode==='normal'){
-    if(H){let max=0;for(let x=1;x<=20;x++){const c=spellCost(p,card,'normal',x,null);if(reducible(base)?reductionOK(p,card,c):solve(p,c,spellCtx(card)))max=x;else break;}
+  if(parseCost(mode==='miracle'&&d.miracle?d.miracle:d.cost).x&&(mode==='normal'||mode==='miracle')){
+    if(!H&&mode==='miracle'&&pl.x==null){let mx=0;for(let x=1;x<=20;x++){if(solve(p,spellCost(p,card,'miracle',x,null),spellCtx(card)))mx=x;else break;}pl.x=mx;}
+    if(H){let max=0;for(let x=1;x<=20;x++){const c=spellCost(p,card,mode,x,null);if(reducible(base)?reductionOK(p,card,c):solve(p,c,spellCtx(card)))max=x;else break;}
       const opts=[];for(let x=0;x<=max;x++)opts.push({label:`X = ${x}`,value:x});
       ASK=p;const x=await (ASK=p,HOOKS.ui).choose({title:`${d.name}: choose X`,card,options:opts,cancel:true});if(x==null)return false;it.x=x;}
     else it.x=pl.x||0;}
@@ -1595,6 +1603,7 @@ function onCast(it){const d=SD(it);if(d.onCastSelf)d.onCastSelf(it);
   if(!it.copy&&!(it.spent>0))for(const b of G.bf.filter(q=>NM(q)==='Vexing Bauble'))trig(b.ctl,b,`Counter ${cn(it.card)} (no mana was spent)`,async()=>{if(counterItem(it,'Vexing Bauble'))log(`${cn(it.card)} is countered by Vexing Bauble`);});it.storm=G.spells;G.spells++;const cp=P(it.controller);cp.gameSpells++;
   G.castN=G.castN||{};const ck=it.controller+':'+G.turnNo;G.castN[ck]=(G.castN[ck]||0)+1;it.nthThisTurn=G.castN[ck];
   for(let k=0;k<(cp.emblems||[]).filter(x=>x==='chandra').length;k++)trig(it.controller,{name:'Chandra emblem'},'Draw a card',async()=>draw(it.controller,1));
+  if(!d.types.includes('Artifact')){G.naCast=G.naCast||{};G.naCast[it.controller+':'+G.turnNo]=1;}
   if(!d.types.includes('Creature')){const m=G.ncCast[it.controller];m[G.turnNo]=(m[G.turnNo]||0)+1;}
   if(G.bf.some(q=>q.ctl===it.controller&&NM(q)==='Hexing Squelcher'))it.uncounterable=true;
   if(G.veil&&G.veil[it.controller]===G.turnNo)it.uncounterable=true;
@@ -1691,9 +1700,9 @@ async function resolveTop(){const it=G.stack[G.stack.length-1];G.resolving=it;HO
   if(it.kind==='spell'){const d=SD(it);
     if(!it.adv&&['Creature','Artifact','Enchantment','Planeswalker','Land','Battle'].some(t=>d.types.includes(t))){if(!it.copy){const q=await putOntoBattlefield(it.card,it.controller,{castFrom:it.from,spentSyms:it.spentSyms,colorsSpent:it.colorsSpent,impending:it.impending,evoked:it.evoked,offspring:it.offspring,escaped:it.escaped,x:it.x,kicked:it.kicked,spent:it.spent,warped:it.warped,delvedIS:it.delvedIS,target:it.targets});
         if(d.aura&&it.targets[0])q.auraTarget=it.targets[0][0];log(`${cn(it.card)} resolves and enters the battlefield`);}}
-    else{log(`${cn(it.adv?{name:d.name}:it.card)} resolves`);await d.spell.effect(it);
+    else{log(`${cn(it.adv?{name:d.name}:it.card)} resolves`);G.effCtl=it.controller;try{await d.spell.effect(it);}finally{G.effCtl=null;}
       if(!it.copy&&!it.gone){if(it.adv){P(it.card.owner).exile.push(it.card);it.card.onAdventure=true;log(`${cn(it.card)} goes on an adventure (castable from exile)`);}else if(it.card.toLib){it.card.toLib=false;P(it.card.owner).lib.push(it.card);shuffleLib(it.card.owner);log(`${cn(it.card)} is shuffled into its owner's library`);}else toZone(it.card,(it.flashback||it.card.fbExile)?'exile':'gy');}}}
-  else{await it.effect(it);}}
+  else{G.effCtl=it.controller;try{await it.effect(it);}finally{G.effCtl=null;}}}
 // ---------- state-based actions ----------
 async function sba(){let changed=false;
   for(const q of G.bf)if(NM(q)==='Dark Depths'&&!(q.counters.ice>0)&&q.depthsFired!==true){q.depthsFired=true;trig(q.ctl,q,'Dark Depths has no ice counters: sacrifice it and create Marit Lage',async()=>{if(!onBF(q))return;sacrifice(q);await makeToken(q.ctl,'Marit Lage',1);log(`${who(q.ctl)} create${vs(q.ctl,'s')} Marit Lage, a 20/20 flying indestructible Avatar`);});}
@@ -1771,7 +1780,8 @@ async function takeTurn(){G.turnNo++;G.spells=0;const a=G.active;P(a).landsPlaye
   log(`— Turn ${G.turnNo}: ${whose(a)} turn —`,'turn');G.skipCombat=false;
   for(const st of STEPS){G.step=st;HOOKS.render();await doStep(st);for(const pl of G.players)pl.pool=[];if(G.over)return;}}
 async function doStep(st){const a=G.active;
-  if(st==='untap'){G.phased=G.phased||[];for(const q of G.phased.filter(x=>x.ctl===a)){G.bf.push(q);q.sts=true;log(`${cn(q)} phases in`);}G.phased=G.phased.filter(x=>x.ctl!==a);for(const q of G.bf)if(q.ctl===a){if(q.counters.stun>0&&q.tapped){q.counters.stun--;}else if(!DEF(q).noUntap&&!(hasSub(q,'Island')&&G.bf.some(c=>NM(c)==='Choke'))&&!(isLand(q)&&!DEF(q).supers.includes('Basic')&&G.bf.some(c=>NM(c)==='Back to Basics')))q.tapped=false;q.sts=true;}return;}
+  if(st==='untap'){if(G.bf.some(o=>NM(o)==='Winter Orb'&&!o.tapped)){const tl=G.bf.filter(q=>q.ctl===a&&isLand(q)&&q.tapped);const keep=tl.slice().sort((x,y)=>manaAbs(y).reduce((s,m)=>s+m.opts.length,0)-manaAbs(x).reduce((s,m)=>s+m.opts.length,0))[0];for(const q of tl)if(q!==keep)q.orbHold=true;if(tl.length>1)log(`Winter Orb: ${who(a)} untap${vs(a,'s')} only one land`);}
+    G.phased=G.phased||[];for(const q of G.phased.filter(x=>x.ctl===a)){G.bf.push(q);q.sts=true;log(`${cn(q)} phases in`);}G.phased=G.phased.filter(x=>x.ctl!==a);for(const q of G.bf)if(q.ctl===a){if(q.counters.stun>0&&q.tapped){q.counters.stun--;}else if(!DEF(q).noUntap&&!(hasSub(q,'Island')&&G.bf.some(c=>NM(c)==='Choke'))&&!(isLand(q)&&!DEF(q).supers.includes('Basic')&&G.bf.some(c=>NM(c)==='Back to Basics'))&&!q.orbHold)q.tapped=false;q.sts=true;q.orbHold=false;}return;}
   if(st==='upkeep'){if(G.prot[a]){G.prot[a]=false;log(`${who(a)} no longer ha${seatHuman(a)?'ve':'s'} protection from everything`);}
     for(const q of G.bf)if(q.ctl===a&&DEF(q).onUpkeep)DEF(q).onUpkeep(q);
     for(const c of [...P(a).gy])if(DEF(c).gyUpkeep)DEF(c).gyUpkeep(c,a);
@@ -1825,7 +1835,7 @@ async function doStep(st){const a=G.active;
     {const nc=P(a).exile.filter(c=>c.necroBy===a);if(nc.length){for(const c of nc){c.necroBy=0;toZone(c,'hand');}log(`${who(a)} put${vs(a,'s')} ${nc.length} card${nc.length===1?'':'s'} into ${seatHuman(a)?'your':'their'} hand (Necropotence)`);}}if(G.monarch===a)trig(a,{name:'The Monarch'},'The monarch draws a card',async()=>draw(a,1));const due=G.delayed.filter(x=>x.at==='end');G.delayed=G.delayed.filter(x=>x.at!=='end');for(const x of due)x.fire();await priorityRound();return;}
   if(st==='cleanup'){const pl=P(a);const over=pl.hand.length-7;
     if(over>0&&!P(a).emblems.includes('nomax')){const ds=isHuman(a)?await HOOKS.ui.cards({title:'Discard to hand size',text:`Choose ${over} card${over>1?'s':''} to discard.`,cards:pl.hand.slice(),min:over,max:over}):aiDiscardN(a,over);for(const c of ds)discard(a,c);}
-    for(const q of G.bf){q.dmg=0;q.dt=false;q.eot={p:0,t:0,haste:false};}
+    for(const q of G.bf){q.dmg=0;q.dt=false;q.prevent=0;q.eot={p:0,t:0,haste:false};}
     await settle();return;}
   await priorityRound();}
 function combatDamage(part){part=part||(()=>true);const dealt=[];
@@ -1839,9 +1849,10 @@ function combatDamage(part){part=part||(()=>true);const dealt=[];
     if(rem>0&&tr)dealt.push([pl,rem,a]);}
   for(const b of G.bf.filter(q=>q.blocking)){if(!part(b))continue;const a=byId(b.blocking);if(a&&a.attacking&&power(b)>0)dealt.push([{k:'perm',q:a},power(b),b]);}
   const hitBy=new Set();const mz=x=>x&&x.mazed===G.turnNo;
-  for(const [t,n,s] of dealt)if(t.k!=='none'&&!mz(s)&&!(t.k==='perm'&&mz(t.q))){const d2=damage(t,n,srcOf(s));if(t.k==='player'&&d2>0){hitBy.add(s.ctl);if(G.monarch===t.i&&s.ctl!==t.i){G.monarch=s.ctl;log(`${who(s.ctl)} become${vs(s.ctl,'s')} the monarch`);}}}
+  for(const [t,n,s] of dealt)if(t.k!=='none'&&!mz(s)&&!(t.k==='perm'&&mz(t.q))){const d2=damage(t,n,srcOf(s));if(d2>0)(G._hitSrc=G._hitSrc||new Set()).add(s);if(t.k==='player'&&d2>0){hitBy.add(s.ctl);if(G.monarch===t.i&&s.ctl!==t.i){G.monarch=s.ctl;log(`${who(s.ctl)} become${vs(s.ctl,'s')} the monarch`);}}}
   for(const c of hitBy)if(G.initiative!==undefined&&G.initiative!==null&&G.initiative!==c){takeInitiative(c);}
   for(const c of hitBy)if(G.eorl[c]===G.turnNo&&G.monarch!==c){G.monarch=c;log(`${who(c)} become${vs(c,'s')} the monarch`);}
+  {const hs=G._hitSrc||new Set();G._hitSrc=null;for(const s of hs)for(const e of G.bf.filter(e=>e.attachedTo===s.id&&DEF(e).onEquippedDamage))DEF(e).onEquippedDamage(e,s);}
   for(const a of G.bf.filter(q=>q.attacking&&!q.blocked))if(DEF(a).onCombatDamage)DEF(a).onCombatDamage(a);
   for(const a of G.bf.filter(q=>q.attacking&&!q.blocked&&power(q)>0&&hasSub(q,'Ninja')))for(const w of G.bf.filter(w=>w.ctl===a.ctl&&DEF(w).onNinjaHit))DEF(w).onNinjaHit(w,a);
   {const atkr=G.active;if(G.bf.some(q=>q.attacking&&!q.blocked&&q.ctl===atkr))for(const j of G.bf.filter(q=>NM(q)==='Coveted Jewel'&&q.ctl!==atkr)){j.ctl=atkr;j.tapped=false;draw(atkr,3);log(`${who(atkr)} draw${vs(atkr,'s')} three cards and gain${vs(atkr,'s')} control of Coveted Jewel`);}}}
@@ -1890,7 +1901,8 @@ function humanAttack(cands){if(G.over)return Promise.resolve([]);return new Prom
 function humanBlock(atk,cands){if(G.over)return Promise.resolve([]);return new Promise(res=>{G.ui={mode:'block',atk:new Set(atk.map(q=>q.id)),cands:new Set(cands.map(q=>q.id)),pairs:new Map(),pick:null,done:pairs=>{G.ui=null;res(pairs);HOOKS.render();}};HOOKS.render();});}
 
 // ---------- search / library helpers ----------
-async function searchToBattlefield(p,filter,label){const pl=P(p);const found=pl.lib.filter(filter);let pick=null;
+const searchPool=p=>{const pl=P(p);if(G.bf.some(q=>NM(q)==='Aven Mindcensor'&&q.ctl!==p)){log(`Aven Mindcensor: ${who(p)} search${vs(p,'es')} only the top four cards`);return pl.lib.slice(0,4);}return pl.lib;};
+async function searchToBattlefield(p,filter,label){const pl=P(p);const found=searchPool(p).filter(filter);let pick=null;
   if(found.length){if(isHuman(p)){const r=await HOOKS.ui.cards({title:'Search your library',text:`Choose ${label}.`,cards:found,min:0,max:1,zeroLabel:'Find nothing'});pick=r&&r[0];}
     else pick=found.sort((a,b)=>aiLandValue(p,b)-aiLandValue(p,a))[0];}
   if(pick){await putOntoBattlefield(pick,p);log(`${who(p)} searched for ${cn(pick)}`);}else log(`${who(p)} searched and found nothing`);
@@ -2359,7 +2371,7 @@ D({name:'Progenitus',cost:'{W}{W}{U}{U}{B}{B}{R}{R}{G}{G}',type:'Legendary Creat
   toGy:card=>{removeFromZones(card);P(card.owner).lib.push(card);shuffleLib(card.owner);log('Progenitus is shuffled into its owner\'s library');}});
 D({name:'Glimpse of Nature',cost:'{G}',type:'Sorcery',text:'Whenever you cast a creature spell this turn, draw a card.',spell:{effect:async it=>{P(it.controller).glimpse=G.turnNo;}}});
 D({name:'Green Sun\'s Zenith',cost:'{X}{G}',type:'Sorcery',text:'Search your library for a green creature card with mana value X or less, put it onto the battlefield, then shuffle. Shuffle Green Sun\'s Zenith into its owner\'s library.',
-  spell:{effect:async it=>{const p=it.controller;const pl=P(p);const f=pl.lib.filter(c=>DEF(c).types.includes('Creature')&&DEF(c).colors.includes('G')&&DEF(c).mv<=it.x);let pick=null;
+  spell:{effect:async it=>{const p=it.controller;const pl=P(p);const f=searchPool(p).filter(c=>DEF(c).types.includes('Creature')&&DEF(c).colors.includes('G')&&DEF(c).mv<=it.x);let pick=null;
     if(f.length){if(isHuman(p)){const r=await HOOKS.ui.cards({title:'Green Sun\'s Zenith',text:`Choose a green creature with mana value ${it.x} or less.`,cards:f,min:0,max:1,zeroLabel:'Find nothing'});pick=r&&r[0];}else pick=f.sort((a,b)=>DEF(b).mv-DEF(a).mv)[0];}
     if(pick){await putOntoBattlefield(pick,p);log(`${who(p)} put${vs(p,'s')} ${cn(pick)} onto the battlefield`);}
     it.gone=true;pl.lib.push(it.card);shuffleLib(p);}}});
@@ -2367,7 +2379,7 @@ D({name:'Natural Order',cost:'{2}{G}{G}',type:'Sorcery',text:'As an additional c
   castOK:p=>G.bf.some(q=>q.ctl===p&&isCreature(q)&&DEF(q).colors.includes('G')),
   addCost:{human:async p=>{const cr=G.bf.filter(q=>q.ctl===p&&isCreature(q)&&DEF(q).colors.includes('G'));const r=await HOOKS.ui.cards({title:'Natural Order',text:'Sacrifice a green creature.',cards:cr,min:1,max:1,cancel:true});return r?{sac:r[0]}:null;},
     ai:p=>({sac:G.bf.filter(q=>q.ctl===p&&isCreature(q)&&DEF(q).colors.includes('G')).sort((a,b)=>permValue(a)-permValue(b))[0]}),pay:async(p,x)=>{sacrifice(x.sac);}},
-  spell:{effect:async it=>{const p=it.controller;const pl=P(p);const f=pl.lib.filter(c=>DEF(c).types.includes('Creature')&&DEF(c).colors.includes('G'));let pick=null;
+  spell:{effect:async it=>{const p=it.controller;const pl=P(p);const f=searchPool(p).filter(c=>DEF(c).types.includes('Creature')&&DEF(c).colors.includes('G'));let pick=null;
     if(f.length){if(isHuman(p)){const r=await HOOKS.ui.cards({title:'Natural Order',text:'Choose a green creature card.',cards:f,min:0,max:1,zeroLabel:'Find nothing'});pick=r&&r[0];}else pick=f.sort((a,b)=>DEF(b).mv-DEF(a).mv)[0];}
     if(pick){await putOntoBattlefield(pick,p);log(`${who(p)} put${vs(p,'s')} ${cn(pick)} onto the battlefield`);}shuffleLib(p);}}});
 // ---- Cephalid Breakfast ----
@@ -2644,7 +2656,7 @@ function aiTutorPick(p,f){const byName=n=>f.find(c=>c.name===n);const pl=P(p);co
   const pieces=['Show and Tell','Emrakul, the Aeons Torn','Atraxa, Grand Unifier','Doomsday',"Thassa's Oracle",'Reanimate','Entomb','Natural Order','Sneak Attack','Painter\'s Servant','Grindstone','Aluren','Acererak the Archlich','Balustrade Spy','Dread Return','Tendrils of Agony'];
   for(const n of pieces){if(pl.hand.some(c=>c.name===n))continue;const c=byName(n);if(c&&(n!=='Tendrils of Agony'||storm>=2))return c;}
   return f.slice().sort((a,b)=>cardValue(b)-cardValue(a))[0];}
-async function tutorToHand(p,filter,label,src){const pl=P(p);const f=pl.lib.filter(filter);let pick=null;
+async function tutorToHand(p,filter,label,src){const pl=P(p);const f=searchPool(p).filter(filter);let pick=null;
   if(f.length){if(isHuman(p)){const r=await HOOKS.ui.cards({title:src||'Search your library',text:`You may choose ${label}.`,cards:f,min:0,max:1,zeroLabel:'Find nothing'});pick=r&&r[0];}else pick=aiTutorPick(p,f);}
   if(pick){toZone(pick,'hand');log(`${who(p)} reveal${vs(p,'s')} ${cn(pick)} and put${vs(p,'s')} it into ${seatHuman(p)?'your':'their'} hand`);}else log(`${who(p)} find${vs(p,'s')} nothing`);shuffleLib(p);}
 async function destroyLandOffer(t,src,untapped){const c=t.ctl;if(destroy(t)===false)return;log(`${cn(t)} is destroyed by ${src}`);
@@ -4309,6 +4321,340 @@ PRESETS.push({id:'stiflenought',name:'Stiflenought',source:'Severin Schwarzhuber
     const pw=G.bf.filter(x=>x.ctl===p&&isCreature(x)).reduce((s,x)=>s+Math.max(0,power(x)),0);if(!lock&&pw<12)return false;}}catch(e){}
   return _cs.apply(this,arguments);};}
 
+// ===================== Throwback 2013 cards (GP Strasbourg 2013 field) =====================
+const isMerfolk=c=>!!DEF(c).changeling||DEF(c).subs.includes('Merfolk');
+const gyTypes=()=>new Set(G.players.flatMap(pl=>pl.gy).flatMap(c=>DEF(c).types)).size;
+const artOrEnch=x=>isArt(x)||DEF(x).types.includes('Enchantment');
+const oppPick=(p,f)=>(i,legal)=>{const ps=legal.map(r=>({r,d:deref(r)})).filter(x=>x.d&&x.d.q&&(!f||f(x.d.q)));const o=ps.filter(x=>x.d.q.ctl!==p).sort((a,b)=>permValue(b.d.q)-permValue(a.d.q));if(o.length)return[o[0].r];const m=ps.sort((a,b)=>permValue(a.d.q)-permValue(b.d.q));return m.length?[m[0].r]:[];};
+async function chooseColor(p,title,guess){if(isHuman(p))return await HOOKS.ui.choose({title,text:'Choose a color.',options:[['W','White'],['U','Blue'],['B','Black'],['R','Red'],['G','Green']].map(([v,label])=>({label,value:v}))});return guess||'B';}
+const mainColorOf=p=>{const n={};for(const q of G.bf.filter(x=>x.ctl===p&&!isLand(x)))for(const c of DEF(q).colors)n[c]=(n[c]||0)+1;for(const c of [...P(p).gy])for(const k of DEF(c).colors)n[k]=(n[k]||0)+0.5;return Object.keys(n).sort((a,b)=>n[b]-n[a])[0];};
+function bindAll(q,list){q.bindings=(q.bindings||[]);for(const t of list){const c=t.card;leaveBF(t,'exile');if(!c.token)q.bindings.push(c);log(`${cn(t)} is exiled until ${NM(q)} leaves the battlefield`);}}
+function bindAllReturn(q){const bs=q.bindings||[];q.bindings=[];if(bs.length)trig(q.ctl,q,`Return ${bs.map(c=>c.name).join(', ')}`,async()=>{for(const c of bs)if(zoneOf(c)==='exile'){await putOntoBattlefield(c,c.owner);log(`${cn(c)} returns to the battlefield`);}});}
+
+TK({name:'Soldier',type:'Token Creature — Soldier',colors:['W'],pt:[1,1]});
+TK({name:'Angel',type:'Token Creature — Angel',colors:['W'],pt:[4,4],kw:['flying'],text:'Flying'});
+TK({name:'Wolf',type:'Token Creature — Wolf',colors:['G'],pt:[2,2]});
+TK({name:'Wolf (deathtouch)',type:'Token Creature — Wolf',colors:['B'],pt:[1,1],kw:['deathtouch'],text:'Deathtouch'});
+
+// ---------- Death & Taxes ----------
+D({name:'Eiganjo Castle',type:'Legendary Land',text:'{T}: Add {W}.\n{W}, {T}: Prevent the next 2 damage that would be dealt to target legendary creature this turn.',mana:[tapM([['W']])],
+  abilities:[{label:'Prevent the next 2 damage to target legendary creature',cost:{mana:'{W}',tap:1},targets:[{label:'target legendary creature',k:'perm',f:x=>isCreature(x)&&DEF(x).supers.includes('Legendary')}],
+    effect:async it=>{const t=T1(it,0);if(t){t.q.prevent=(t.q.prevent||0)+2;log(`The next 2 damage to ${cn(t.q)} this turn will be prevented`);}},ai:()=>null}]});
+D({name:'Rishadan Port',type:'Land',text:'{T}: Add {C}.\n{1}, {T}: Tap target land.',mana:[tapM([['C']])],
+  abilities:[{label:'Tap target land',cost:{mana:'{1}',tap:1},targets:[{label:'target land',k:'perm',f:x=>isLand(x)}],effect:async it=>{const t=T1(it,0);if(t){t.q.tapped=true;log(`${cn(t.q)} is tapped`);}},
+    ai:(p,q)=>{if(G.active===p||G.step!=='upkeep')return null;const ls=G.bf.filter(x=>x.ctl!==p&&isLand(x)&&!x.tapped);if(ls.length>3)return null;const t=ls.sort((a,b)=>manaAbs(b).reduce((s,m)=>s+m.opts.length,0)-manaAbs(a).reduce((s,m)=>s+m.opts.length,0))[0];return t?{targets:[[{k:'perm',id:t.id}]]}:null;}}]});
+D({name:'Aven Mindcensor',cost:'{2}{W}',type:'Creature — Bird Wizard',pt:[2,1],kw:['flash','flying'],text:'Flash\nFlying\nIf an opponent would search a library, that player searches the top four cards of that library instead.'});
+D({name:'Fiend Hunter',cost:'{1}{W}{W}',type:'Creature — Human Cleric',pt:[1,3],text:'When Fiend Hunter enters, you may exile another target creature.\nWhen Fiend Hunter leaves the battlefield, return the exiled card to the battlefield under its owner\'s control.',
+  etb:q=>trig(q.ctl,q,'Exile another target creature',async it=>{const t=T1(it,0);if(!t)return;if(onBF(q))exileUntilLeaves(q,t.q);else{leaveBF(t.q,'exile');log(`${cn(t.q)} is exiled for good (Fiend Hunter already left)`);}},
+    {tspecs:[{label:'another target creature',k:'perm',min:0,max:1,f:x=>isCreature(x)&&x!==q}],ai:oneTarget(q.ctl)}),ltb:q=>bindReturn(q)});
+D({name:'Mangara of Corondor',cost:'{1}{W}{W}',type:'Legendary Creature — Human Wizard',pt:[1,1],text:'{T}: Exile Mangara of Corondor and target permanent.',
+  abilities:[{label:'Exile Mangara and target permanent',cost:{tap:1},targets:[{label:'target permanent',k:'perm',f:()=>true}],effect:async it=>{const s=it.source;if(onBF(s)){leaveBF(s,'exile');log(`${cn(s)} is exiled`);}const t=T1(it,0);if(t){leaveBF(t.q,'exile');log(`${cn(t.q)} is exiled`);}},
+    ai:(p,q)=>{const t=G.bf.filter(x=>x.ctl!==p&&canTarget(x,{kind:'ability',controller:p,source:q})&&permValue(x)>=4).sort((a,b)=>permValue(b)-permValue(a))[0];return t?{targets:[[{k:'perm',id:t.id}]]}:null;}}]});
+D({name:'Mirran Crusader',cost:'{1}{W}{W}',type:'Creature — Human Knight',pt:[2,2],kw:['double strike'],proFrom:['B','G'],text:'Double strike\nProtection from black and from green'});
+D({name:'Mother of Runes',cost:'{W}',type:'Creature — Human Cleric',pt:[1,1],text:'{T}: Target creature you control gains protection from the color of your choice until end of turn.',
+  abilities:[{label:'Target creature you control gains protection from a color',cost:{tap:1},targets:[{label:'target creature you control',k:'perm',f:(x,it)=>isCreature(x)&&it&&x.ctl===it.controller}],
+    effect:async it=>{const t=T1(it,0);if(!t)return;const p=it.controller;const top=G.stack.filter(x=>x.controller!==p).pop();const guess=(top&&srcColors(top)[0])||mainColorOf(opp(p))||'B';
+      const c=await chooseColor(p,'Mother of Runes',guess);t.q.eot.pro=[...[].concat(t.q.eot.pro||[]),c];log(`${cn(t.q)} gains protection from ${({W:'white',U:'blue',B:'black',R:'red',G:'green'})[c]}`);},
+    ai:(p,q)=>{const x=G.stack.filter(s=>s.controller!==p).pop();if(!x)return null;const refs=(x.targets||[]).flat().filter(r=>r.k==='perm').map(r=>byId(r.id)).filter(t=>t&&t.ctl===p&&isCreature(t));if(!refs.length||!srcColors(x).length)return null;const t=refs.sort((a,b)=>permValue(b)-permValue(a))[0];return{targets:[[{k:'perm',id:t.id}]]};}}]});
+D({name:'Phyrexian Revoker',cost:'{2}',type:'Artifact Creature — Phyrexian Horror',pt:[2,1],text:'As Phyrexian Revoker enters, choose a nonland card name.\nActivated abilities of sources with the chosen name can\'t be activated.',
+  asEnters:async q=>{const names=Object.keys(DB).filter(n=>!DB[n].noImport&&!DB[n].types.includes('Land')&&(DB[n].abilities||DB[n].cycling||DB[n].ninjutsu)).sort();
+    if(isHuman(q.ctl))q.named=await HOOKS.ui.choose({title:'Phyrexian Revoker',text:'Choose a nonland card name.',options:names.map(n=>({label:n,value:n}))});
+    else{const foe=opp(q.ctl);const pri=['Jace, the Mind Sculptor','Sneak Attack','Elspeth, Knight-Errant','Liliana of the Veil','Sensei\'s Divining Top','Umezawa\'s Jitte','Batterskull','Deathrite Shaman','Mother of Runes','Scavenging Ooze','Jace Beleren','Garruk Relentless','Mangara of Corondor','Lion\'s Eye Diamond','Aether Vial'];
+      const seen=new Set([...P(foe).deckCards,...G.bf.filter(x=>x.ctl===foe).map(NM)]);q.named=pri.find(n=>seen.has(n))||names.find(n=>seen.has(n))||'Jace, the Mind Sculptor';}
+    log(`${cn(q)} names ${q.named}`);}});
+D({name:'Umezawa\'s Jitte',cost:'{2}',type:'Legendary Artifact — Equipment',text:'Whenever equipped creature deals combat damage, put two charge counters on Umezawa\'s Jitte.\nRemove a charge counter from Umezawa\'s Jitte: Choose one —\n• Equipped creature gets +2/+2 until end of turn.\n• Target creature gets -1/-1 until end of turn.\n• You gain 2 life.\nEquip {2}',
+  onEquippedDamage:(e,s)=>trig(e.ctl,e,'Put two charge counters on Umezawa\'s Jitte',async()=>{if(onBF(e)){e.counters.charge=(e.counters.charge||0)+2;log(`${cn(e)} gets two charge counters (${e.counters.charge})`);}}),
+  abilities:[equipAb('{2}'),
+    {label:'Remove a charge counter: equipped creature gets +2/+2',cost:{},ok:q=>(q.counters.charge||0)>0&&!!byId(q.attachedTo),preCost:async(p,q)=>{q.counters.charge--;return q;},
+      effect:async it=>{const c=byId(it.source.attachedTo);if(c){c.eot.p+=2;c.eot.t+=2;log(`${cn(c)} gets +2/+2 until end of turn`);}},
+      ai:(p,q)=>{const c=byId(q.attachedTo);if(!c)return null;const b=(c.blockedBy||[]).map(byId).filter(Boolean);if(G.step==='blockers'&&(c.blocking||b.length))return{};return null;}},
+    {label:'Remove a charge counter: target creature gets -1/-1',cost:{},ok:q=>(q.counters.charge||0)>0,preCost:async(p,q)=>{q.counters.charge--;return q;},targets:[{label:'target creature',k:'perm',f:x=>isCreature(x)}],
+      effect:async it=>{const t=T1(it,0);if(t){t.q.eot.p--;t.q.eot.t--;log(`${cn(t.q)} gets -1/-1 until end of turn`);}},
+      ai:(p,q)=>{const t=G.bf.filter(x=>x.ctl!==p&&isCreature(x)&&tough(x)-x.dmg<=1&&canTarget(x,{kind:'ability',controller:p,source:q})).sort((a,b)=>permValue(b)-permValue(a))[0];return t?{targets:[[{k:'perm',id:t.id}]]}:null;}},
+    {label:'Remove a charge counter: you gain 2 life',cost:{},ok:q=>(q.counters.charge||0)>0,preCost:async(p,q)=>{q.counters.charge--;return q;},effect:async it=>gainLife(it.controller,2),ai:p=>P(p).life<=4?{}:null}]});
+D({name:'Cataclysm',cost:'{2}{W}{W}',type:'Sorcery',text:'Each player chooses from among the permanents they control an artifact, a creature, an enchantment, and a land, then sacrifices all other permanents they control.',
+  spell:{effect:async it=>{for(const i of [G.active,1-G.active]){const mine=G.bf.filter(q=>q.ctl===i);const keep=new Set();
+      for(const [ty,f] of [['artifact',isArt],['creature',isCreature],['enchantment',x=>DEF(x).types.includes('Enchantment')],['land',isLand]]){const el=mine.filter(f);if(!el.length)continue;let k;
+        if(isHuman(i)){const r=await HOOKS.ui.cards({title:'Cataclysm',text:`Choose ${ty==='artifact'||ty==='enchantment'?'an':'a'} ${ty} to keep.`,cards:el,min:1,max:1});k=r[0];}else k=el.slice().sort((a,b)=>permValue(b)-permValue(a))[0];keep.add(k);}
+      const gone=mine.filter(q=>!keep.has(q));for(const q of gone)sacrifice(q);log(`${who(i)} sacrifice${vs(i,'s')} ${gone.length} permanent${gone.length===1?'':'s'}`);}}},
+  aiCast:p=>{const v=i=>G.bf.filter(q=>q.ctl===i).length;return v(opp(p))>=v(p)+3?{mode:'normal'}:null;}});
+D({name:'Ethersworn Canonist',cost:'{1}{W}',type:'Artifact Creature — Human Cleric',pt:[2,2],text:'Each player who has cast a nonartifact spell this turn can\'t cast additional nonartifact spells.'});
+D({name:'Gut Shot',cost:'{R/P}',type:'Instant',phy:{c:'R',n:1},text:'({R/P} can be paid with either {R} or 2 life.)\nGut Shot deals 1 damage to any target.',
+  spell:{targets:()=>[{label:'any target',k:'any'}],effect:async it=>{const t=T1(it,0);if(t)damage(t,1,{ctl:it.controller,colors:['R'],isSpell:true,name:'Gut Shot'});}}});
+D({name:'Leonin Relic-Warder',cost:'{W}{W}',type:'Creature — Cat Cleric',pt:[2,2],text:'When Leonin Relic-Warder enters, you may exile target artifact or enchantment.\nWhen Leonin Relic-Warder leaves the battlefield, return the exiled card to the battlefield under its owner\'s control.',
+  etb:q=>trig(q.ctl,q,'Exile target artifact or enchantment',async it=>{const t=T1(it,0);if(!t)return;if(onBF(q))exileUntilLeaves(q,t.q);else leaveBF(t.q,'exile');},{tspecs:[{label:'target artifact or enchantment',k:'perm',min:0,max:1,f:x=>artOrEnch(x)&&x!==q}],ai:oneTarget(q.ctl)}),ltb:q=>bindReturn(q)});
+D({name:'Oblivion Ring',cost:'{2}{W}',type:'Enchantment',text:'When Oblivion Ring enters, exile another target nonland permanent.\nWhen Oblivion Ring leaves the battlefield, return the exiled card to the battlefield under its owner\'s control.',
+  etb:q=>trig(q.ctl,q,'Exile another target nonland permanent',async it=>{const t=T1(it,0);if(!t)return;if(onBF(q))exileUntilLeaves(q,t.q);else leaveBF(t.q,'exile');},{tspecs:[{label:'another target nonland permanent',k:'perm',f:x=>!isLand(x)&&x!==q}],ai:oppPick(q.ctl)}),ltb:q=>bindReturn(q),
+  aiCast:p=>G.bf.some(x=>x.ctl!==p&&!isLand(x)&&permValue(x)>=2.5)?{mode:'normal'}:null});
+D({name:'Relic of Progenitus',cost:'{1}',type:'Artifact',text:'{T}: Target player exiles a card from their graveyard.\n{1}, Exile Relic of Progenitus: Exile all graveyards. Draw a card.',
+  abilities:[{label:'Target player exiles a card from their graveyard',cost:{tap:1},targets:[{label:'target player',k:'player'}],effect:async it=>{const t=T1(it,0);if(!t)return;const g=P(t.i).gy;if(!g.length)return;let c;
+      if(isHuman(t.i)){const r=await HOOKS.ui.cards({title:'Relic of Progenitus',text:'Exile a card from your graveyard.',cards:g.slice(),min:1,max:1});c=r[0];}else c=g.slice().sort((a,b)=>cardValue(a)-cardValue(b))[0];toZone(c,'exile');log(`${who(t.i)} exile${vs(t.i,'s')} ${cn(c)} from the graveyard`);},
+    ai:(p,q)=>G.active!==p&&G.step==='end'&&P(opp(p)).gy.length?{targets:[[{k:'player',i:opp(p)}]]}:null},
+   {label:'Exile all graveyards and draw a card',cost:{mana:'{1}'},preCost:async(p,q)=>{leaveBF(q,'exile');log(`${cn(q)} is exiled`);return q;},effect:async it=>{let n=0;for(const pl of G.players)for(const c of pl.gy.slice()){toZone(c,'exile');n++;}log(`All graveyards are exiled (${n} cards)`);draw(it.controller,1);},
+    ai:p=>{const g=P(opp(p)).gy;const key=['Life from the Loam','Past in Flames','Griselbrand','Emrakul, the Aeons Torn','Ancestral Vision','Cabal Therapy','Lion\'s Eye Diamond'];const top=G.stack[G.stack.length-1];return(g.length>=6||g.some(c=>key.includes(c.name)&&G.active!==p)||(top&&top.controller!==p&&/Past in Flames|Tarmogoyf/.test(NM(top.card||top.source||{}))))?{}:null;}}]});
+D({name:'Sunlance',cost:'{W}',type:'Sorcery',text:'Sunlance deals 3 damage to target nonwhite creature.',
+  spell:{targets:()=>[{label:'target nonwhite creature',k:'perm',f:x=>isCreature(x)&&!DEF(x).colors.includes('W')}],effect:async it=>{const t=T1(it,0);if(t)damage(t,3,{ctl:it.controller,colors:['W'],isSpell:true,name:'Sunlance'});}}});
+D({name:'Wilt-Leaf Liege',cost:'{1}{G/W}{G/W}{G/W}',type:'Creature — Elf Knight',pt:[4,4],text:'Other green creatures you control get +1/+1.\nOther white creatures you control get +1/+1.\nIf a spell or ability an opponent controls causes you to discard Wilt-Leaf Liege, put it onto the battlefield instead of putting it into your graveyard.',
+  anthem:(l,q)=>{if(q.ctl!==l.ctl||!isCreature(l))return null;const n=['G','W'].filter(c=>DEF(q).colors.includes(c)).length;return n?[n,n]:null;}});
+
+// ---------- Canadian Threshold ----------
+D({name:'Nimble Mongoose',cost:'{G}',type:'Creature — Mongoose',pt:[1,1],kw:['shroud'],ptFn:q=>P(q.ctl).gy.length>=7?[3,3]:[1,1],text:'Shroud\nThreshold — Nimble Mongoose gets +2/+2 as long as seven or more cards are in your graveyard.'});
+D({name:'Tarmogoyf',cost:'{1}{G}',type:'Creature — Lhurgoyf',pt:[0,1],ptFn:()=>{const n=gyTypes();return[n,n+1];},text:'Tarmogoyf\'s power is equal to the number of card types among cards in all graveyards and its toughness is equal to that number plus 1.'});
+D({name:'Forked Bolt',cost:'{R}',type:'Sorcery',text:'Forked Bolt deals 2 damage divided as you choose among one or two targets.',
+  spell:{targets:()=>[{label:'any target',k:'any'},{label:'a second target (optional — 1 damage each)',k:'any',min:0,max:1}],
+    effect:async it=>{const a=T1(it,0),b=T1(it,1);const src={ctl:it.controller,colors:['R'],isSpell:true,name:'Forked Bolt'};const same=a&&b&&(a.k==='player'?b.k==='player'&&a.i===b.i:b.q===a.q);
+      if(a&&b&&!same){damage(a,1,src);damage(b,1,src);}else if(a||b)damage(a||b,2,src);}}});
+D({name:'Krosan Grip',cost:'{2}{G}',type:'Instant',splitSecond:1,text:'Split second (As long as this spell is on the stack, players can\'t cast spells or activate abilities that aren\'t mana abilities.)\nDestroy target artifact or enchantment.',
+  spell:{targets:()=>[{label:'target artifact or enchantment',k:'perm',f:artOrEnch}],effect:async it=>{const t=T1(it,0);if(t&&destroy(t.q)!==false)log(`${cn(t.q)} is destroyed`);}},
+  aiCast:p=>G.bf.some(x=>x.ctl!==p&&artOrEnch(x)&&permValue(x)>=2.5)?{mode:'normal'}:null});
+D({name:'Submerge',cost:'{4}{U}',type:'Instant',freeIf:p=>G.bf.some(q=>q.ctl!==p&&isLand(q)&&hasSub(q,'Forest'))&&G.bf.some(q=>q.ctl===p&&isLand(q)&&hasSub(q,'Island')),freeLabel:'Cast it for free (they control a Forest, you control an Island)',
+  text:'If an opponent controls a Forest and you control an Island, you may cast this spell without paying its mana cost.\nPut target creature on top of its owner\'s library.',
+  spell:{targets:()=>[{label:'target creature',k:'perm',f:isCreature}],effect:async it=>{const t=T1(it,0);if(!t)return;const c=t.q.card;leaveBF(t.q,'exile');if(!c.token){removeFromZones(c);P(c.owner).lib.unshift(c);}log(`${cn(t.q)} is put on top of its owner's library`);}}});
+D({name:'Sulfur Elemental',cost:'{2}{R}',type:'Creature — Elemental',pt:[3,2],kw:['flash'],splitSecond:1,text:'Flash\nSplit second\nWhite creatures get +1/-1.',
+  anthem:(l,q)=>DEF(q).colors.includes('W')?[1,-1]:null});
+D({name:'Vendilion Clique',cost:'{1}{U}{U}',type:'Legendary Creature — Faerie Wizard',pt:[3,1],kw:['flash','flying'],text:'Flash\nFlying\nWhen Vendilion Clique enters, look at target player\'s hand. You may choose a nonland card from it. If you do, that player reveals the chosen card, puts it on the bottom of their library, then draws a card.',
+  etb:q=>trig(q.ctl,q,'Look at target player\'s hand; you may bottom a nonland card',async it=>{const t=T1(it,0);if(!t)return;const p=q.ctl;const h=P(t.i).hand;const nl=h.filter(c=>!isLand(c));let c=null;
+    if(isHuman(p)){const r=await HOOKS.ui.cards({title:'Vendilion Clique',text:`${t.i===p?'Your':'Their'} hand. You may choose a nonland card.`,cards:h.slice(),min:0,max:1,zeroLabel:'Choose nothing',f:x=>!isLand(x)});c=r&&r[0];if(c&&isLand(c))c=null;}
+    else if(t.i!==p)c=nl.slice().sort((a,b)=>cardValue(b)-cardValue(a))[0];else c=nl.slice().sort((a,b)=>cardValue(a)-cardValue(b))[0];
+    if(c){removeFromZones(c);P(t.i).lib.push(c);log(`${who(t.i)} reveal${vs(t.i,'s')} ${cn(c)}, put${vs(t.i,'s')} it on the bottom and draw${vs(t.i,'s')} a card`);draw(t.i,1);}},
+    {tspecs:[{label:'target player',k:'player'}],ai:(i,legal)=>[legal.find(r=>r.i!==q.ctl)||legal[0]]})});
+D({name:'Zuran Orb',cost:'{0}',type:'Artifact',text:'Sacrifice a land: You gain 2 life.',
+  abilities:[{label:'Sacrifice a land: you gain 2 life',cost:{},ok:q=>G.bf.some(x=>x.ctl===q.ctl&&isLand(x)),preCost:async(p,q,plan)=>{const ls=G.bf.filter(x=>x.ctl===p&&isLand(x));let s;
+      if(isHuman(p)&&!plan){const r=await HOOKS.ui.cards({title:'Zuran Orb',text:'Sacrifice a land.',cards:ls,min:1,max:1,cancel:true});s=r&&r[0];}else s=ls.sort((a,b)=>(a.tapped?0:1)-(b.tapped?0:1)||permValue(a)-permValue(b))[0];if(!s)return null;sacrifice(s);return q;},
+    effect:async it=>gainLife(it.controller,2),ai:p=>P(p).life<=2?{}:null}]});
+
+// ---------- Merfolk ----------
+D({name:'Mutavault',type:'Land',text:'{T}: Add {C}.\n{1}: Until end of turn, Mutavault becomes a 2/2 creature with all creature types. It\'s still a land.',mana:[tapM([['C']])],
+  abilities:[{label:'Becomes a 2/2 creature with all creature types until end of turn',cost:{mana:'{1}'},ok:q=>!q.animate,effect:async it=>{const q=it.source;if(!onBF(q))return;q.animate={pt:[2,2],colors:[],changeling:1};log('Mutavault becomes a 2/2 creature');G.delayed.push({at:'end',fire:()=>{q.animate=null;}});},
+    ai:(p,q)=>G.active===p&&G.step==='main1'&&!q.tapped&&q.sts&&G.bf.filter(x=>x.ctl===p&&isLand(x)&&!x.tapped).length>=3?{}:null}]});
+D({name:'Coralhelm Commander',cost:'{U}{U}',type:'Creature — Merfolk Wizard',pt:[2,2],
+  ptFn:q=>{const l=q.counters.level||0;return l>=4?[4,4]:l>=2?[3,3]:[2,2];},kwIf:(q,k)=>k==='flying'&&(q.counters.level||0)>=2,
+  anthem:(l,q)=>(l.counters.level||0)>=4&&q.ctl===l.ctl&&isCreature(l)&&hasSub(q,'Merfolk')?[1,1]:null,
+  text:'Level up {1} ({1}: Put a level counter on this. Level up only as a sorcery.)\nLEVEL 2-3: 3/3, Flying\nLEVEL 4+: 4/4, Flying. Other Merfolk creatures you control get +1/+1.',
+  abilities:[{label:'Level up',cost:{mana:'{1}'},sorcery:1,effect:async it=>{const q=it.source;if(!onBF(q))return;q.counters.level=(q.counters.level||0)+1;log(`${cn(q)} is now level ${q.counters.level}`);},
+    ai:(p,q)=>G.step==='main2'&&(q.counters.level||0)<4&&G.bf.filter(x=>x.ctl===p&&isLand(x)&&!x.tapped).length>=1?{}:null}]});
+D({name:'Cursecatcher',cost:'{U}',type:'Creature — Merfolk Wizard',pt:[1,1],text:'Sacrifice Cursecatcher: Counter target instant or sorcery spell unless its controller pays {1}.',
+  abilities:[{label:'Sacrifice: counter target instant or sorcery unless they pay {1}',cost:{sac:1},targets:[{label:'target instant or sorcery spell',k:'spell',f:x=>SD(x).types.includes('Instant')||SD(x).types.includes('Sorcery')}],
+    effect:async it=>{const t=T1(it,0);if(t)await payUnless(t.x,1,'Cursecatcher');},
+    ai:(p,q)=>{const x=G.stack.filter(s=>s.kind==='spell'&&s.controller!==p&&(SD(s).types.includes('Instant')||SD(s).types.includes('Sorcery'))).pop();if(!x)return null;if(solve(x.controller,parseCost('{1}'),{kind:'tax'}))return null;if(cardValue(x.card)<3)return null;return{targets:[[{k:'stack',id:x.id}]]};}}]});
+D({name:'Lord of Atlantis',cost:'{U}{U}',type:'Creature — Merfolk',pt:[2,2],text:'Other Merfolk get +1/+1 and have islandwalk.',anthem:(l,q)=>isCreature(l)&&hasSub(q,'Merfolk')?[1,1]:null});
+D({name:'Master of the Pearl Trident',cost:'{U}{U}',type:'Creature — Merfolk',pt:[2,2],text:'Other Merfolk creatures you control get +1/+1 and have islandwalk.',lord:'Merfolk'});
+D({name:'Merrow Reejerey',cost:'{2}{U}',type:'Creature — Merfolk Soldier',pt:[2,2],lord:'Merfolk',text:'Other Merfolk creatures you control get +1/+1.\nWhenever you cast a Merfolk spell, you may tap or untap target permanent.',
+  onAnyCast:(q,it)=>{if(it.controller!==q.ctl||it.kind!=='spell'||!isMerfolk(it.card))return;trig(q.ctl,q,'Tap or untap target permanent',async x=>{const t=T1(x,0);if(!t)return;let tap=!t.q.tapped;
+      if(isHuman(q.ctl))tap=await HOOKS.ui.choose({title:'Merrow Reejerey',text:`Tap or untap ${NM(t.q)}?`,card:t.q,options:[{label:'Tap it',value:true},{label:'Untap it',value:false}]});t.q.tapped=tap;log(`${cn(t.q)} is ${tap?'tapped':'untapped'}`);},
+    {tspecs:[{label:'target permanent (you may tap or untap it)',k:'perm',min:0,max:1}],ai:(i,legal)=>{const ps=legal.map(r=>({r,q:deref(r)&&deref(r).q})).filter(x=>x.q);const own=ps.find(x=>x.q.ctl===q.ctl&&isLand(x.q)&&x.q.tapped);if(own)return[own.r];const foe=ps.filter(x=>x.q.ctl!==q.ctl&&!x.q.tapped&&(isLand(x.q)||isCreature(x.q))).sort((a,b)=>permValue(b.q)-permValue(a.q))[0];return foe?[foe.r]:[];}});}});
+D({name:'Phantasmal Image',cost:'{1}{U}',type:'Creature — Illusion',pt:[0,0],text:'You may have Phantasmal Image enter as a copy of any creature on the battlefield, except it\'s an Illusion in addition to its other types and it has "When this creature becomes the target of a spell or ability, sacrifice it."',
+  asEnters:async q=>{const p=q.ctl;const el=G.bf.filter(x=>x!==q&&isCreature(x)&&!(x.card&&x.card.token)&&DB[NM(x)]);if(!el.length)return;let t=null;
+    if(isHuman(p)){const r=await HOOKS.ui.cards({title:'Phantasmal Image',text:'You may have it enter as a copy of a creature.',cards:el.map(x=>x.card),min:0,max:1,zeroLabel:'No copy (it dies as a 0/0)'});t=r&&r[0]&&el.find(x=>x.card===r[0]);}
+    else t=el.slice().sort((a,b)=>permValue(b)-permValue(a))[0];
+    if(t){q.copyOf=NM(t);q.copySrc='Phantasmal Image';q.addSub=['Illusion'];q.imageSac=true;log(`Phantasmal Image enters as a copy of ${NM(t)}`);}}});
+D({name:'Silvergill Adept',cost:'{1}{U}',type:'Creature — Merfolk Wizard',pt:[2,1],costRed:p=>{const h=P(p).hand;return h.filter(isMerfolk).length-(h.some(c=>c.name==='Silvergill Adept')?1:0)>=1?0:-3;},
+  text:'As an additional cost to cast this spell, reveal a Merfolk card from your hand or pay {3}.\nWhen Silvergill Adept enters, draw a card.',etb:q=>trig(q.ctl,q,'Draw a card',async()=>draw(q.ctl,1))});
+D({name:'Divert',cost:'{U}',type:'Instant',text:'Change the target of target spell with a single target unless that spell\'s controller pays {2}.',
+  spell:{targets:()=>[{label:'target spell with a single target',k:'spell',f:x=>(x.targets||[]).flat().length===1&&x.tspecs&&x.tspecs.length===1}],
+    effect:async it=>{const t=T1(it,0);if(!t)return;const x=t.x;const c=x.controller;const cost=parseCost('{2}');const sol=solve(c,cost,{kind:'tax'});let pay=false;
+      if(sol){if(isHuman(c))pay=await HOOKS.ui.choose({title:'Divert',text:`Pay {2}, or the target of ${NM(x.card)} is changed.`,card:x.card,options:[{label:'Pay {2}',value:true},{label:'Don\'t pay',value:false}]});else pay=true;}
+      if(pay){payMana(c,sol,cost,{kind:'tax'});log(`${who(c)} paid {2} for Divert`);return;}
+      const spec=x.tspecs[0];const old=x.targets.flat()[0];const legal=legalTargets(spec,x).filter(r=>!sameRef(r,old));if(!legal.length){log('Divert: there is no other legal target');return;}
+      const p=it.controller;let pick;if(isHuman(p)){const opts=legal.map(r=>({label:refLabel(r),value:r}));pick=await HOOKS.ui.choose({title:'Divert',text:'Choose the new target.',options:opts});}
+      else pick=legal.slice().sort((a,b)=>{const s=r=>{const d=deref(r);if(!d)return 0;if(d.k==='player')return d.i===c?2:-2;if(d.k==='perm')return d.q.ctl===c?2+permValue(d.q):-permValue(d.q);return 0;};return s(b)-s(a);})[0];
+      x.targets=[[pick]];log(`Divert changes the target of ${cn(x.card)} to ${refLabel(pick)}`);}}});
+
+// ---------- Maverick ----------
+D({name:'Grove of the Burnwillows',type:'Land',text:'{T}: Add {C}.\n{T}: Add {R} or {G}. Each opponent gains 1 life.',mana:[tapM([['C']]),tapM([['R'],['G']],{after:q=>gainLife(opp(q.ctl),1)})]});
+D({name:'Qasali Pridemage',cost:'{G}{W}',type:'Creature — Cat Wizard',pt:[2,2],exalted:1,text:'Exalted (Whenever a creature you control attacks alone, that creature gets +1/+1 until end of turn.)\n{1}, Sacrifice Qasali Pridemage: Destroy target artifact or enchantment.',
+  abilities:[{label:'Sacrifice: destroy target artifact or enchantment',cost:{mana:'{1}',sac:1},targets:[{label:'target artifact or enchantment',k:'perm',f:artOrEnch}],effect:async it=>{const t=T1(it,0);if(t&&destroy(t.q)!==false)log(`${cn(t.q)} is destroyed`);},
+    ai:(p,q)=>{const t=G.bf.filter(x=>x.ctl!==p&&artOrEnch(x)&&permValue(x)>=3).sort((a,b)=>permValue(b)-permValue(a))[0];return t?{targets:[[{k:'perm',id:t.id}]]}:null;}}]});
+D({name:'Scavenging Ooze',cost:'{1}{G}',type:'Creature — Ooze',pt:[2,2],text:'{G}: Exile target card from a graveyard. If it was a creature card, put a +1/+1 counter on Scavenging Ooze and you gain 1 life.',
+  abilities:[{label:'Exile target card from a graveyard',cost:{mana:'{G}'},targets:[{label:'target card in a graveyard',k:'gycard'}],
+    effect:async it=>{const t=T1(it,0);if(!t)return;const c=t.c;const cr=DEF(c).types.includes('Creature');toZone(c,'exile');log(`${cn(c)} is exiled from the graveyard`);const q=it.source;if(cr&&onBF(q)){q.counters.p1p1=(q.counters.p1p1||0)+1;gainLife(it.controller,1);}},
+    ai:(p,q)=>{const g=P(opp(p)).gy;const all=[...g,...P(p).gy.filter(c=>DEF(c).types.includes('Creature'))];if(!all.length)return null;const spare=G.bf.filter(x=>x.ctl===p&&isLand(x)&&!x.tapped).length;
+      const hot=g.find(c=>['Life from the Loam','Past in Flames','Griselbrand','Ancestral Vision','Lion\'s Eye Diamond','Emrakul, the Aeons Torn'].includes(c.name));
+      const pick=hot||(G.step==='end'&&G.active!==p&&spare>=1?(g.find(c=>DEF(c).types.includes('Creature'))||all.find(c=>DEF(c).types.includes('Creature'))||(gyTypes()>=4?g[0]:null)):null);return pick?{targets:[[{k:'card',id:pick.id}]]}:null;}}]});
+D({name:'Punishing Fire',cost:'{1}{R}',type:'Instant',text:'Punishing Fire deals 2 damage to any target.\nWhenever an opponent gains life, you may pay {R}. If you do, return Punishing Fire from your graveyard to your hand.',
+  spell:{targets:()=>[{label:'any target',k:'any'}],effect:async it=>{const t=T1(it,0);if(t)damage(t,2,{ctl:it.controller,colors:['R'],isSpell:true,name:'Punishing Fire'});}}});
+{const prevLG=HOOKS.lifeGained;HOOKS.lifeGained=(p,n)=>{if(prevLG)prevLG(p,n);const o=opp(p);for(const c of P(o).gy.filter(c=>c.name==='Punishing Fire'))
+  trig(o,c,'Pay {R}: return Punishing Fire to your hand',async()=>{if(!P(o).gy.includes(c))return;const cost=parseCost('{R}');const s=solve(o,cost,{kind:'ability'});if(!s)return;let go=true;
+    if(isHuman(o))go=await HOOKS.ui.choose({title:'Punishing Fire',text:'Pay {R} to return Punishing Fire to your hand?',card:c,options:[{label:'Pay {R}',value:true},{label:'Don\'t',value:false}]});
+    if(go){payMana(o,s,cost,{kind:'ability'});toZone(c,'hand');log(`${who(o)} pay${vs(o,'s')} {R} and return${vs(o,'s')} ${cn(c)} to ${seatHuman(o)?'your':'their'} hand`);}});};}
+D({name:'Elspeth, Knight-Errant',cost:'{2}{W}{W}',type:'Legendary Planeswalker — Elspeth',loyalty:4,text:'+1: Create a 1/1 white Soldier creature token.\n+1: Target creature gets +3/+3 and gains flying until end of turn.\n−8: You get an emblem with "Artifacts, creatures, enchantments, and lands you control have indestructible."',
+  abilities:[{label:'Create a 1/1 Soldier',loyalty:1,effect:async it=>makeToken(it.controller,'Soldier',1),ai:(p,q)=>({})},
+    {label:'Target creature gets +3/+3 and flying until end of turn',loyalty:1,targets:[{label:'target creature',k:'perm',f:isCreature}],effect:async it=>{const t=T1(it,0);if(!t)return;t.q.eot.p+=3;t.q.eot.t+=3;t.q.eot.kw=[...(t.q.eot.kw||[]),'flying'];log(`${cn(t.q)} gets +3/+3 and flying until end of turn`);},
+      ai:(p,q)=>{if(G.active!==p||G.step!=='main1')return null;const c=G.bf.filter(x=>x.ctl===p&&canAttack(x)).sort((a,b)=>power(b)-power(a))[0];return c?{targets:[[{k:'perm',id:c.id}]]}:null;}},
+    {label:'Emblem: your artifacts, creatures, enchantments and lands have indestructible',loyalty:-8,effect:async it=>{const pl=P(it.controller);pl.emblems=[...(pl.emblems||[]),'elspeth'];log(`${who(it.controller)} get${vs(it.controller,'s')} Elspeth's emblem`);},ai:()=>({})}]});
+D({name:'Engineered Plague',cost:'{2}{B}',type:'Enchantment',text:'As Engineered Plague enters, choose a creature type.\nAll creatures of the chosen type get -1/-1.',
+  asEnters:async q=>{const foe=opp(q.ctl);if(isHuman(q.ctl)){const seen=[...new Set([...G.bf.filter(isCreature),...P(foe).gy].flatMap(x=>DEF(x).subs))].sort();const base=['Elf','Merfolk','Goblin','Human','Soldier','Zombie','Faerie','Wizard','Germ','Spirit','Insect','Bird'];
+      q.named=await HOOKS.ui.choose({title:'Engineered Plague',text:'Choose a creature type.',options:[...new Set([...seen,...base])].map(n=>({label:n,value:n}))});}
+    else q.named=cavernType(foe)||'Elf';log(`${cn(q)} names ${q.named}`);}});
+D({name:'Enlightened Tutor',cost:'{W}',type:'Instant',text:'Search your library for an artifact or enchantment card, reveal it, then shuffle and put that card on top.',
+  spell:{effect:async it=>{const p=it.controller;const f=searchPool(p).filter(c=>DEF(c).types.includes('Artifact')||DEF(c).types.includes('Enchantment'));let pick=null;
+    if(f.length){if(isHuman(p)){const r=await HOOKS.ui.cards({title:'Enlightened Tutor',text:'Choose an artifact or enchantment card.',cards:f,min:0,max:1,zeroLabel:'Find nothing'});pick=r&&r[0];}else pick=aiTutorPick(p,f);}
+    shuffleLib(p);if(pick){removeFromZones(pick);P(p).lib.unshift(pick);log(`${who(p)} reveal${vs(p,'s')} ${cn(pick)} and put${vs(p,'s')} it on top`);}}}});
+D({name:'Garruk Relentless',cost:'{3}{G}',type:'Legendary Planeswalker — Garruk',loyalty:3,text:'When Garruk Relentless has two or fewer loyalty counters on him, transform him.\n0: Garruk Relentless deals 3 damage to target creature. That creature deals damage equal to its power to him.\n0: Create a 2/2 green Wolf creature token.',
+  abilities:[{label:'Fight: 3 damage to target creature, it hits Garruk back',loyalty:0,targets:[{label:'target creature',k:'perm',f:isCreature}],effect:async it=>{const t=T1(it,0);const g=it.source;if(!t)return;const pw=power(t.q);damage(t,3,{ctl:it.controller,colors:['G'],name:'Garruk Relentless'});
+      if(onBF(g)&&pw>0){g.counters.loyalty=(g.counters.loyalty||0)-pw;log(`${NM(t.q)} deals ${pw} damage to ${cn(g)}`);}
+      if(onBF(g)&&(g.counters.loyalty||0)>0&&(g.counters.loyalty||0)<=2&&!g.faceName){g.faceName='Garruk, the Veil-Cursed';log(`${cn(g)} transforms into Garruk, the Veil-Cursed`);}},
+      ai:(p,q)=>{const t=G.bf.filter(x=>x.ctl!==p&&isCreature(x)&&tough(x)-x.dmg<=3&&power(x)<(q.counters.loyalty||0)).sort((a,b)=>permValue(b)-permValue(a))[0];return t?{targets:[[{k:'perm',id:t.id}]]}:null;}},
+    {label:'Create a 2/2 Wolf',loyalty:0,effect:async it=>makeToken(it.controller,'Wolf',1),ai:()=>({})}]});
+D({name:'Garruk, the Veil-Cursed',cost:'',noImport:1,colors:['G'],type:'Legendary Planeswalker — Garruk',loyalty:2,text:'+1: Create a 1/1 black Wolf creature token with deathtouch.\n−1: Sacrifice a creature. If you do, search your library for a creature card, reveal it, put it into your hand, then shuffle.\n−3: Creatures you control gain trample and get +X/+X until end of turn, where X is the number of creature cards in your graveyard.',
+  abilities:[{label:'Create a 1/1 deathtouch Wolf',loyalty:1,effect:async it=>makeToken(it.controller,'Wolf (deathtouch)',1),ai:()=>({})},
+    {label:'Sacrifice a creature: tutor a creature card',loyalty:-1,ok:q=>G.bf.some(x=>x.ctl===q.ctl&&isCreature(x)),effect:async it=>{const p=it.controller;const cr=G.bf.filter(x=>x.ctl===p&&isCreature(x));if(!cr.length)return;let s;
+      if(isHuman(p)){const r=await HOOKS.ui.cards({title:'Garruk, the Veil-Cursed',text:'Sacrifice a creature.',cards:cr,min:1,max:1});s=r[0];}else s=cr.sort((a,b)=>permValue(a)-permValue(b))[0];sacrifice(s);await tutorToHand(p,c=>DEF(c).types.includes('Creature'),'a creature card','Garruk, the Veil-Cursed');},ai:()=>null},
+    {label:'Your creatures get +X/+X and trample',loyalty:-3,effect:async it=>{const p=it.controller;const x=P(p).gy.filter(c=>DEF(c).types.includes('Creature')).length;for(const q of G.bf.filter(q=>q.ctl===p&&isCreature(q))){q.eot.p+=x;q.eot.t+=x;q.eot.kw=[...(q.eot.kw||[]),'trample'];}log(`Creatures get +${x}/+${x} and trample`);},ai:()=>null}]});
+
+// ---------- Sneak and Show ----------
+D({name:'Through the Breach',cost:'{4}{R}',type:'Instant — Arcane',text:'You may put a creature card from your hand onto the battlefield. That creature gains haste. Sacrifice that creature at the beginning of the next end step.\nSplice onto Arcane {2}{R}{R}',
+  spell:{effect:async it=>{const p=it.controller;const cr=P(p).hand.filter(c=>DEF(c).types.includes('Creature'));let pick=null;
+    if(cr.length){if(isHuman(p)){const r=await HOOKS.ui.cards({title:'Through the Breach',text:'You may put a creature card from your hand onto the battlefield.',cards:cr,min:0,max:1,zeroLabel:'Put nothing'});pick=r&&r[0];}else pick=cr.sort((a,b)=>DEF(b).mv-DEF(a).mv)[0];}
+    if(!pick)return;const q=await putOntoBattlefield(pick,p);q.haste=true;log(`${who(p)} put${vs(p,'s')} ${cn(q)} onto the battlefield with haste`);
+    G.delayed.push({at:'end',fire:()=>trig(p,{name:'Through the Breach'},`Sacrifice ${NM(q)}`,async()=>{if(onBF(q)){sacrifice(q);log(`${cn(q)} is sacrificed (Through the Breach)`);}})});}},
+  aiCast:p=>G.active===p&&G.step==='main1'&&P(p).hand.some(c=>DEF(c).types.includes('Creature')&&DEF(c).mv>=8)?{mode:'normal'}:null});
+
+// ---------- Team America / Shardless BUG ----------
+D({name:'Tombstalker',cost:'{6}{B}{B}',type:'Creature — Demon',pt:[5,5],kw:['flying'],delve:1,text:'Flying\nDelve (Each card you exile from your graveyard while casting this spell pays for {1}.)'});
+D({name:'Liliana of the Veil',cost:'{1}{B}{B}',type:'Legendary Planeswalker — Liliana',loyalty:3,text:'+1: Each player discards a card.\n−2: Target player sacrifices a creature.\n−6: Separate all permanents target player controls into two piles. That player sacrifices all permanents in the pile of their choice.',
+  abilities:[{label:'Each player discards a card',loyalty:1,effect:async it=>{for(const i of [it.controller,opp(it.controller)]){const h=P(i).hand;if(!h.length)continue;let c;
+      if(isHuman(i)){const r=await HOOKS.ui.cards({title:'Liliana of the Veil',text:'Discard a card.',cards:h.slice(),min:1,max:1});c=r[0];}else c=h.slice().sort((a,b)=>cardValue(a)-cardValue(b))[0];discard(i,c);}},
+      ai:(p,q)=>P(opp(p)).hand.length>=1&&P(p).hand.length<=P(opp(p)).hand.length+1?{}:null},
+    {label:'Target player sacrifices a creature',loyalty:-2,targets:[{label:'target player',k:'player'}],effect:async it=>{const t=T1(it,0);if(!t)return;const cr=G.bf.filter(x=>x.ctl===t.i&&isCreature(x));if(!cr.length)return;let s;
+      if(isHuman(t.i)){const r=await HOOKS.ui.cards({title:'Liliana of the Veil',text:'Sacrifice a creature.',cards:cr,min:1,max:1});s=r[0];}else s=cr.sort((a,b)=>permValue(a)-permValue(b))[0];sacrifice(s);log(`${who(t.i)} sacrifice${vs(t.i,'s')} ${cn(s)}`);},
+      ai:(p,q)=>{const cr=G.bf.filter(x=>x.ctl!==p&&isCreature(x));return cr.length===1&&permValue(cr[0])>=2?{targets:[[{k:'player',i:opp(p)}]]}:null;}},
+    {label:'Separate their permanents into two piles; they sacrifice one',loyalty:-6,targets:[{label:'target player',k:'player'}],effect:async it=>{const t=T1(it,0);if(!t)return;const all=G.bf.filter(x=>x.ctl===t.i).sort((a,b)=>permValue(b)-permValue(a));let A=[],B=[];
+      if(isHuman(it.controller)){const r=await HOOKS.ui.cards({title:'Liliana of the Veil',text:'Choose the permanents for pile 1. The rest are pile 2.',cards:all,min:0,max:all.length});A=r||[];B=all.filter(x=>!A.includes(x));}
+      else{let sa=0,sb=0;for(const x of all){if(sa<=sb){A.push(x);sa+=permValue(x);}else{B.push(x);sb+=permValue(x);}}}
+      const v=l=>l.reduce((s,x)=>s+permValue(x),0);let pile;if(isHuman(t.i))pile=await HOOKS.ui.choose({title:'Liliana of the Veil',text:'Which pile do you sacrifice?',options:[{label:`Pile 1: ${A.map(NM).join(', ')||'(empty)'}`,value:1},{label:`Pile 2: ${B.map(NM).join(', ')||'(empty)'}`,value:2}]});else pile=v(A)<=v(B)?1:2;
+      const s=pile===1?A:B;for(const x of s)sacrifice(x);log(`${who(t.i)} sacrifice${vs(t.i,'s')} ${s.length} permanent${s.length===1?'':'s'}`);},ai:p=>({targets:[[{k:'player',i:opp(p)}]]})}],
+  aiTargets:p=>[[{k:'player',i:opp(p)}]]});
+D({name:'Maelstrom Pulse',cost:'{1}{B}{G}',type:'Sorcery',text:'Destroy target nonland permanent and all other permanents with the same name as that permanent.',
+  spell:{targets:()=>[{label:'target nonland permanent',k:'perm',f:x=>!isLand(x)}],effect:async it=>{const t=T1(it,0);if(!t)return;const n=NM(t.q);for(const q of G.bf.filter(x=>NM(x)===n))if(destroy(q)!==false)log(`${cn(q)} is destroyed`);}},
+  aiCast:p=>G.bf.some(x=>x.ctl!==p&&!isLand(x)&&permValue(x)>=2.5)?{mode:'normal'}:null});
+D({name:'Winter Orb',cost:'{2}',type:'Artifact',text:'As long as Winter Orb is untapped, players can\'t untap more than one land during their untap steps.'});
+D({name:'Creeping Tar Pit',type:'Land',entersTapped:true,text:'Creeping Tar Pit enters tapped.\n{T}: Add {U} or {B}.\n{1}{U}{B}: Until end of turn, Creeping Tar Pit becomes a 3/2 blue and black Elemental creature. It can\'t be blocked this turn. It\'s still a land.',mana:[tapM([['U'],['B']])],
+  abilities:[{label:'Becomes a 3/2 unblockable Elemental until end of turn',cost:{mana:'{1}{U}{B}'},ok:q=>!q.animate,effect:async it=>{const q=it.source;if(!onBF(q))return;q.animate={pt:[3,2],colors:['U','B'],subs:['Elemental'],kw:['unblockable']};log('Creeping Tar Pit becomes a 3/2 Elemental that can\'t be blocked');G.delayed.push({at:'end',fire:()=>{q.animate=null;}});},
+    ai:(p,q)=>G.active===p&&G.step==='main1'&&!q.tapped&&q.sts&&G.bf.filter(x=>x.ctl===p&&isLand(x)&&!x.tapped).length>=4?{}:null}]});
+D({name:'Shardless Agent',cost:'{1}{G}{U}',type:'Artifact Creature — Human Rogue',pt:[2,2],text:'Cascade (When you cast this spell, exile cards from the top of your library until you exile a nonland card that costs less. You may cast it without paying its mana cost. Put the exiled cards on the bottom in a random order.)',onCastSelf:it=>cascadeTrig(it,1)});
+D({name:'Ancestral Vision',cost:'',colors:['U'],type:'Sorcery',suspend:{n:4,cost:'{U}'},text:'Suspend 4—{U} (Rather than cast this card from your hand, pay {U} and exile it with four time counters on it. At the beginning of your upkeep, remove a time counter. When the last is removed, you may cast it without paying its mana cost.)\nTarget player draws three cards.',
+  noMana:1,spell:{targets:()=>[{label:'target player',k:'player'}],effect:async it=>{const t=T1(it,0);if(t){draw(t.i,3);log(`${who(t.i)} draw${vs(t.i,'s')} three cards`);}}},aiTargets:p=>[[{k:'player',i:p}]]});
+D({name:'Sower of Temptation',cost:'{2}{U}{U}',type:'Creature — Faerie Wizard',pt:[2,2],kw:['flying'],text:'Flying\nWhen Sower of Temptation enters, gain control of target creature for as long as Sower of Temptation remains on the battlefield.',
+  etb:q=>trig(q.ctl,q,'Gain control of target creature while Sower remains',async it=>{const t=T1(it,0);if(!t||!onBF(q))return;q.stolen={id:t.q.id,from:t.q.ctl};t.q.ctl=q.ctl;t.q.sts=false;t.q.attacking=false;t.q.blocking=null;log(`${who(q.ctl)} gain${vs(q.ctl,'s')} control of ${cn(t.q)}`);},
+    {tspecs:[{label:'target creature',k:'perm',f:x=>isCreature(x)&&x!==q}],ai:oppPick(q.ctl)}),
+  ltb:q=>{const s=q.stolen;if(!s)return;const x=byId(s.id);if(x){x.ctl=s.from;x.sts=false;log(`${cn(x)} returns to ${whose(s.from)} control`);}q.stolen=null;}});
+
+// ---------- Miracles ----------
+D({name:'Disenchant',cost:'{1}{W}',type:'Instant',text:'Destroy target artifact or enchantment.',
+  spell:{targets:()=>[{label:'target artifact or enchantment',k:'perm',f:artOrEnch}],effect:async it=>{const t=T1(it,0);if(t&&destroy(t.q)!==false)log(`${cn(t.q)} is destroyed`);}},
+  aiCast:p=>G.bf.some(x=>x.ctl!==p&&artOrEnch(x)&&permValue(x)>=2.5)?{mode:'normal'}:null});
+D({name:'Entreat the Angels',cost:'{X}{X}{W}{W}{W}',type:'Sorcery',miracle:'{X}{W}{W}',text:'Create X 4/4 white Angel creature tokens with flying.\nMiracle {X}{W}{W} (You may cast this card for its miracle cost when you draw it if it\'s the first card you drew this turn.)',
+  spell:{effect:async it=>{const n=it.x||0;if(n>0){await makeToken(it.controller,'Angel',n);log(`${who(it.controller)} create${vs(it.controller,'s')} ${n} 4/4 Angel${n===1?'':'s'}`);}}},
+  aiCast:p=>{const m=G.bf.filter(x=>x.ctl===p&&isLand(x)&&!x.tapped).length;return m>=7?{mode:'normal',x:Math.floor((m-3)/2)}:null;}});
+D({name:'Detention Sphere',cost:'{1}{W}{U}',type:'Enchantment',text:'When Detention Sphere enters, you may exile target nonland permanent not named Detention Sphere and all other permanents with the same name as that permanent.\nWhen Detention Sphere leaves the battlefield, return the exiled cards to the battlefield under their owner\'s control.',
+  etb:q=>trig(q.ctl,q,'Exile target nonland permanent and all others with that name',async it=>{const t=T1(it,0);if(!t)return;const n=NM(t.q);const all=G.bf.filter(x=>NM(x)===n);if(onBF(q))bindAll(q,all);else for(const x of all)leaveBF(x,'exile');},
+    {tspecs:[{label:'target nonland permanent not named Detention Sphere',k:'perm',min:0,max:1,f:x=>!isLand(x)&&NM(x)!=='Detention Sphere'}],ai:oneTarget(q.ctl)}),ltb:q=>bindAllReturn(q),
+  aiCast:p=>G.bf.some(x=>x.ctl!==p&&!isLand(x)&&permValue(x)>=2.5)?{mode:'normal'}:null});
+D({name:'Humility',cost:'{2}{W}{W}',type:'Enchantment',text:'All creatures lose all abilities and have base power and toughness 1/1.'});
+D({name:'Jace Beleren',cost:'{1}{U}{U}',type:'Legendary Planeswalker — Jace',loyalty:3,text:'+2: Each player draws a card.\n−1: Target player draws a card.\n−10: Target player mills twenty cards.',
+  abilities:[{label:'Each player draws a card',loyalty:2,effect:async it=>{draw(it.controller,1);draw(opp(it.controller),1);},ai:(p,q)=>(q.counters.loyalty||0)<=2?{}:null},
+    {label:'Target player draws a card',loyalty:-1,targets:[{label:'target player',k:'player'}],effect:async it=>{const t=T1(it,0);if(t)draw(t.i,1);},ai:p=>({targets:[[{k:'player',i:p}]]})},
+    {label:'Target player mills twenty cards',loyalty:-10,targets:[{label:'target player',k:'player'}],effect:async it=>{const t=T1(it,0);if(!t)return;const m=P(t.i).lib.splice(0,20);for(const c of m)gyFromLib(c);log(`${who(t.i)} mill${vs(t.i,'s')} ${m.length} cards`);},ai:p=>({targets:[[{k:'player',i:opp(p)}]]})}]});
+D({name:'Path to Exile',cost:'{W}',type:'Instant',text:'Exile target creature. Its controller may search their library for a basic land card, put that card onto the battlefield tapped, then shuffle.',
+  spell:{targets:()=>[{label:'target creature',k:'perm',f:isCreature}],effect:async it=>{const t=T1(it,0);if(!t)return;const c=t.q.ctl;leaveBF(t.q,'exile');log(`${cn(t.q)} is exiled`);
+    const b=searchPool(c).filter(x=>DEF(x).supers.includes('Basic')&&DEF(x).types.includes('Land'));let pick=null;
+    if(b.length){if(isHuman(c)){const r=await HOOKS.ui.cards({title:'Path to Exile',text:'You may put a basic land onto the battlefield tapped.',cards:b,min:0,max:1,zeroLabel:'Don\'t search'});pick=r&&r[0];}else pick=b[0];}
+    if(pick){await putOntoBattlefield(pick,c,{tapped:true});log(`${who(c)} search${vs(c,'es')} for ${cn(pick)}`);}if(b.length)shuffleLib(c);}}});
+
+// ---------- Elves ----------
+D({name:'Harmonic Sliver',cost:'{1}{G}{W}',type:'Creature — Sliver',pt:[1,1],text:'All Slivers have "When this creature enters, destroy target artifact or enchantment."',
+  etb:q=>{if(G.bf.some(x=>artOrEnch(x)))trig(q.ctl,q,'Destroy target artifact or enchantment',async it=>{const t=T1(it,0);if(t&&destroy(t.q)!==false)log(`${cn(t.q)} is destroyed`);},{tspecs:[{label:'target artifact or enchantment',k:'perm',f:artOrEnch}],ai:oppPick(q.ctl)});}});
+D({name:'Regal Force',cost:'{4}{G}{G}{G}',type:'Creature — Elemental',pt:[5,5],text:'When Regal Force enters, draw a card for each green creature you control.',
+  etb:q=>trig(q.ctl,q,'Draw a card for each green creature you control',async()=>{const n=G.bf.filter(x=>x.ctl===q.ctl&&isCreature(x)&&DEF(x).colors.includes('G')).length;draw(q.ctl,n);log(`${who(q.ctl)} draw${vs(q.ctl,'s')} ${n} card${n===1?'':'s'}`);})});
+D({name:'Mortarpod',cost:'{2}',type:'Artifact — Equipment',equipMod:[0,1],text:'Living weapon (When this Equipment enters, create a 0/0 black Phyrexian Germ creature token, then attach this to it.)\nEquipped creature gets +0/+1 and has "Sacrifice this creature: This creature deals 1 damage to any target."\nEquip {2}',
+  etb:q=>trig(q.ctl,q,'Living weapon: create a Germ and attach',async()=>{await makeToken(q.ctl,'Germ',1);const g=G.bf.filter(x=>x.ctl===q.ctl&&x.name==='Germ').pop();if(g&&onBF(q))q.attachedTo=g.id;}),
+  abilities:[equipAb('{2}'),{label:'Sacrifice the equipped creature: 1 damage to any target',cost:{},ok:q=>!!byId(q.attachedTo),preCost:async(p,q)=>{const c=byId(q.attachedTo);if(!c)return null;q._podSrc=NM(c);q._podCol=DEF(c).colors;sacrifice(c);return q;},targets:[{label:'any target',k:'any'}],
+    effect:async it=>{const t=T1(it,0);if(t)damage(t,1,{ctl:it.controller,colors:it.source._podCol||[],name:it.source._podSrc||'Mortarpod'});},
+    ai:(p,q)=>{const c=byId(q.attachedTo);if(!c)return null;const t=G.bf.filter(x=>x.ctl!==p&&isCreature(x)&&tough(x)-x.dmg<=1&&permValue(x)>permValue(c)).sort((a,b)=>permValue(b)-permValue(a))[0];if(t)return{targets:[[{k:'perm',id:t.id}]]};if(P(opp(p)).life<=1)return{targets:[[{k:'player',i:opp(p)}]]};return null;}}]});
+
+// ---------- Storm ----------
+D({name:'Past in Flames',cost:'{3}{R}',type:'Sorcery',flashback:{cost:'{4}{R}'},text:'Each instant and sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost.\nFlashback {4}{R}',
+  spell:{effect:async it=>{const p=it.controller;const cs=P(p).gy.filter(c=>DEF(c).types.includes('Instant')||DEF(c).types.includes('Sorcery'));for(const c of cs)c.fbUntil=G.turnNo;log(`${cs.length} instant and sorcery card${cs.length===1?'':'s'} gain flashback until end of turn`);}}});
+D({name:'Diminishing Returns',cost:'{2}{U}{U}',type:'Sorcery',text:'Each player shuffles their hand and graveyard into their library. You exile the top ten cards of your library. Then each player draws up to seven cards.',
+  spell:{effect:async it=>{const p=it.controller;for(const i of [0,1]){const pl=P(i);for(const c of [...pl.hand,...pl.gy])toZone(c,'top');shuffleLib(i);}
+    const ex=P(p).lib.splice(0,10);for(const c of ex){P(p).exile.push(c);}log(`${who(p)} exile${vs(p,'s')} the top ten cards`);
+    for(const i of [p,opp(p)]){let n=7;if(isHuman(i))n=await HOOKS.ui.choose({title:'Diminishing Returns',text:'Draw up to seven cards.',options:[7,6,5,4,3,2,1,0].map(k=>({label:`Draw ${k}`,value:k}))});draw(i,n);log(`${who(i)} draw${vs(i,'s')} ${n}`);}}}});
+D({name:'Xantid Swarm',cost:'{G}',type:'Creature — Insect',pt:[0,1],kw:['flying'],text:'Flying\nWhenever Xantid Swarm attacks, defending player can\'t cast spells this turn.',
+  onAttack:q=>trig(q.ctl,q,'Defending player can\'t cast spells this turn',async()=>{const d=opp(q.ctl);G.chant=G.chant||{};G.chant[d]=G.turnNo;log(`${who(d)} can't cast spells this turn`);})});
+
+// ---------- rules glue for these cards ----------
+// islandwalk from Lord of Atlantis (all other Merfolk) and Master of the Pearl Trident (your other Merfolk)
+{const _hk=hasKw;hasKw=function(q,k){if(_hk(q,k))return true;if(k==='islandwalk'&&isCreature(q)&&hasSub(q,'Merfolk')&&!humble(q))return G.bf.some(l=>l!==q&&isCreature(l)&&!humble(l)&&(NM(l)==='Lord of Atlantis'||(NM(l)==='Master of the Pearl Trident'&&l.ctl===q.ctl)));return false;};}
+// Phantasmal Image: sacrifice it when it becomes the target of a spell or ability
+{const _ct=checkTargeted;checkTargeted=function(it){_ct(it);for(const r of (it.targets||[]).flat()){if(r.k!=='perm')continue;const q=byId(r.id);if(q&&q.imageSac)trig(q.ctl,q,'Phantasmal Image was targeted: sacrifice it',async()=>{if(onBF(q)){sacrifice(q);log(`${cn(q)} is sacrificed (it was targeted)`);}});}};}
+// Griselbrand AI: draw seven in response to removal, before a Sneak Attack sacrifice, and at the opponent's end step
+{const ab=DB['Griselbrand'].abilities[0];ab.ai=(p,q)=>{const life=P(p).life;if(life<8)return null;
+  const threat=G.stack.some(x=>x.controller!==p&&(x.targets||[]).flat().some(r=>r.k==='perm'&&r.id===q.id))||G.stack.some(x=>x.controller!==p&&x.kind==='spell'&&/Terminus|Wrath|Toxic Deluge|Cataclysm|Humility|Moment's Peace/.test(SD(x).name||''));
+  if(threat)return{};if(q.sneaked&&G.active===p&&['main2','combat_end','end'].includes(G.step))return{};
+  if(life>=15&&G.active!==p&&G.step==='end')return{};if(life>=15&&G.active===p&&G.step==='main1'&&P(p).hand.length<=1)return{};return null;};}
+// Show and Tell / Sneak Attack on Normal: cast Show and Tell with a fatty in hand; Sneak in fatties before combat
+{const fat=p=>P(p).hand.filter(c=>{const d=DEF(c);return(d.types.includes('Creature')&&d.mv>=6)||d.name==='Omniscience';}).sort((a,b)=>cardValue(b)-cardValue(a))[0];
+  DB['Show and Tell'].aiCast=p=>G.active===p&&G.step==='main1'&&fat(p)?{mode:'normal'}:null;
+  const sa=DB['Sneak Attack'].abilities[0];if(!sa.ai)sa.ai=p=>G.active===p&&G.step==='main1'&&P(p).hand.some(c=>DEF(c).types.includes('Creature')&&DEF(c).mv>=5)?{}:null;}
+
+// ===== Throwback 2013: the GP Strasbourg 2013 field (14 Apr 2013, 1,363 players, Legacy) =====
+// These decks are era:'2013' — only offered in the Throwback section, and only against each other.
+const TB2013=[
+ {id:'tb_dnt',name:'Death & Taxes',source:'Thomas Enevoldsen — 1st, Grand Prix Strasbourg 2013 (mtgtop8)',
+  cards:[['Cavern of Souls',1],['Eiganjo Castle',1],['Horizon Canopy',1],['Karakas',3],['Plains',9],['Rishadan Port',4],['Wasteland',4],
+   ['Aven Mindcensor',2],['Fiend Hunter',1],['Flickerwisp',3],['Mangara of Corondor',2],['Mirran Crusader',3],['Mother of Runes',4],['Phyrexian Revoker',4],['Stoneforge Mystic',4],['Thalia, Guardian of Thraben',4],
+   ['Swords to Plowshares',4],['Aether Vial',4],['Batterskull',1],['Umezawa\'s Jitte',1]],
+  side:[['Cataclysm',2],['Ethersworn Canonist',2],['Gut Shot',1],['Leonin Relic-Warder',1],['Oblivion Ring',1],['Pithing Needle',1],['Relic of Progenitus',1],['Rest in Peace',2],['Sunlance',1],['Umezawa\'s Jitte',1],['Wilt-Leaf Liege',2]]},
+ {id:'tb_canadian',name:'Canadian Threshold',source:'Jacob Wilson — 2nd, Grand Prix Strasbourg 2013 (mtgtop8)',
+  cards:[['Misty Rainforest',4],['Scalding Tarn',4],['Tropical Island',3],['Volcanic Island',3],['Wasteland',4],
+   ['Delver of Secrets',4],['Nimble Mongoose',4],['Tarmogoyf',4],
+   ['Brainstorm',4],['Daze',4],['Force of Will',4],['Forked Bolt',1],['Gitaxian Probe',2],['Lightning Bolt',4],['Ponder',4],['Spell Pierce',2],['Spell Snare',1],['Stifle',4]],
+  side:[['Flusterstorm',1],['Grafdigger\'s Cage',1],['Krosan Grip',1],['Life from the Loam',1],['Pyroblast',2],['Rough // Tumble',2],['Spell Pierce',1],['Submerge',3],['Sulfur Elemental',1],['Vendilion Clique',1],['Zuran Orb',1]]},
+ {id:'tb_merfolk',name:'Merfolk',source:'Alexey Romanchuk — Top 8, Grand Prix Strasbourg 2013 (mtgtop8)',
+  cards:[['Island',12],['Mutavault',4],['Wasteland',4],
+   ['Coralhelm Commander',2],['Cursecatcher',4],['Lord of Atlantis',4],['Master of the Pearl Trident',4],['Merrow Reejerey',4],['Phantasmal Image',1],['Silvergill Adept',4],
+   ['Daze',4],['Dismember',2],['Force of Will',3],['Spell Pierce',2],['Aether Vial',4],['Standstill',3]],
+  side:[['Cursed Totem',1],['Divert',2],['Echoing Truth',1],['Force of Will',1],['Pithing Needle',2],['Relic of Progenitus',2],['Spell Pierce',1],['Submerge',2],['Surgical Extraction',1],['Umezawa\'s Jitte',2]]},
+ {id:'tb_maverick',name:'Punishing Maverick',source:'Fabian Görzgen — Top 8, Grand Prix Strasbourg 2013 (mtgtop8)',
+  cards:[['Bayou',1],['Bojuka Bog',1],['Dryad Arbor',1],['Forest',1],['Grove of the Burnwillows',3],['Horizon Canopy',1],['Karakas',1],['Maze of Ith',1],['Plateau',1],['Savannah',2],['Taiga',2],['Wasteland',3],['Windswept Heath',4],['Wooded Foothills',3],
+   ['Aven Mindcensor',2],['Birds of Paradise',1],['Deathrite Shaman',3],['Gaddock Teeg',1],['Knight of the Reliquary',4],['Mother of Runes',4],['Noble Hierarch',1],['Qasali Pridemage',1],['Scavenging Ooze',2],
+   ['Green Sun\'s Zenith',4],['Life from the Loam',1],['Punishing Fire',4],['Swords to Plowshares',4],['Elspeth, Knight-Errant',1],['Umezawa\'s Jitte',2]],
+  side:[['Engineered Plague',1],['Enlightened Tutor',2],['Ethersworn Canonist',1],['Garruk Relentless',1],['Karakas',1],['Leyline of Sanctity',4],['Phyrexian Metamorph',1],['Phyrexian Revoker',1],['Pithing Needle',1],['Stony Silence',1],['Tormod\'s Crypt',1]]},
+ {id:'tb_sns',name:'Sneak and Show',source:'Christopher Brunner — Top 8, Grand Prix Strasbourg 2013 (mtgtop8)',
+  cards:[['Ancient Tomb',3],['City of Traitors',2],['Flooded Strand',3],['Island',3],['Mountain',1],['Scalding Tarn',4],['Volcanic Island',3],
+   ['Emrakul, the Aeons Torn',4],['Griselbrand',4],
+   ['Brainstorm',4],['Flusterstorm',1],['Force of Will',4],['Intuition',2],['Misdirection',2],['Ponder',4],['Preordain',1],['Show and Tell',4],['Spell Pierce',3],['Lotus Petal',4],['Sneak Attack',4]],
+  side:[['Blood Moon',3],['Echoing Truth',2],['Flusterstorm',1],['Hydroblast',1],['Pyroclasm',2],['Red Elemental Blast',1],['Surgical Extraction',3],['Through the Breach',2]]},
+ {id:'tb_teamamerica',name:'Team America',source:'Hove Thießen — Top 8, Grand Prix Strasbourg 2013 (mtgtop8)',
+  cards:[['Bayou',2],['Misty Rainforest',4],['Polluted Delta',4],['Tropical Island',1],['Underground Sea',4],['Verdant Catacombs',1],['Wasteland',4],
+   ['Deathrite Shaman',4],['Delver of Secrets',4],['Tarmogoyf',4],['Tombstalker',2],['Vendilion Clique',1],
+   ['Abrupt Decay',4],['Brainstorm',4],['Daze',4],['Dismember',1],['Force of Will',4],['Hymn to Tourach',4],['Ponder',4]],
+  side:[['Engineered Plague',2],['Life from the Loam',1],['Liliana of the Veil',1],['Maelstrom Pulse',1],['Spell Pierce',2],['Surgical Extraction',2],['Sylvan Library',1],['Thoughtseize',2],['Vendilion Clique',1],['Winter Orb',2]]},
+ {id:'tb_shardless',name:'Shardless BUG',source:'Harry Corvese — 10th, Grand Prix Strasbourg 2013 (mtgtop8)',
+  cards:[['Bayou',2],['Creeping Tar Pit',2],['Misty Rainforest',4],['Polluted Delta',3],['Tropical Island',2],['Underground Sea',3],['Verdant Catacombs',4],['Wasteland',2],
+   ['Baleful Strix',2],['Deathrite Shaman',4],['Shardless Agent',4],['Tarmogoyf',4],
+   ['Abrupt Decay',4],['Ancestral Vision',4],['Brainstorm',4],['Force of Will',2],['Hymn to Tourach',3],['Maelstrom Pulse',1],['Thoughtseize',3],['Jace, the Mind Sculptor',3]],
+  side:[['Engineered Plague',1],['Ensnaring Bridge',1],['Force of Will',2],['Hymn to Tourach',1],['Liliana of the Veil',2],['Maelstrom Pulse',2],['Nihil Spellbomb',2],['Pithing Needle',1],['Sower of Temptation',2],['Thoughtseize',1]]},
+ {id:'tb_miracles',name:'UW Miracles',source:'Raphael Lévy — 13th, Grand Prix Strasbourg 2013 (mtgtop8)',
+  cards:[['Flooded Strand',4],['Island',5],['Karakas',1],['Misty Rainforest',1],['Plains',2],['Polluted Delta',1],['Scalding Tarn',2],['Tundra',3],['Windswept Heath',1],
+   ['Snapcaster Mage',3],['Vendilion Clique',2],
+   ['Brainstorm',4],['Counterspell',2],['Disenchant',1],['Entreat the Angels',2],['Force of Will',4],['Ponder',4],['Swords to Plowshares',4],['Terminus',4],
+   ['Counterbalance',1],['Elspeth, Knight-Errant',2],['Jace, the Mind Sculptor',3],['Sensei\'s Divining Top',4]],
+  side:[['Counterbalance',2],['Detention Sphere',1],['Disenchant',1],['Ethersworn Canonist',2],['Humility',2],['Jace Beleren',2],['Path to Exile',2],['Relic of Progenitus',1],['Rest in Peace',2]]},
+ {id:'tb_elves',name:'Elves',source:'Marius Morger — Day 1 undefeated, Grand Prix Strasbourg 2013 (mtgtop8)',
+  cards:[['Bayou',2],['Dryad Arbor',1],['Forest',2],['Gaea\'s Cradle',2],['Misty Rainforest',2],['Savannah',1],['Verdant Catacombs',3],['Windswept Heath',1],['Wooded Foothills',3],
+   ['Birchlore Rangers',2],['Craterhoof Behemoth',1],['Deathrite Shaman',3],['Elvish Visionary',4],['Harmonic Sliver',1],['Heritage Druid',3],['Llanowar Elves',3],['Nettle Sentinel',4],['Quirion Ranger',3],['Regal Force',1],['Scavenging Ooze',1],['Wirewood Symbiote',4],
+   ['Crop Rotation',1],['Glimpse of Nature',4],['Green Sun\'s Zenith',4],['Natural Order',2],['Thoughtseize',2]],
+  side:[['Abrupt Decay',3],['Cabal Therapy',3],['Gaddock Teeg',1],['Mindbreak Trap',2],['Mortarpod',1],['Natural Order',1],['Progenitus',1],['Tormod\'s Crypt',2],['Umezawa\'s Jitte',1]]},
+ {id:'tb_ant',name:'Storm (ANT)',source:'Andreas Bendix Nielsen — Day 1 undefeated, Grand Prix Strasbourg 2013 (mtgtop8)',
+  cards:[['Badlands',1],['Island',1],['Polluted Delta',4],['Scalding Tarn',4],['Swamp',1],['Tropical Island',1],['Underground Sea',2],['Volcanic Island',1],
+   ['Ad Nauseam',1],['Brainstorm',4],['Burning Wish',3],['Cabal Ritual',4],['Cabal Therapy',2],['Dark Ritual',4],['Duress',3],['Gitaxian Probe',3],['Infernal Tutor',4],['Past in Flames',1],['Ponder',4],['Tendrils of Agony',1],['Thoughtseize',2],
+   ['Lion\'s Eye Diamond',4],['Lotus Petal',4],['Sensei\'s Divining Top',1]],
+  side:[['Abrupt Decay',2],['Bayou',1],['Cabal Therapy',1],['Chain of Vapor',2],['Diminishing Returns',1],['Empty the Warrens',1],['Massacre',1],['Past in Flames',1],['Tendrils of Agony',1],['Virtue\'s Ruin',1],['Xantid Swarm',3]]},
+];
+for(const d of TB2013){d.format='throwback';d.era='2013';PRESETS.push(d);}
+
 // ===================== AI (pilots Eldrazi Aggro; generic fallbacks for everything else) =====================
 const CARD_VALUE={'Show and Tell':10,'Sneak Attack':9.5,'Omniscience':9,'Force of Will':8.5,'Emrakul, the Aeons Torn':8,'Atraxa, Grand Unifier':8,'Raph & Mikey, Troublemakers':7,'Force of Negation':7.5,
   'Thought-Knot Seer':7,'Reality Smasher':7,'Chalice of the Void':6.5,'Kozilek\'s Command':6,'Brainstorm':6,'Stock Up':5.5,'Ponder':5,'Spell Pierce':5,'Flusterstorm':5,'Daze':5,'Lightning Bolt':5,'Swords to Plowshares':5.5,'Thoughtseize':5,'Prismari Charm':4.5,
@@ -5421,6 +5767,52 @@ function untapTarget(p){const t=G.bf.filter(q=>q.ctl===p&&isCreature(q)&&q.tappe
 // land choice: don't lead with Gaea's Cradle when there are no creatures to tap it for
 {const _ls=landScore;landScore=function(p,c){let v=_ls.apply(this,arguments);try{if(c.name==='Gaea\'s Cradle'&&G.bf.filter(q=>q.ctl===p&&isCreature(q)).length<2)v-=50;}catch(e){}return v;};}
 
+// ===================== Storm (ANT / Ad Nauseam Tendrils) pilot =====================
+// The look-ahead combo finder throws away lines that depend on what a cantrip or Ad Nauseam draws (they can't be
+// re-checked). Storm decks usually have a line that doesn't draw at all: rituals and Lion's Eye Diamond into
+// Infernal Tutor or Past in Flames, then Tendrils. So for storm decks, look for that kind of line first, and if there
+// is none, go for Ad Nauseam when the mana and life are there. Runs on Medium too: a storm deck has to know its combo.
+const ANT={plan:null,key:null};
+const stormDeck=p=>{const pl=P(p);const all=[...pl.hand,...pl.lib,...pl.gy];return all.some(c=>c.name==='Tendrils of Agony')&&all.some(c=>c.name==='Infernal Tutor'||c.name==='Ad Nauseam'||c.name==='Past in Flames');};
+const DIG_RX=/Ponder|Brainstorm|Gitaxian Probe|Preordain|Sensei's Divining Top: Draw|Peer into the Abyss|Diminishing Returns/;
+const digRX=()=>SEARCH.adnGoal?DIG_RX:/Ponder|Brainstorm|Gitaxian Probe|Preordain|Sensei's Divining Top: Draw|Ad Nauseam|Peer into the Abyss|Diminishing Returns/;
+{const _cand=candidates;candidates=function(p){const out=_cand(p);return SEARCH.noDig?out.filter(c=>!digRX().test(c.label)):out;};}
+{const _lw=lineWins;lineWins=async function(p,line){if(SEARCH.noDig){SEARCH.noDig=false;try{return await _lw(p,line);}finally{SEARCH.noDig=true;}}return _lw(p,line);};}
+async function antStep(p){const key=G.turnNo+':'+p;const cands=candidates(p).filter(c=>!c.old);
+  // keep following a line found earlier this turn
+  if(ANT.key===key&&ANT.plan&&ANT.plan.length){const c=cands.find(x=>x.label===ANT.plan[0]);if(c){ANT.plan=ANT.plan.slice(1);const ok=await c.run().catch(()=>false);if(ok)return true;}ANT.plan=null;}
+  const fp=P(p).hand.length+'|'+P(p).gy.length+'|'+G.bf.length+'|'+P(p).pool.length+'|'+G.spells;if(ANT.key===key&&ANT.tried===fp)return false;ANT.key=key;ANT.tried=fp;
+  let line=null;SEARCH.noDig=true;try{line=await comboSearch(p);}finally{SEARCH.noDig=false;}
+  if(!line){// no draw-free kill: Ad Nauseam with a healthy life total, if we can make five mana this turn (it's an instant: end of their turn is best, but main phase is fine)
+    const me=P(p);const adnLeft=[...me.hand,...me.lib].some(c=>c.name==='Ad Nauseam');
+    if(adnLeft&&me.life>=9&&G.step==='main1'&&(me.hand.some(c=>c.name==='Ad Nauseam')||me.hand.some(c=>c.name==='Infernal Tutor'))){
+      // rituals (and Infernal Tutor) into Ad Nauseam: a draw-free line that ends with Ad Nauseam cast
+      SEARCH.adnGoal=true;SEARCH.noDig=true;try{line=await comboSearch(p);}finally{SEARCH.noDig=false;SEARCH.adnGoal=false;}}}
+  if(G.debugSearch)G.debugSearch.push({turn:G.turnNo,base:0,top:['ANT '+G.step+' '+(line?line.join(' > '):'none')+' | hand: '+P(p).hand.map(c=>c.name).join(', ')+' | life '+P(p).life+' lands '+G.bf.filter(q=>q.ctl===p&&isLand(q)).length]});
+  if(!line||!line.length)return false;ANT.plan=line.slice(1);const c=cands.find(x=>x.label===line[0]);if(!c){ANT.plan=null;return false;}
+  const ok=await c.run().catch(()=>false);if(!ok)ANT.plan=null;return ok;}
+// dig search: casting Ad Nauseam (from hand or after Infernal Tutor finds it) with a healthy life total counts as reaching the goal
+{const _cs=castSpell;castSpell=async function(p,card,plan){const r=await _cs.apply(this,arguments);if(r&&G.sim&&SEARCH.adnGoal&&card&&card.name==='Ad Nauseam'&&P(p).life>=8){G.over=true;G.winner=p;}return r;};}
+{const _pri=aiPriority;aiPriority=async function(p){
+  try{if(G&&!G.sim&&!SIMDEPTH&&!G.players[p].human&&lvl(p)>=1&&SEARCH.on&&!SEARCH.disabled&&G.active===p&&isSorceryTime(p)&&!G.stack.length&&!G.pend.length&&stormDeck(p)){
+    const g=G;if(await antStep(p))return true;if(G!==g)throw new Error('abandoned');}}catch(e){if(String(e&&e.message||e).includes('abandoned'))throw e;console.error(e);}
+  return _pri.apply(this,arguments);};}
+// while hunting a storm kill, rank positions by storm count and floating mana, not by cards kept in hand
+{const _ev=evalPos;evalPos=function(p){const v=_ev.apply(this,arguments);if(!SEARCH.noDig||G.over)return v;try{const me=P(p);
+  const kill=me.hand.some(c=>c.name==='Tendrils of Agony')||me.gy.some(c=>c.name==='Tendrils of Agony'&&c.fbUntil===G.turnNo);
+  return v+(G.spells||0)*2.5+me.pool.length*1.2+(kill?4:0)+(me.hand.some(c=>c.name==='Burning Wish'||c.name==='Infernal Tutor')?1.5:0);}catch(e){return v;}};}
+// Lion's Eye Diamond while casting: the spell is already on the stack when you crack the Diamond for its cost, so the
+// rest of your hand is discarded but the spell isn't. (Ad Nauseam, Past in Flames, Burning Wish, Tendrils…)
+const LED_SPELLS={'Ad Nauseam':'B','Past in Flames':'R','Burning Wish':'R','Tendrils of Agony':'B','Infernal Tutor':'B','Dark Ritual':'B','Cabal Ritual':'B'};
+async function castWithLED(p,card,n,col){const pl=P(p);const leds=G.bf.filter(q=>q.ctl===p&&NM(q)==="Lion's Eye Diamond").slice(0,n);if(leds.length<n)return false;
+  const i=pl.hand.indexOf(card);if(i<0)return false;pl.hand.splice(i,1);
+  try{for(const q of leds){const ab=manaAbs(q);const k=ab.findIndex(a=>a.discardHand);if(k<0)continue;activateMana(q,k,[col,col,col].map(sym=>({sym})));}}finally{pl.hand.push(card);}
+  await settle();if(!castable(p,card))return false;return !!(await castSpell(p,card,{mode:'normal'}));}
+{const _cand3=candidates;candidates=function(p){const out=_cand3(p);try{if(G.active!==p||!isSorceryTime(p))return out;const pl=P(p);const leds=G.bf.filter(q=>q.ctl===p&&NM(q)==="Lion's Eye Diamond").length;if(!leds)return out;
+  for(const c of pl.hand){const col=LED_SPELLS[c.name];if(!col||castable(p,c))continue;const need=DEF(c).mv-manaSymbolsAvailable(p);if(need<=0)continue;const n=Math.ceil(need/3);if(n>leds)continue;
+    if(out.some(x=>x.label===`cast ${c.name}, cracking ${n} Lion's Eye Diamond to pay`))continue;
+    out.push({label:`cast ${c.name}, cracking ${n} Lion's Eye Diamond to pay`,run:async()=>{const cc=byIdAny(c.id);if(!cc)return false;return await castWithLED(p,cc,n,col);}});}}catch(e){}return out;};}
+
 // ===================== sideboards =====================
 // Built only from implemented cards, in each deck's colours, along the lines of the decks' real sideboards.
 const SIDES={
@@ -5585,7 +5977,7 @@ HOOKS.render=()=>{if(!rq){rq=requestAnimationFrame(()=>{rq=0;render();});}};let 
 HOOKS.logged=()=>{};
 function zoneBtn(i,z,label){const n=P(i)[z].length;return `<button class="zone" data-zone="${i}:${z}" ${n?'':'disabled'}><span>${label}</span><b>${n}</b></button>`;}
 function poolHTML(i){const pl=P(i).pool;if(!pl.length)return'';return `<span class="pool" title="Mana pool">${pl.map(u=>`<i class="pip p-${u.sym}${u.restrict?' r':''}" title="${u.restrict?'Restricted mana from '+esc(u.src||''):'From '+esc(u.src||'')}">${u.sym}</i>`).join('')}</span>`;}
-const SIG={goblins:'Goblin Lackey',pox:'Smallpox',stiflenought:'Phyrexian Dreadnought',landstill:'Standstill',ninjas:'Yuriko, the Tiger\'s Shadow',sns:'Emrakul, the Aeons Torn',eldrazi:'Thought-Knot Seer',doomsday:'Doomsday',hogaak:'Hogaak, Arisen Necropolis',reanimator:'Archon of Cruelty',dimir:'Murktide Regent',beans:'Up the Beanstalk',uwc:'Teferi, Time Raveler',elves:'Craterhoof Behemoth',cephalid:'Cephalid Illusionist',hogaak19:'Vengevine',boros:'Ocelot Pride',stompy:'Fable of the Mirror-Breaker',dnt:'Stoneforge Mystic',urtempo:'Dragon\'s Rage Channeler',lands:'Dark Depths',aluren:'Aluren',welder:'Goblin Welder',forge:'Mystic Forge',storm:'Tendrils of Agony',post:'Karn, the Great Creator',affinity:'Deep Space 9',mardu:'Ajani, Nacatl Pariah',initiative:'Seasoned Dungeoneer',oops:'Balustrade Spy',painter:'Painter\'s Servant',cradle:'Gaea\'s Cradle',dragon:'Broadside Bombardiers',vmud:'Mishra\'s Workshop',vhate:'Archon of Emeria',vbazaar:'Bazaar of Baghdad',vbug:'Psychic Frog',vblack:'Dark Ritual',veldrazi:'Thought-Knot Seer',vesper:'Ancestral Recall',vgrixis:'Time Walk',voath:'Oath of Druids',voutcome:'Paradoxical Outcome',vjewel:'Coveted Jewel',vbreach:'Underworld Breach',vdredge:'Ichorid',vdoom:'Doomsday',vstorm:'Black Lotus',vspy:'Balustrade Spy'};
+const SIG={tb_dnt:'Thalia, Guardian of Thraben',tb_canadian:'Nimble Mongoose',tb_merfolk:'Lord of Atlantis',tb_maverick:'Knight of the Reliquary',tb_sns:'Griselbrand',tb_teamamerica:'Hymn to Tourach',tb_shardless:'Shardless Agent',tb_miracles:'Terminus',tb_elves:'Glimpse of Nature',tb_ant:'Ad Nauseam',goblins:'Goblin Lackey',pox:'Smallpox',stiflenought:'Phyrexian Dreadnought',landstill:'Standstill',ninjas:'Yuriko, the Tiger\'s Shadow',sns:'Emrakul, the Aeons Torn',eldrazi:'Thought-Knot Seer',doomsday:'Doomsday',hogaak:'Hogaak, Arisen Necropolis',reanimator:'Archon of Cruelty',dimir:'Murktide Regent',beans:'Up the Beanstalk',uwc:'Teferi, Time Raveler',elves:'Craterhoof Behemoth',cephalid:'Cephalid Illusionist',hogaak19:'Vengevine',boros:'Ocelot Pride',stompy:'Fable of the Mirror-Breaker',dnt:'Stoneforge Mystic',urtempo:'Dragon\'s Rage Channeler',lands:'Dark Depths',aluren:'Aluren',welder:'Goblin Welder',forge:'Mystic Forge',storm:'Tendrils of Agony',post:'Karn, the Great Creator',affinity:'Deep Space 9',mardu:'Ajani, Nacatl Pariah',initiative:'Seasoned Dungeoneer',oops:'Balustrade Spy',painter:'Painter\'s Servant',cradle:'Gaea\'s Cradle',dragon:'Broadside Bombardiers',vmud:'Mishra\'s Workshop',vhate:'Archon of Emeria',vbazaar:'Bazaar of Baghdad',vbug:'Psychic Frog',vblack:'Dark Ritual',veldrazi:'Thought-Knot Seer',vesper:'Ancestral Recall',vgrixis:'Time Walk',voath:'Oath of Druids',voutcome:'Paradoxical Outcome',vjewel:'Coveted Jewel',vbreach:'Underworld Breach',vdredge:'Ichorid',vdoom:'Doomsday',vstorm:'Black Lotus',vspy:'Balustrade Spy'};
 function sigOf(d){if(SIG[d.id])return SIG[d.id];const nl=d.cards.map(c=>c[0]).filter(n=>DB[n]&&!DB[n].types.includes('Land'));
   const score=n=>{const x=DB[n];return(x.supers.includes('Legendary')?20:0)+(x.types.includes('Creature')||x.types.includes('Planeswalker')?10:0)+((x.cost||'').match(/\{/g)||[]).length;};
   return nl.sort((a,b)=>score(b)-score(a))[0]||'Force of Will';}
@@ -5902,17 +6294,19 @@ function parseList(text){const main=new Map();const unknown=new Map();const side
   return{cards:[...main.entries()],side:[...sideM.entries()],sideUnknown:[...sideU.entries()],unknown:[...unknown.entries()],errs,total};}
 let chosenDeck='sns';
 // ---- formats: Legacy and Vintage ----
-let FORMAT='legacy';try{FORMAT=localStorage.getItem('ld_format')==='vintage'?'vintage':'legacy';}catch(e){}
-const FORMATS={legacy:'Legacy',vintage:'Vintage'};
+let FORMAT='legacy';try{const f=localStorage.getItem('ld_format');FORMAT=f==='vintage'||f==='throwback'?f:'legacy';}catch(e){}
+const FORMATS={legacy:'Legacy',vintage:'Vintage',throwback:'Throwback 2013'};
 const VINTAGE_RESTRICTED=new Set(["Ancestral Recall","Balance","Black Lotus","Brainstorm","Chalice of the Void","Channel","Demonic Consultation","Demonic Tutor","Dig Through Time","Flash","Gitaxian Probe","Golgari Grave-Troll","Gush","Imperial Seal","Karn, the Great Creator","Library of Alexandria","Lion's Eye Diamond","Lodestone Golem","Lotus Petal","Mana Crypt","Mana Vault","Memory Jar","Mental Misstep","Merchant Scroll","Mind's Desire","Monastery Mentor","Mox Emerald","Mox Jet","Mox Pearl","Mox Ruby","Mox Sapphire","Mystic Forge","Mystical Tutor","Narset, Parter of Veils","Necropotence","Sol Ring","Strip Mine","The Fantasticar","Thorn of Amethyst","Time Vault","Time Walk","Timetwister","Tinker","Tolarian Academy","Treasure Cruise","Trinisphere","Urza's Saga","Vampiric Tutor","Vexing Bauble","Wheel of Fortune","Windfall","Yawgmoth's Will"]);
 const VINTAGE_BANNED=new Set(["Chaos Orb","Falling Star","Shahrazad"]);
 const LEGACY_BANNED=new Set(["Ancestral Recall","Arcum's Astrolabe","Balance","Bazaar of Baghdad","Black Lotus","Candelabra of Tawnos","Channel","Chaos Orb","Deathrite Shaman","Demonic Consultation","Demonic Tutor","Dig Through Time","Dreadhorde Arcanist","Earthcraft","Entomb","Expressive Iteration","Falling Star","Fastbond","Flash","Frantic Search","Gitaxian Probe","Goblin Recruiter","Grief","Gush","Hermit Druid","Imperial Seal","Library of Alexandria","Lurrus of the Dream-Den","Mana Crypt","Mana Drain","Mana Vault","Memory Jar","Mental Misstep","Mind Twist","Mishra's Workshop","Mox Emerald","Mox Jet","Mox Pearl","Mox Ruby","Mox Sapphire","Mystical Tutor","Nadu, Winged Wisdom","Necropotence","Oath of Druids","Oko, Thief of Crowns","Psychic Frog","Ragavan, Nimble Pilferer","Sensei's Divining Top","Shahrazad","Skullclamp","Sol Ring","Sowing Mycospawn","Strip Mine","Survival of the Fittest","The Fantasticar","Time Vault","Time Walk","Timetwister","Tinker","Tolarian Academy","Treasure Cruise","Troll of Khazad-dûm","Undercity Informer","Underworld Breach","Vampiric Tutor","Vexing Bauble","Wheel of Fortune","White Plume Adventurer","Windfall","Wrenn and Six","Yawgmoth's Bargain","Yawgmoth's Will","Zirda, the Dawnwaker"]);
 function formatIssues(cards,side,fmt){const errs=[];const tot=new Map();for(const [n,k] of [...cards,...(side||[])])tot.set(n,(tot.get(n)||0)+k);
   if(fmt==='vintage'){for(const [n,k] of tot){if(VINTAGE_BANNED.has(n))errs.push(`${n} is banned in Vintage.`);else if(VINTAGE_RESTRICTED.has(n)&&k>1)errs.push(`${n} is restricted in Vintage: one copy across main deck and sideboard (you have ${k}).`);}}
+  else if(fmt==='throwback'){const later=new Set(['Arcum\'s Astrolabe','Deathrite Shaman','Dig Through Time','Dreadhorde Arcanist','Expressive Iteration','Gitaxian Probe','Gush','Lurrus of the Dream-Den','Nadu, Winged Wisdom','Oko, Thief of Crowns','Psychic Frog','Ragavan, Nimble Pilferer','Sensei\'s Divining Top','Sowing Mycospawn','Treasure Cruise','Wrenn and Six','Zirda, the Dawnwaker','Underworld Breach','Grief','Fable of the Mirror-Breaker','Troll of Khazad-dûm']);
+    for(const [n] of tot)if(LEGACY_BANNED.has(n)&&!later.has(n))errs.push(`${n} was banned in Legacy in 2013.`);}
   else for(const [n] of tot)if(LEGACY_BANNED.has(n))errs.push(`${n} is banned in Legacy. Switch to Vintage at the top of the page to use it.`);
   return errs;}
 const fmtOf=d=>d.format||'legacy';
-function aiPool(){return FORMAT==='vintage'?PRESETS.filter(p=>p.format==='vintage').map(p=>p.id):AI_CHOICES;}
+function aiPool(){return FORMAT==='legacy'?AI_CHOICES:PRESETS.filter(p=>p.format===FORMAT).map(p=>p.id);}
 function allDecks(){return[...PRESETS,...(store().decks||[])].filter(d=>fmtOf(d)===FORMAT);}
 function setFormat(f){if(!FORMATS[f]||f===FORMAT)return;FORMAT=f;try{localStorage.setItem('ld_format',f);}catch(e){}chosenAI='random';const ds=allDecks();
   let last=null;try{last=localStorage.getItem('ld_deck_'+f);}catch(e){}chosenDeck=ds.some(d=>d.id===last)?last:ds[0].id;renderSetup();checkImport();}
@@ -5938,7 +6332,12 @@ const ARCH={sns:['Combo','Show and Tell or Sneak Attack an Emrakul or Atraxa ont
  voath:['Combo','Oath of Druids cheats Atraxa into play; Forbidden Orchard gives the opponent creatures.'],voutcome:['Combo','Bounce zero-cost artifacts with Paradoxical Outcome and draw the deck.'],
  vjewel:['Combo','Workshop and Tinker into Coveted Jewel, The One Ring and Time Vault.'],vbreach:['Combo','Underworld Breach recasts Brain Freeze and cantrips from the graveyard.'],
  vdredge:['Graveyard','Bazaar of Baghdad dredges the library away; Ichorid, Amalgam and Narcomoeba attack.'],vdoom:['Combo','Dark Ritual into Doomsday, then Street Wraiths and cantrips to Thassa\'s Oracle.'],
- vstorm:['Combo','Power, rituals and tutors chain into Tendrils of Agony or Tinker.'],vspy:['Combo','No lands: Balustrade Spy or Undercity Informer mills everything, then Dread Return.']};
+ vstorm:['Combo','Power, rituals and tutors chain into Tendrils of Agony or Tinker.'],
+ tb_dnt:['Aggro','The GP Strasbourg winner: Thalia, Aether Vial, Karakas and Rishadan Port tax them out of the game.'],tb_canadian:['Tempo','Delver, Mongoose and Goyf behind Stifle, Daze and Wasteland.'],
+ tb_merfolk:['Aggro','Aether Vial and five kinds of lords; islandwalk punishes every blue deck.'],tb_maverick:['Midrange','Knight of the Reliquary and Green Sun\'s Zenith; Punishing Fire plus Grove loops forever.'],
+ tb_sns:['Combo','Show and Tell or Sneak Attack into Emrakul or Griselbrand off Ancient Tomb.'],tb_teamamerica:['Tempo','Hymn to Tourach, Abrupt Decay and Wasteland: the Sultai tempo deck of 2013.'],
+ tb_shardless:['Midrange','Shardless Agent cascades into Ancestral Vision; Jace and Goyf finish.'],tb_miracles:['Control','Sensei\'s Divining Top sets up Terminus and Entreat the Angels on the opponent\'s turn.'],
+ tb_elves:['Combo','Glimpse of Nature and Heritage Druid chain elves into Natural Order for Craterhoof.'],tb_ant:['Combo','Ad Nauseam Tendrils: rituals, LED and Infernal Tutor into Past in Flames.'],vspy:['Combo','No lands: Balustrade Spy or Undercity Informer mills everything, then Dread Return.']};
 const ARCH_ORDER=['All','Aggro','Tempo','Midrange','Control','Prison','Combo','Graveyard','Yours'];
 function archOf(d){return d.custom?'Custom':(ARCH[d.id]||['Combo'])[0];}
 function blurbOf(d){return d.custom?`Your imported deck · ${d.cards.reduce((a,c)=>a+c[1],0)} cards`:(ARCH[d.id]||['',d.source||''])[1];}
@@ -5949,7 +6348,7 @@ function recFor(id,vs){try{const r=JSON.parse(localStorage.getItem('ld_record')|
 function artOfDeck(d){const s=sigOf(d);const prev=ART_CARD;ART_CARD={name:s,print:d.prints&&d.prints[s]?d.prints[s][0]:undefined};try{return artImg(s,'art_crop');}finally{ART_CARD=prev;}}
 function renderSetup(){const decks=allDecks();if(!decks.some(d=>d.id===chosenDeck))chosenDeck=decks[0].id;try{localStorage.setItem('ld_deck_'+FORMAT,chosenDeck);}catch(e){}
   {const fb=$('#fmtBtn');if(fb)fb.firstChild.textContent=FORMATS[FORMAT]+' ';for(const o of document.querySelectorAll('[data-fmt]'))o.setAttribute('aria-checked',o.dataset.fmt===FORMAT);document.body.dataset.format=FORMAT;
-   const k=$('#setup .kicker');if(k)k.textContent=`${FORMATS[FORMAT]} · Real rules engine · ${PRESETS.filter(p=>fmtOf(p)===FORMAT).length} tournament decks`;const bt=$('#brandFmt');if(bt)bt.textContent=FORMATS[FORMAT];const ld=$('#setup .hero .lede');if(ld)ld.textContent=`Pick a deck, pick your opponent, and play ${FORMATS[FORMAT]} against a computer that looks ahead before every move.`;document.title=`Malfegor ${FORMATS[FORMAT]} Showdown`;}
+   const k=$('#setup .kicker');if(k)k.textContent=`${FORMATS[FORMAT]} · Real rules engine · ${PRESETS.filter(p=>fmtOf(p)===FORMAT).length} tournament decks`;const bt=$('#brandFmt');if(bt)bt.textContent=FORMATS[FORMAT];const ld=$('#setup .hero .lede');if(ld)ld.textContent=FORMAT==='throwback'?'Legacy as it was in April 2013: the top 10 decks from Grand Prix Strasbourg, exactly as they were played. Throwback decks only face each other.':`Pick a deck, pick your opponent, and play ${FORMATS[FORMAT]} against a computer that looks ahead before every move.`;document.title=`Malfegor ${FORMATS[FORMAT]} Showdown`;}
   // one dropdown per side, grouped by archetype
   const groups=(list,sel)=>{const by={};for(const d of list){const a=archOf(d);(by[a]=by[a]||[]).push(d);}
     return [...ARCH_ORDER,'Custom'].filter((a,i,arr)=>by[a]&&arr.indexOf(a)===i).map(a=>`<optgroup label="${a==='Custom'?'Your imported decks':a}">${by[a].map(d=>{const g=sel==='deck'?recFor(d.id):recFor(chosenDeck,d.id);
