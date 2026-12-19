@@ -3,7 +3,7 @@
 <title>Malfegor Legacy Showdown</title>
 <meta name="claude:search" content="A browser game for playing Magic: The Gathering Legacy against a computer opponent, with a full turn structure, priority passing, the stack and automatic stops when you can respond. Full-screen game table in the style of a digital card client: fanned hand, card-art avatars with life totals, a phase rail across the middle, a card stack on the right and a large action button. Includes eleven meta decks, AI opponents and decklist import that checks every card is supported.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Crimson+Pro:ital,wght@0,400;0,600;1,400&family=Marcellus&family=Marcellus+SC&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Crimson+Pro:ital,wght@0,400;0,600;1,400&family=Marcellus&family=Marcellus+SC&family=Goudy+Bookletter+1911&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 /* VOICE: an arena at night: the board is lit, the chrome recedes, your move glows.
    IDEA: a digital card table: two halves meeting at a lit seam, hand fanned off the bottom edge, opponent's hand peeking from the top.
@@ -77,7 +77,7 @@ body.ingame .mi.danger{margin-bottom:4px;border-bottom:1px solid var(--line);bor
    <button class="mi" id="logBtn">Game log</button>
    <button class="mi" id="avAdjBtn" title="Drag a hero portrait to show their face; scroll or pinch to zoom">Adjust portraits</button>
    <button class="mi" id="realBtn" title="Switch between real card scans and the text frame">Card style: Real</button>
-   <button class="mi" id="warnBtn" title="Ask before you target your own things with something harmful, or end your turn without playing a land">Misclick warnings: On</button><button class="mi" id="artBtn" title="Collector favourites: the most sought-after art for each card. Original: art from the card's first printing.">Card art: Collector favourites</button><button class="mi" id="foilBtn" title="Holographic foil shine on every card">Foil cards: Off</button><button class="mi" id="layoutBtn" title="Switch between the desktop and mobile layouts">Layout: Auto</button><button class="mi" id="fs">Full screen</button>
+   <button class="mi" id="warnBtn" title="Ask before you target your own things with something harmful, or end your turn without playing a land">Misclick warnings: On</button><button class="mi" id="oldBtn" title="Old border: every card drawn in the classic 1997 frame with its original art — even cards that were never printed that way">Card frames: Modern</button><button class="mi" id="artBtn" title="Collector favourites: the most sought-after art for each card. Original: art from the card's first printing.">Card art: Collector favourites</button><button class="mi" id="foilBtn" title="Holographic foil shine on every card">Foil cards: Off</button><button class="mi" id="layoutBtn" title="Switch between the desktop and mobile layouts">Layout: Auto</button><button class="mi" id="fs">Full screen</button>
    <button class="mi" id="newGame">Leave to deck select</button>
   </div></div></header>
 
@@ -702,6 +702,34 @@ body.logopen #side{transform:none}
 .grid .slot{transition:transform .15s}.grid .slot:hover{transform:translateY(-4px)}
 .grid .slot.tapped{width:var(--cw);height:calc(var(--cw)*1.4)}.grid .slot.tapped .mc{transform:none;left:0}
 .ztag{position:absolute;z-index:3;top:-9px;left:50%;transform:translateX(-50%);background:#5a4bb0;color:#fff;font:600 10px/1 Inter;font-style:normal;padding:3px 6px;border-radius:6px;white-space:nowrap}
+
+/* ---------- Old border (1997 frame) for every card ---------- */
+body.oldborder .mc,body.oldborder .big{--ob-frame:#cfc6b0;--ob-ink:#111;border:0!important;background:#0c0c0c!important;padding:calc(var(--cw)*.055)!important;color:var(--ob-ink)!important}
+body.oldborder .big{padding:14px!important;border-radius:14px!important}
+body.oldborder .mc>.hd,body.oldborder .mc>.art,body.oldborder .mc>.tl,body.oldborder .mc>.tx,body.oldborder .big>.hd,body.oldborder .big>.art,body.oldborder .big>.tl,body.oldborder .big>.ot{position:relative}body.oldborder .mc .ptb,body.oldborder .mc .bds{z-index:3}
+body.oldborder .mc::before,body.oldborder .big::before{content:"";position:absolute;inset:calc(var(--cw)*.055);border-radius:3px;background:var(--ob-tex);z-index:0}
+body.oldborder .big::before{inset:14px}
+body.oldborder .f-W{--ob-tex:radial-gradient(circle at 30% 20%,#fbf6e3,#e6dcc0 55%,#cfc39f);--ob-frame:#e9e1c8}
+body.oldborder .f-U{--ob-tex:radial-gradient(circle at 30% 20%,#7fb4e6,#2f6eb3 60%,#1e4f86)}
+body.oldborder .f-B{--ob-tex:radial-gradient(circle at 30% 20%,#6d6670,#3a3440 60%,#1d1a20)}
+body.oldborder .f-R{--ob-tex:radial-gradient(circle at 30% 20%,#f0957b,#c4472b 60%,#8c2a17)}
+body.oldborder .f-G{--ob-tex:radial-gradient(circle at 30% 20%,#86c48f,#3d8a50 60%,#215c31)}
+body.oldborder .f-m{--ob-tex:radial-gradient(circle at 30% 20%,#f1dc9a,#c9a548 60%,#8f6d22)}
+body.oldborder .f-c{--ob-tex:radial-gradient(circle at 30% 20%,#c9b9a4,#9b8670 60%,#6f5d4b)}
+body.oldborder .f-land{--ob-tex:radial-gradient(circle at 30% 20%,#c9b296,#8f7656 60%,#5c4a33)}
+body.oldborder .mc .hd,body.oldborder .big .hd{z-index:1;padding:1px 3px}
+body.oldborder .mc .nm,body.oldborder .big .nm{font-family:'Goudy Bookletter 1911',Georgia,serif!important;font-weight:400!important;color:#111;text-shadow:0 0 1px rgba(255,255,255,.4)}
+body.oldborder .f-B .nm,body.oldborder .f-U .nm,body.oldborder .f-R .nm,body.oldborder .f-G .nm,body.oldborder .f-land .nm,body.oldborder .f-c .nm{color:#fff;text-shadow:0 1px 1px #000}
+body.oldborder .mc .art,body.oldborder .big .art{z-index:1;border-radius:0!important;border:2px solid #0c0c0c;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25),0 0 0 1px rgba(255,255,255,.18);background:#222!important}
+body.oldborder .big .art{height:44%!important;margin:6px 4px!important}
+body.oldborder .mc .art .ai,body.oldborder .big .art .ai{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+body.oldborder .mc .tl,body.oldborder .big .tl{z-index:1;font-family:'Goudy Bookletter 1911',Georgia,serif;font-weight:400;border:0;color:#111}
+body.oldborder .f-B .tl,body.oldborder .f-U .tl,body.oldborder .f-R .tl,body.oldborder .f-G .tl,body.oldborder .f-land .tl,body.oldborder .f-c .tl{color:#fff;text-shadow:0 1px 1px #000}
+body.oldborder .mc .tx,body.oldborder .big .ot{z-index:1;border-radius:0!important;background:rgba(236,228,206,.95)!important;border:2px solid #0c0c0c;box-shadow:inset 0 0 0 1px rgba(255,255,255,.4);font-family:'Goudy Bookletter 1911',Georgia,serif!important;color:#111!important;margin:0 4px}
+body.oldborder .big .bpt{font-family:'Goudy Bookletter 1911',Georgia,serif!important;font-weight:400!important;background:transparent!important;color:#111!important;border:0!important;box-shadow:none!important;text-shadow:0 0 2px rgba(255,255,255,.7)}
+body.oldborder .f-B .bpt,body.oldborder .f-U .bpt,body.oldborder .f-R .bpt,body.oldborder .f-G .bpt,body.oldborder .f-c .bpt{color:#fff!important;text-shadow:0 1px 2px #000}
+body.oldborder .mc.artmode .bfa{inset:auto;left:9%;right:9%;top:17%;width:auto;height:46%;border:1px solid #0c0c0c;z-index:1;transform:none;object-position:50% 35%}
+body.oldborder .mc.artmode .hd{z-index:2}
 
 .bigwrap .bptlive{position:absolute;right:4%;bottom:3%;z-index:5;padding:4px 12px;border-radius:10px;font:900 26px/1 Inter,system-ui,sans-serif;color:#fff;background:rgba(12,16,24,.92);border:2px solid #d9dde4;box-shadow:0 3px 12px rgba(0,0,0,.6)}
 .bigwrap .bptlive.up{border-color:#4ade80;color:#bbf7d0}.bigwrap .bptlive.down{border-color:#f87171;color:#fecaca}
@@ -5502,8 +5530,9 @@ function cardHTML0(x,o={}){const q=x.card?x:null;const c=q?q.card:x;const d=DEF(
       <span class="afb">${glyph(d)}</span>${art}<span class="np">${esc(q.faceName||d.name)}</span>${stat}${bd.length?`<div class="bds">${bd.join('')}</div>`:''}${sick?'<i class="zz" title="Summoning sick">z<sup>z</sup></i>':''}${FOILFX()}</div></div>`;}
   return `<div class="slot${q&&q.tapped?' tapped':''}${o.num?' numd':''}${o.slotCls?' '+o.slotCls:''}${o.live&&FLY.hide.has(cid)?' arriving':''}" ${attr}${o.live&&cid?` data-c="${cid}"`:''} data-name="${esc(d.name)}"${o.style?` style="${o.style}"`:''}>${o.num?`<i class="ord">${o.num}</i>`:''}${o.tag?`<i class="ztag">${o.tag}</i>`:''}<div class="${cl.join(' ')}">
     <div class="hd"><span class="nm">${esc(d.name)}</span>${o.hand?nowCostHTML(c,d):`<span class="cost">${pips(d.cost)}</span>`}</div>
-    <div class="art">${glyph(d)}${REAL?'':artImg(d.name,'art_crop')}</div><div class="tl">${esc(typeLine(d))}</div>${d.supers.includes('Basic')?'':`<div class="tx">${miniText(d)}</div>`}${REAL?artImg(d.name,'normal').replace('class="ai"','class="full"'):''}${pt}${badges.length?`<div class="bds">${badges.join('')}</div>`:''}${FOILFX()}</div></div>`;}
+    <div class="art">${glyph(d)}${(REAL&&!OLDB)?'':artImg(d.name,'art_crop')}</div><div class="tl">${esc(typeLine(d))}</div>${d.supers.includes('Basic')?'':`<div class="tx">${miniText(d)}</div>`}${(REAL&&!OLDB)?artImg(d.name,'normal').replace('class="ai"','class="full"'):''}${pt}${badges.length?`<div class="bds">${badges.join('')}</div>`:''}${FOILFX()}</div></div>`;}
 let REAL=true;try{REAL=localStorage.getItem('ld_real')!=='0';}catch(e){}
+let OLDB=false;try{OLDB=localStorage.getItem('ld_old')==='1';}catch(e){}
 const ARTFAIL=new Set();
 let ARTSET='best',FOIL=false,WARN=true;try{ARTSET=localStorage.getItem('ld_art')||'best';FOIL=localStorage.getItem('ld_foil')==='1';WARN=localStorage.getItem('ld_warn')!=='0';}catch(e){}
 HOOKS.warnMisclicks=()=>WARN;
@@ -5513,7 +5542,7 @@ const isBackOf=(front,name)=>!!(DB[front]&&(DB[front].back===name||DB[front].mdf
 function printId(name){const c=ART_CARD;if(c&&c.print){if(c.name===name)return c.print;if(isBackOf(c.name,name))return 'B'+c.print;return null;}
   if(!c&&HUMAN_PRINTS[name]&&HUMAN_PRINTS[name].length)return HUMAN_PRINTS[name][0];return null;}
 const sfURL=(f,v)=>{const b=f[0]==='B',id=b?f.slice(1):f;return `https://cards.scryfall.io/${v}/${b?'back':'front'}/${id[0]}/${id[1]}/${id}.jpg`;};
-function artURL(name,v,noPrint){const p=noPrint?null:printId(name);if(p)return sfURL(p,v);const f=(ARTSET==='best'&&BEST[name])||FIRST[name];if(f){const b=f[0]==='B',id=b?f.slice(1):f;return `https://cards.scryfall.io/${v}/${b?'back':'front'}/${id[0]}/${id[1]}/${id}.jpg`;}return `https://api.scryfall.com/cards/named?exact=${encodeURIComponent(name)}&format=image&version=${v}`;}
+function artURL(name,v,noPrint){const p=noPrint?null:printId(name);if(p)return sfURL(p,v);const f=(ARTSET==='best'&&!OLDB&&BEST[name])||FIRST[name];if(f){const b=f[0]==='B',id=b?f.slice(1):f;return `https://cards.scryfall.io/${v}/${b?'back':'front'}/${id[0]}/${id[1]}/${id}.jpg`;}return `https://api.scryfall.com/cards/named?exact=${encodeURIComponent(name)}&format=image&version=${v}`;}
 // cards added after the art maps were built: look up their collector-favourite and original art once, then remember it
 const ARTQ=[];let ARTBUSY=false;const ARTASKED=new Set();
 try{const c=JSON.parse(localStorage.getItem('ld_artids')||'{}');for(const n in c){if(c[n].b&&!BEST[n])BEST[n]=c[n].b;if(c[n].f&&!FIRST[n])FIRST[n]=c[n].f;}}catch(e){}
@@ -5541,7 +5570,7 @@ function bigCard0(name,q){const d=DB[name]||TOK[name];if(!d)return'';
   const pt=d.pt?`<b class="bpt">${q?power(q):d.pt[0]}/${q?tough(q):d.pt[1]}</b>`:'';
   // on the battlefield: current power/toughness over the card picture (green when pumped, red when shrunk)
   let live='';if(q&&d.pt&&isCreature(q)){const P0=power(q),T0=tough(q),bp=+d.pt[0],bt=+d.pt[1];const cls=(P0>bp||T0>bt)?'up':(P0<bp||T0<bt)?'down':'';live=`<b class="bptlive ${cls}">${P0}/${T0}</b>`;}
-  return `<div class="bigwrap">${live}${artImg(name,'normal').replace('class="ai"','class="real"')}<div class="big ${frame(d)}"><div class="hd"><span class="nm">${esc(d.name)}</span><span class="cost">${pips(d.cost)}</span></div>
+  return `<div class="bigwrap">${live}${OLDB?'':artImg(name,'normal').replace('class="ai"','class="real"')}<div class="big ${frame(d)}"><div class="hd"><span class="nm">${esc(d.name)}</span><span class="cost">${pips(d.cost)}</span></div>
    <div class="art">${glyph(d)}${artImg(name,'art_crop')}</div><div class="tl">${esc(typeLine(d))}</div><div class="ot">${d.text.split('\n').map(l=>`<p>${pips(l)}</p>`).join('')}</div>${pt}</div></div>
    ${st.length?`<ul class="state">${st.map(s=>`<li>${esc(s)}</li>`).join('')}</ul>`:''}`;}
 function showPreview(name,pid,anchor){const q=pid&&G?byId(+pid):null;const el=$('#preview');el.innerHTML=bigCard(name,q);
@@ -5597,7 +5626,7 @@ function stackHTML(){const items=G.stack.slice();if(!items.length)return '';
     const fresh=!SEEN.has(it);SEEN.add(it);
     const sc=it.kind==='spell'&&it.card?it.card.id:0;
     return `<div class="sitem ${isMe(it.controller)?'mine':'theirs'}${top?' stop':''}${fresh&&!sc?' new':''}${G.resolving===it?' res':''}${it.kind!=='spell'?' abil':''}${sc&&FLY.hide.has(sc)?' arriving':''}" data-name="${esc(nm)}"${sc?` data-c="${sc}"`:''} data-sid="${it.id}" style="--k:${k}">
-      <div class="simg">${artImg(nm,'normal')}<span class="sfb">${esc(nm2)}</span></div>
+      <div class="simg">${artImg(nm,OLDB?'art_crop':'normal')}<span class="sfb">${esc(nm2)}</span></div>
       <div class="scap"><b>${esc(nm2)}</b><span>${kind}${it.kind!=='spell'?': '+esc(it.label||''):''}${it.uncounterable?' · can\'t be countered':''}</span>${tl}${(typeof counterHint==='function'&&!isMe(it.controller)&&it.kind==='spell'&&!it.uncounterable)?counterHint(it):''}</div></div>`;}).join('')}</div>`;}
 function nextStepLabel(){const i=STEPS.indexOf(G.step);for(let k=i+1;k<STEPS.length;k++){const s=STEPS[k];if(s==='cleanup')break;if(['blockers','damage','combat_end'].includes(s)&&G.skipCombat)continue;return STEP_LABEL[s];}return 'Next turn';}
 const PH_TINY={upkeep:'Up',draw:'Draw',main1:'M1',combat_begin:'Cmb',attackers:'Atk',blockers:'Blk',damage:'Dmg',combat_end:'EoC',main2:'M2',end:'End'};
@@ -5973,8 +6002,9 @@ function initSetup(){renderSetup();
 }
 
 
-function artBtns(){const a=$('#artBtn'),f=$('#foilBtn'),w=$('#warnBtn');if(w)w.textContent='Misclick warnings: '+(WARN?'On':'Off');if(a)a.textContent='Card art: '+(ARTSET==='best'?'Collector favourites':'Original printings');if(f)f.textContent='Foil cards: '+(FOIL?'On':'Off');document.body.classList.toggle('foil',FOIL);}
-document.addEventListener('click',e=>{const wb=e.target.closest('#warnBtn');if(wb){WARN=!WARN;try{localStorage.setItem('ld_warn',WARN?'1':'0');}catch(x){}artBtns();return;}const a=e.target.closest('#artBtn'),f=e.target.closest('#foilBtn');if(!a&&!f)return;
+function artBtns(){const a=$('#artBtn'),f=$('#foilBtn'),w=$('#warnBtn');if(w)w.textContent='Misclick warnings: '+(WARN?'On':'Off');if(a)a.textContent='Card art: '+(ARTSET==='best'?'Collector favourites':'Original printings');if(f)f.textContent='Foil cards: '+(FOIL?'On':'Off');document.body.classList.toggle('foil',FOIL);const ob=$('#oldBtn');if(ob)ob.textContent='Card frames: '+(OLDB?'Old border':'Modern');document.body.classList.toggle('oldborder',OLDB);}
+document.addEventListener('click',e=>{const wb=e.target.closest('#warnBtn');if(wb){WARN=!WARN;try{localStorage.setItem('ld_warn',WARN?'1':'0');}catch(x){}artBtns();return;}const a=e.target.closest('#artBtn'),f=e.target.closest('#foilBtn'),ob=e.target.closest('#oldBtn');if(!a&&!f&&!ob)return;
+  if(ob){OLDB=!OLDB;ARTFAIL.clear();try{localStorage.setItem('ld_old',OLDB?'1':'0');}catch(x){}}
   if(a){ARTSET=ARTSET==='best'?'first':'best';ARTFAIL.clear();try{localStorage.setItem('ld_art',ARTSET);}catch(x){}}
   if(f){FOIL=!FOIL;try{localStorage.setItem('ld_foil',FOIL?'1':'0');}catch(x){}}
   artBtns();document.querySelectorAll('img[data-n]').forEach(i=>{const s=artURL(i.dataset.n,i.dataset.v);if(i.src!==s)i.src=s;});if(G)render();});
