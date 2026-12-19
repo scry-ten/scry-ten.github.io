@@ -1151,6 +1151,8 @@ function leaveBF(q,zone){const i=G.bf.indexOf(q);if(i<0)return false;if(q.uneart
   if(q.prepared)unprepare(q);
   const d=DEF(q);if(d.ltb)d.ltb(q,zone);
   const where=q.card.token?null:toZone(q.card,zone);if(where==='gy'&&isCreatureDef(d)&&d.dies)d.dies(q);
+  if(q.earthbent&&where&&(where==='gy'||where==='exile')){const card=q.card,owner=card.owner,z=where;
+    trig(q.ctl,card,`Earthbend: return ${card.name} to the battlefield tapped`,async()=>{if(zoneOf(card)!==z)return;const r=await putOntoBattlefield(card,owner);const nq=r&&r.card?r:G.bf.find(x=>x.card===card);if(nq)nq.tapped=true;log(`${card.name} returns to the battlefield tapped`);});}
   if(zone==='gy'&&isCreatureDef(d))for(const w of G.bf)if(DEF(w).onCreatureDies)DEF(w).onCreatureDies(w,q);
   if(zone==='gy'&&isCreatureDef(d)&&(where==='gy'||q.card.token)){const owner=q.card.owner;
     for(const pl of G.players)for(const b of pl.gy.filter(c=>c.name==='Bridge from Below')){
@@ -3055,7 +3057,10 @@ D({name:'Petrified Hamlet',type:'Land',text:'When this land enters, choose a lan
     log(`Petrified Hamlet names ${q.named}`);}});
 D({name:'Badgermole Cub',cost:'{1}{G}',type:'Creature — Badger Mole',pt:[2,2],text:'When this creature enters, earthbend 1. (Target land you control becomes a 0/0 creature with haste that\'s still a land. Put a +1/+1 counter on it. When it dies or is exiled, return it to the battlefield tapped.)\nWhenever you tap a creature for mana, add an additional {G}.',
   etb:q=>trig(q.ctl,q,'Earthbend 1',async it=>{const t=T1(it,0);if(t)earthbend(t.q,1);},{tspecs:[{label:'target land you control',k:'perm',f:x=>isLand(x)&&x.ctl===q.ctl}],ai:(i,legal)=>[legal.map(r=>byId(r.id)).filter(Boolean).sort((a,b)=>permValue(a)-permValue(b)).map(x=>({k:'perm',id:x.id}))[0]].filter(Boolean)})});
-function earthbend(q,n){q.animate={pt:[0,0]};q.haste=true;q.counters.p1p1=(q.counters.p1p1||0)+n;q.earthbent=true;log(`${cn(q)} becomes a creature with ${n} +1/+1 counter${n===1?'':'s'}`);}
+// Earthbend N: target land you control becomes a 0/0 creature with haste that's still a land, gets N +1/+1 counters,
+// and when it dies or is exiled it returns to the battlefield tapped.
+function earthbend(q,n){if(!onBF(q))return;q.animate={pt:[0,0]};q.haste=true;q.addKw=[...new Set([...(q.addKw||[]),'haste'])];q.counters.p1p1=(q.counters.p1p1||0)+n;q.earthbent=true;
+  log(`Earthbend ${n}: ${cn(q)} becomes a 0/0 land creature with haste and gets ${n} +1/+1 counter${n===1?'':'s'} (now ${power(q)}/${tough(q)})`);}
 D({name:'Giant\'s Boulder',cost:'{1}',type:'Artifact',text:'When this artifact enters, scry 2.\n{1}, {T}: Add one mana of any color.\n{7}, {T}, Sacrifice this artifact: Destroy target permanent.',
   etb:q=>trig(q.ctl,q,'Scry 2',async()=>scry(q.ctl,2)),
   abilities:[manaAb('{1}, {T}: add one mana of any color',{mana:'{1}',tap:1},async p=>{poolAdd(p,await anyColor(p,'Giant\'s Boulder'),'Giant\'s Boulder');}),
