@@ -70,7 +70,7 @@ h1 span{display:block;font:600 16px/1.4 "Source Sans 3",sans-serif;color:var(--s
 .card.ready>img.base{visibility:visible}
 .card.anim>img.base{transition:filter .9s ease,transform .9s ease}
 .card[data-s="0"]>img.base{filter:blur(7cqw) grayscale(1) contrast(.75) brightness(.8)}
-.card[data-s="1"]>img.base,.card[data-s="2"]>img.base,.card[data-s="3"]>img.base,.card[data-s="4"]>img.base,.card[data-s="5"]>img.base,.card[data-s="6"]>img.base{filter:blur(2.6cqw) saturate(1.15)}
+.card[data-s="1"]>img.base,.card[data-s="2"]>img.base,.card[data-s="3"]>img.base,.card[data-s="4"]>img.base,.card[data-s="5"]>img.base,.card[data-s="6"]>img.base{filter:blur(7cqw) saturate(1.6) brightness(1.05)}
 .card.done>img.base{filter:none;transform:none}
 .card.done .ov{opacity:0!important;transform:scale(.96)!important}
 .ov{position:absolute;opacity:0;transform:translateY(6px) scale(.97);transition:opacity .5s,transform .5s;pointer-events:none}
@@ -215,12 +215,12 @@ const POOL={"a":["Brainstorm","Chain Lightning","Dark Confidant","Daze","Delver 
 {
 const STAGES=[
   ['Heavy blur','Shapes only, no colour'],
-  ['Colour','Less blur, the colour shows'],
+  ['Colour','Still blurred, but the colour shows'],
   ['Mana cost','Top right corner'],
   ['Set symbol','In its rarity colour'],
   ['Artist','Plus power and toughness'],
   ['Rules text','With the type line'],
-  ['Card art','The art box, unblurred'],
+  ['Card art','The art comes into focus'],
 ];
 const PTS=[100,80,60,45,30,20,10];
 const LAST=STAGES.length; // 7 = full card, round over
