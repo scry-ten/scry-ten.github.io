@@ -1895,11 +1895,15 @@ D({name:'Ancient Tomb',type:'Land',text:'{T}: Add {C}{C}. This land deals 2 dama
 D({name:'City of Traitors',type:'Land',text:'When you play another land, sacrifice City of Traitors.\n{T}: Add {C}{C}.',mana:[tapM([['C','C']])],
   onOtherLand:q=>trig(q.ctl,q,'Sacrifice City of Traitors',async()=>{if(onBF(q)){sacrifice(q);log(`${cn(q)} is sacrificed`);}})});
 D({name:'Eldrazi Temple',type:'Land',text:'{T}: Add {C}.\n{T}: Add {C}{C}. Spend this mana only to cast colorless Eldrazi spells or activate abilities of colorless Eldrazi.',mana:[tapM([['C']]),tapM([['C','C']],{restrict:'temple'})]});
+// the creature type most of a player's remaining creatures share (Goblin in Goblins, Eldrazi in Eldrazi…)
+function cavernType(p){const pl=P(p);const n={};for(const c of [...pl.hand,...pl.lib,...pl.gy]){const d=DEF(c);if(!d.types.includes('Creature')||d.changeling)continue;for(const t of d.subs)n[t]=(n[t]||0)+1;}
+  const best=Object.entries(n).sort((a,b)=>b[1]-a[1])[0];return best?best[0]:'Human';}
 D({name:'Cavern of Souls',type:'Land',text:'As Cavern of Souls enters, choose a creature type.\n{T}: Add {C}.\n{T}: Add one mana of any color. Spend this mana only to cast a creature spell of the chosen type, and that spell can\'t be countered.',
   mana:[tapM([['C']]),tapM(ANY,{restrict:'cavern'})],
   asEnters:async q=>{if(isHuman(q.ctl)){const pl=P(q.ctl);const set=new Set();for(const c of [...pl.hand,...pl.lib,...pl.gy]){const d=DEF(c);if(d.types.includes('Creature'))d.subs.forEach(s=>set.add(s));}
-      const opts=[...set].sort().map(s=>({label:s,value:s}));q.chosenType=opts.length?await HOOKS.ui.choose({title:'Cavern of Souls',text:'Choose a creature type.',options:opts}):'Human';}
-    else q.chosenType='Eldrazi';log(`${cn(q)}: chose ${q.chosenType}`);}});
+      const best=cavernType(q.ctl);const opts=[...set].sort((a,b)=>(b===best)-(a===best)||a.localeCompare(b)).map(s=>({label:s===best?`${s} (most of your creatures)`:s,value:s}));
+      q.chosenType=opts.length?await HOOKS.ui.choose({title:'Cavern of Souls',text:'Choose a creature type.',options:opts}):'Human';}
+    else q.chosenType=cavernType(q.ctl);log(`${cn(q)}: chose ${q.chosenType}`);}});
 D({name:'Abundant Countryside',type:'Land',text:'{T}: Add {C}.\n{T}: Add one mana of any color. Spend this mana only to cast a creature spell.\n{6}, {T}: Create a 1/1 colorless Shapeshifter creature token with changeling. (It\'s every creature type.)',
   mana:[tapM([['C']]),tapM(ANY,{restrict:'creature'})],
   abilities:[{label:'Create a 1/1 Shapeshifter token',cost:{mana:'{6}',tap:1},effect:async it=>makeToken(it.controller,'Shapeshifter',1)}]});
