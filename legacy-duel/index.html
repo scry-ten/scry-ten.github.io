@@ -1328,7 +1328,16 @@ function solve(p,cost,ctx,exclude){const pool=P(p).pool.filter(u=>unitOK(u,ctx))
   if(fit(pool,cost))return{acts:[]};
   const srcs=manaSources(p,ctx,cost,exclude);
   const maxU=pool.length+srcs.reduce((s,x)=>s+Math.max(...x.choices.map(c=>c.units.length)),0);if(maxU<costTotal(cost))return null;
-  let nodes=0;const acts=[];const units=[...pool];
+  // Find the cheapest way to pay: least mana wasted first, then the sources we least mind tapping (basics before duals,
+  // no Ancient Tomb pain or Lotus Petal when a land will do). Branch and bound: adding a source never makes a payment cheaper.
+  const tot=costTotal(cost);let nodes=0;const acts=[];const units=[...pool];let best=null;let pen=0;
+  const score=()=>Math.max(0,units.length-tot)*10+pen;
+  const bb=i=>{if(++nodes>20000)return;if(best&&score()>=best.score)return;if(fit(units,cost)){best={score:score(),acts:acts.slice()};return;}if(i>=srcs.length)return;const s=srcs[i];
+    for(const ch of s.choices){acts.push({q:s.q,ab:ch.ab,units:ch.units});units.push(...ch.units);pen+=s.pen||0;bb(i+1);pen-=s.pen||0;units.length-=ch.units.length;acts.pop();}
+    bb(i+1);};
+  bb(0);if(best)return{acts:best.acts};
+  // fallback (search too large): first payment that works
+  nodes=0;acts.length=0;units.length=0;units.push(...pool);
   const dfs=i=>{if(++nodes>30000)return false;if(fit(units,cost))return true;if(i>=srcs.length)return false;const s=srcs[i];
     for(const ch of s.choices){acts.push({q:s.q,ab:ch.ab,units:ch.units});units.push(...ch.units);if(dfs(i+1))return true;units.length-=ch.units.length;acts.pop();}
     return dfs(i+1);};
