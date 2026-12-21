@@ -1421,7 +1421,7 @@ function costModes(p,card){const d=DEF(card);const pl=P(p);const out=[];const z=
     if(d.adventure)out.push({id:'adventure',label:`Cast ${d.adventure.name} (${d.adventure.cost})`,ok:!!solve(p,spellCost(p,card,'adventure',0,null),spellCtx(card)),adv:true});
     if(d.warp)out.push({id:'warp',label:`Warp for ${d.warp}`,ok:!!solve(p,spellCost(p,card,'warp',0,null),spellCtx(card))});}
   else if(z==='exile'&&card.prepCopy&&prepSource(card,p))out.push({id:'normal',label:`Cast ${d.name} (prepared) (${d.cost})`,ok:okPay('normal')});
-  else if(z==='exile'&&own&&(card.onAdventure||(card.warpFrom&&G.turnNo>card.warpFrom)||(card.mayCastUntil&&G.turnNo<=card.mayCastUntil)))out.push({id:'normal',label:`Cast ${d.name} from exile (${d.cost})`,ok:okPay('normal')});
+  else if(z==='exile'&&own&&(d.castFromExile||card.onAdventure||(card.warpFrom&&G.turnNo>card.warpFrom)||(card.mayCastUntil&&G.turnNo<=card.mayCastUntil)))out.push({id:'normal',label:`Cast ${d.name} from exile (${d.cost})`,ok:okPay('normal')});
   else if(z==='exile'&&card.energyCast&&card.energyCast.by===p&&card.energyCast.turn===G.turnNo&&G.energyWindow===card.id)out.push({id:'energy',label:`Pay ${DEF(card).mv} energy`,ok:P(p).energy>=DEF(card).mv&&!!solve(p,spellCost(p,card,'energy',0,null),spellCtx(card))});
   else if(z==='exile'&&card.playBy===p&&card.playUntil>=G.turnNo)out.push({id:'normal',label:`Cast ${d.name} from exile (${d.cost})`,ok:okPay('normal')});
   else if(z==='lib'&&P(p).lib[0]===card&&forgeOK(p,card))out.push({id:'normal',label:`Cast ${d.name} from the top of your library (${d.cost})`,ok:okPay('normal')});
@@ -1676,7 +1676,7 @@ async function activateAbility(p,q,idx,plan){const H=!plan;const ab=DEF(q).abili
   const c=ab.cost||{};let sol={acts:[]};const cost=abManaCost(q,ab);const hasMana=costTotal(cost)>0;
   if(hasMana){sol=solve(p,cost,abilityCtx(q),c.tap?new Set([q.id]):null);if(!sol)return false;}
   if(hasMana)payMana(p,sol,cost,abilityCtx(q));
-  if(ab.boast)q.boastTurn=G.turnNo;if(c.tap)q.tapped=true;if(c.life)loseLife(p,c.life);if(c.sac)sacrifice(q);if(preSac){it.sacPower=isCreature(preSac)?power(preSac):0;it.sacMV=DEF(preSac).mv||0;if(ab.preCostBounce)leaveBF(preSac,'hand');else sacrifice(preSac);}if(ab.oncePerTurn)q.abTurn=G.turnNo;
+  if(ab.boast)q.boastTurn=G.turnNo;if(c.tap)q.tapped=true;if(c.life)loseLife(p,c.life);if(c.sac)sacrifice(q);if(preSac&&preSac!==q&&onBF(preSac)){it.sacPower=isCreature(preSac)?power(preSac):0;it.sacMV=DEF(preSac).mv||0;if(ab.preCostBounce)leaveBF(preSac,'hand');else sacrifice(preSac);}if(ab.oncePerTurn)q.abTurn=G.turnNo;
   if(ab.loyalty!==undefined){q.counters.loyalty=(q.counters.loyalty||0)+ab.loyalty;q.loyaltyTurn=G.turnNo;}
   if(ab.mana){await it.effect(it);log(`${who(p)} activated ${cn(q)}: ${ab.label}`,seatHuman(p)?'me':'op');return true;}
   G.stack.push(it);checkTargeted(it);
@@ -3253,7 +3253,7 @@ D({name:'Paradox Engine',cost:'{5}',type:'Legendary Artifact',text:'Whenever you
 surveilLand('Underground Mortuary','Swamp','Forest');
 surveilLand('Lush Portico','Forest','Plains');
 D({name:'Griselbrand',cost:'{4}{B}{B}{B}{B}',type:'Legendary Creature — Demon',pt:[7,7],kw:['flying','lifelink'],text:'Flying, lifelink\nPay 7 life: Draw seven cards.',
-  abilities:[{label:'Pay 7 life: draw seven cards',cost:{life:7},effect:async it=>draw(it.controller,7),preCost:async(p,q)=>{loseLife(p,7);return q;},ai:(p,q)=>P(p).life>=15&&G.active!==p&&G.step==='end'?{}:null}]});
+  abilities:[{label:'Pay 7 life: draw seven cards',cost:{life:7},effect:async it=>draw(it.controller,7),ai:(p,q)=>P(p).life>=15&&G.active!==p&&G.step==='end'?{}:null}]});
 D({name:'Tendrils of Agony',cost:'{2}{B}{B}',type:'Sorcery',text:'Target player loses 2 life and you gain 2 life.\nStorm (When you cast this spell, copy it for each spell cast before it this turn.)',
   spell:{targets:()=>[{label:'target player',k:'player'}],effect:async it=>{const t=T1(it,0);await stormRun(it,async()=>{if(t)loseLife(t.i,2);P(it.controller).life+=2;});}},
   aiCast:(p,c)=>(G.spells>=3||P(opp(p)).life<=2*(G.spells+1))?{mode:'normal',targets:[[{k:'player',i:opp(p)}]]}:null});
@@ -4675,6 +4675,43 @@ const TB2013=[
 ];
 for(const d of TB2013){d.format='throwback';d.era='2013';PRESETS.push(d);}
 
+// ===================== BUG Food Chain =====================
+const CAST_FROM_EXILE_TEXT='You may cast this card from exile.';
+D({name:'Food Chain',cost:'{2}{G}',type:'Enchantment',text:'Exile a creature you control: Add X mana of any one color, where X is 1 plus the exiled creature\'s mana value. Spend this mana only to cast creature spells.',
+  abilities:[{label:'Exile a creature you control: add X mana of one color (creature spells only)',mana:1,cost:{},ok:q=>G.bf.some(x=>x.ctl===q.ctl&&isCreature(x)),
+    preCost:async(p,q,plan)=>{const cr=G.bf.filter(x=>x.ctl===p&&isCreature(x));let t=plan&&plan.fcTarget?byId(plan.fcTarget):null;
+      if(!t){if(isHuman(p)){const r=await HOOKS.ui.cards({title:'Food Chain',text:'Exile a creature you control. You get 1 plus its mana value in mana of one color, for creature spells only.',cards:cr,min:1,max:1,cancel:true});t=r&&r[0];}
+        else t=cr.slice().sort((a,b)=>(DEF(b).castFromExile?1:0)-(DEF(a).castFromExile?1:0)||DEF(b).mv-DEF(a).mv)[0];}
+      if(!t)return null;q._fcX=(t.card.token?0:DEF(t).mv)+1;q._fcName=NM(t);leaveBF(t,'exile');log(`${who(p)} exile${vs(p,'s')} ${cn(t)} to Food Chain`);return q;},
+    effect:async it=>{const p=it.controller;const q=it.source;const n=q._fcX||1;let col=it.fcColor;
+      if(!col){if(isHuman(p))col=await HOOKS.ui.choose({title:'Food Chain',text:`Add ${n} mana of which color? (Only for creature spells.)`,options:[['B','Black'],['U','Blue'],['G','Green'],['W','White'],['R','Red']].map(([v,label])=>({label,value:v}))});
+        else{const need=P(p).hand.concat(P(p).exile).filter(c=>DEF(c).types.includes('Creature'));const cnt={};for(const c of need){const pc=parseCost(DEF(c).cost||'');for(const k of COLORS)cnt[k]=(cnt[k]||0)+(pc[k]||0);}col=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0]||'B';}}
+      P(p).pool.push(...Array.from({length:n},()=>({sym:col,restrict:'creature',src:'Food Chain'})));log(`Food Chain adds ${n} {${col}} (creature spells only)`);},
+    ai:()=>null}]});
+D({name:'Eternal Scourge',cost:'{3}',type:'Creature — Eldrazi Horror',pt:[3,3],castFromExile:1,text:'You may cast Eternal Scourge from exile.\nWhen Eternal Scourge becomes the target of a spell or ability an opponent controls, exile it.'});
+D({name:'Misthollow Griffin',cost:'{2}{U}{U}',type:'Creature — Griffin',pt:[3,3],kw:['flying'],castFromExile:1,text:'Flying\nYou may cast Misthollow Griffin from exile.'});
+D({name:'Khan, Vengeful Heart',cost:'{2}{B}{B}',type:'Legendary Creature — Human Warrior',pt:[5,3],castFromExile:1,text:'When Khan enters, you may sacrifice another creature or artifact. If you do, draw two cards.\nYou may cast this card from exile.',
+  etb:q=>trig(q.ctl,q,'You may sacrifice another creature or artifact to draw two cards',async()=>{const p=q.ctl;const el=G.bf.filter(x=>x.ctl===p&&x!==q&&(isCreature(x)||isArt(x)));if(!el.length)return;let s=null;
+    if(isHuman(p)){const r=await HOOKS.ui.cards({title:'Khan, Vengeful Heart',text:'You may sacrifice another creature or artifact. If you do, draw two cards.',cards:el,min:0,max:1,zeroLabel:'Don\'t sacrifice'});s=r&&r[0];}
+    else{const keep=new Set(['Eternal Scourge','Misthollow Griffin','Emrakul, the Aeons Torn','Uro, Titan of Nature\'s Wrath']);s=el.filter(x=>x.card.token||(!keep.has(NM(x))&&permValue(x)<3&&!(NM(x)==='Walking Ballista'&&(x.counters.p1p1||0)>0))).sort((a,b)=>permValue(a)-permValue(b))[0]||null;}
+    if(s){sacrifice(s);log(`${who(p)} sacrifice${vs(p,'s')} ${cn(s)}`);draw(p,2);}})});
+D({name:'Manipulate Fate',cost:'{1}{U}',type:'Sorcery',text:'Search your library for three cards, exile them, then shuffle. Draw a card.',
+  spell:{effect:async it=>{const p=it.controller;const pool=searchPool(p);let picks=[];
+    if(isHuman(p)){const r=await HOOKS.ui.cards({title:'Manipulate Fate',text:'Choose three cards to exile (cards that say "you may cast this from exile" can be cast from there later).',cards:pool.slice(),min:Math.min(3,pool.length),max:3});picks=r||[];}
+    else{const pri=['Eternal Scourge','Misthollow Griffin','Khan, Vengeful Heart'];for(const n of pri)for(const c of pool)if(picks.length<3&&c.name===n&&!picks.includes(c))picks.push(c);
+      const rest=pool.filter(c=>!picks.includes(c)&&!['Food Chain','Walking Ballista','Emrakul, the Aeons Torn','Force of Will'].includes(c.name)).sort((a,b)=>cardValue(a)-cardValue(b));while(picks.length<3&&rest.length)picks.push(rest.shift());}
+    for(const c of picks){toZone(c,'exile');}log(`${who(p)} exile${vs(p,'s')} ${picks.map(c=>cn(c)).join(', ')}`);shuffleLib(p);draw(p,1);}}});
+
+PRESETS.push({id:'foodchain',name:'BUG Food Chain',source:'Your list',
+  cards:[['Walking Ballista',1],['Orcish Bowmasters',3],['Baleful Strix',3],['Uro, Titan of Nature\'s Wrath',2],['Endurance',1],['Eternal Scourge',1],['Khan, Vengeful Heart',2],['Misthollow Griffin',3],['Emrakul, the Aeons Torn',1],
+    ['Brainstorm',4],['Ponder',4],['Thoughtseize',3],['Manipulate Fate',2],['Abrupt Decay',2],['Assassin\'s Trophy',1],['Force of Will',4],['Food Chain',4],
+    ['Verdant Catacombs',3],['Misty Rainforest',3],['Polluted Delta',3],['Underground Sea',2],['Tropical Island',2],['Bayou',1],['Undercity Sewers',1],['Underground Mortuary',1],['Boseiju, Who Endures',1],['Island',2],['Swamp',1]],
+  side:[['Force of Negation',2],['Hydroblast',2],['Toxic Deluge',2],['Surgical Extraction',2],['Sheoldred\'s Edict',2],['Carpet of Flowers',2],['Flusterstorm',1],['Mindbreak Trap',1],['Pithing Needle',1]]});
+
+// Eternal Scourge: exile it when an opponent targets it
+{const _ct2=checkTargeted;checkTargeted=function(it){_ct2(it);for(const r of (it.targets||[]).flat()){if(r.k!=='perm')continue;const q=byId(r.id);if(q&&NM(q)==='Eternal Scourge'&&it.controller!==q.ctl)trig(q.ctl,q,'Eternal Scourge was targeted: exile it',async()=>{if(onBF(q)){leaveBF(q,'exile');log(`${cn(q)} is exiled (it can be cast from exile again)`);}});}};}
+
+
 // ===================== AI (pilots Eldrazi Aggro; generic fallbacks for everything else) =====================
 const CARD_VALUE={'Show and Tell':10,'Sneak Attack':9.5,'Omniscience':9,'Force of Will':8.5,'Emrakul, the Aeons Torn':8,'Atraxa, Grand Unifier':8,'Raph & Mikey, Troublemakers':7,'Force of Negation':7.5,
   'Thought-Knot Seer':7,'Reality Smasher':7,'Chalice of the Void':6.5,'Kozilek\'s Command':6,'Brainstorm':6,'Stock Up':5.5,'Ponder':5,'Spell Pierce':5,'Flusterstorm':5,'Daze':5,'Lightning Bolt':5,'Swords to Plowshares':5.5,'Thoughtseize':5,'Prismari Charm':4.5,
@@ -5833,6 +5870,36 @@ async function castWithLED(p,card,n,col){const pl=P(p);const leds=G.bf.filter(q=
     if(out.some(x=>x.label===`cast ${c.name}, cracking ${n} Lion's Eye Diamond to pay`))continue;
     out.push({label:`cast ${c.name}, cracking ${n} Lion's Eye Diamond to pay`,run:async()=>{const cc=byIdAny(c.id);if(!cc)return false;return await castWithLED(p,cc,n,col);}});}}catch(e){}return out;};}
 
+// ---------- Food Chain pilot: loop a cast-from-exile creature for as much creature mana as needed, then win ----------
+// Each loop: exile Eternal Scourge (or Griffin, or Khan) to Food Chain for one more mana than it costs, then cast it again
+// from exile. Repeat, then spend the pile on Walking Ballista for a huge X (or Emrakul) and ping them out.
+const FC={key:null,n:0};
+const fcLoopers=p=>[...G.bf.filter(q=>q.ctl===p&&DEF(q).castFromExile&&isCreature(q)),...P(p).exile.filter(c=>DEF(c).castFromExile&&DEF(c).types.includes('Creature'))];
+const fcCreatureMana=p=>P(p).pool.filter(u=>!u.restrict||u.restrict==='creature').length;
+async function ballistaKill(p){const b=G.bf.find(q=>q.ctl===p&&NM(q)==='Walking Ballista'&&(q.counters.p1p1||0)>=P(opp(p)).life&&P(opp(p)).life>0);if(!b)return false;
+  const i=DEF(b).abilities.findIndex(a=>/1 damage/.test(a.label));return !!(await activateAbility(p,b,i,{targets:[[{k:'player',i:opp(p)}]]}).catch(()=>false));}
+async function fcStep(p){const pl=P(p);if(await ballistaKill(p))return true;const fc=G.bf.find(q=>q.ctl===p&&NM(q)==='Food Chain'&&!needled('Food Chain'));if(!fc)return false;
+  const key=G.turnNo+':'+p+':'+G.step;if(FC.key!==key){FC.key=key;FC.n=0;}if(FC.n++>200)return false;
+  const ballista=[...pl.hand,...pl.exile].find(c=>c.name==='Walking Ballista'&&zoneOf(c)==='hand');const emra=pl.hand.find(c=>c.name==='Emrakul, the Aeons Torn');
+  const life=P(opp(p)).life;const want=ballista?2*life+2:emra?15:0;if(!want)return false;
+  const onBf=G.bf.find(q=>q.ctl===p&&DEF(q).castFromExile&&isCreature(q)&&NM(q)!=='Khan, Vengeful Heart')||G.bf.find(q=>q.ctl===p&&DEF(q).castFromExile&&isCreature(q));
+  const inEx=pl.exile.filter(c=>DEF(c).castFromExile&&DEF(c).types.includes('Creature'));
+  // finish: enough creature mana in the pool
+  if(fcCreatureMana(p)>=want){if(ballista&&castable(p,ballista)){const x=Math.floor(fcCreatureMana(p)/2);return !!(await castSpell(p,ballista,{mode:'normal',x}).catch(()=>false));}
+    if(emra&&castable(p,emra))return !!(await castSpell(p,emra,{mode:'normal'}).catch(()=>false));}
+  // loop: exile a looper on the battlefield, then recast it (or any looper in exile) with the creature mana
+  if(onBf){const i=DEF(fc).abilities.findIndex(a=>a.mana);const col=(parseCost(DEF(onBf).cost).U?'U':parseCost(DEF(onBf).cost).B?'B':'B');
+    const ok=await activateAbility(p,fc,i,{fcTarget:onBf.id,fcColor:col}).catch(()=>false);if(!ok)return false;}
+  const again=pl.exile.filter(c=>DEF(c).castFromExile&&DEF(c).types.includes('Creature')).sort((a,b)=>DEF(a).mv-DEF(b).mv);
+  for(const c of again)if(castable(p,c))return !!(await castSpell(p,c,{mode:'normal'}).catch(()=>false));
+  return !!onBf;}
+// pass the chosen colour through to the effect
+{const _aa=activateAbility;activateAbility=async function(p,q,i,plan){if(plan&&plan.fcColor&&NM(q)==='Food Chain'){const ab=DEF(q).abilities[i];const ef=ab.effect;const col=plan.fcColor;ab.effect=async it=>{it.fcColor=col;return ef(it);};try{return await _aa.apply(this,arguments);}finally{ab.effect=ef;}}return _aa.apply(this,arguments);};}
+{const _pri=aiPriority;aiPriority=async function(p){
+  try{if(G&&!G.sim&&!SIMDEPTH&&!G.players[p].human&&G.active===p&&isSorceryTime(p)&&!G.stack.length&&!G.pend.length&&((G.bf.some(q=>q.ctl===p&&NM(q)==='Food Chain')&&fcLoopers(p).length)||G.bf.some(q=>q.ctl===p&&NM(q)==='Walking Ballista'&&(q.counters.p1p1||0)>=P(opp(p)).life))){
+    const g=G;if(await fcStep(p))return true;if(G!==g)throw new Error('abandoned');}}catch(e){if(String(e&&e.message||e).includes('abandoned'))throw e;console.error(e);}
+  return _pri.apply(this,arguments);};}
+
 // ===================== sideboards =====================
 // Built only from implemented cards, in each deck's colours, along the lines of the decks' real sideboards.
 const SIDES={
@@ -5849,7 +5916,7 @@ const SIDES={
  hogaak19:[['Thoughtseize',3],['Fatal Push',2],['Snuff Out',1],['Pithing Needle',2],['Collector Ouphe',2],['Force of Negation',2],['Spell Pierce',2],['Dauthi Voidwalker',1]]};
 for(const p of PRESETS)if(!p.side)p.side=SIDES[p.id]||[];
 // decks the computer can pilot, and the pool a random opponent is drawn from
-const AI_CHOICES=[...AI_DECKS,...['landstill','goblins','pox','stiflenought','ninjas','elves','cephalid','boros','stompy','dnt','urtempo','lands','aluren','welder','forge','storm','post','affinity','mardu','initiative','oops','painter','cradle','dragon'].filter(id=>!AI_DECKS.includes(id))];
+const AI_CHOICES=[...AI_DECKS,...['foodchain','landstill','goblins','pox','stiflenought','ninjas','elves','cephalid','boros','stompy','dnt','urtempo','lands','aluren','welder','forge','storm','post','affinity','mardu','initiative','oops','painter','cradle','dragon'].filter(id=>!AI_DECKS.includes(id))];
 // --- computer sideboarding: bring in cards that answer what the human deck does, take out what is weak against it ---
 function deckTraits(cards){const has=n=>cards.some(c=>c[0]===n);const cnt=f=>cards.reduce((a,[n,k])=>a+(DB[n]&&f(DB[n],n)?k:0),0);
   return{blue:cnt(d=>d.colors.includes('U'))>=12,creatures:cnt(d=>d.types.includes('Creature')),
@@ -5997,7 +6064,7 @@ HOOKS.render=()=>{if(!rq){rq=requestAnimationFrame(()=>{rq=0;render();});}};let 
 HOOKS.logged=()=>{};
 function zoneBtn(i,z,label){const n=P(i)[z].length;return `<button class="zone" data-zone="${i}:${z}" ${n?'':'disabled'}><span>${label}</span><b>${n}</b></button>`;}
 function poolHTML(i){const pl=P(i).pool;if(!pl.length)return'';return `<span class="pool" title="Mana pool">${pl.map(u=>`<i class="pip p-${u.sym}${u.restrict?' r':''}" title="${u.restrict?'Restricted mana from '+esc(u.src||''):'From '+esc(u.src||'')}">${u.sym}</i>`).join('')}</span>`;}
-const SIG={tb_dnt:'Thalia, Guardian of Thraben',tb_canadian:'Nimble Mongoose',tb_merfolk:'Lord of Atlantis',tb_maverick:'Knight of the Reliquary',tb_sns:'Griselbrand',tb_teamamerica:'Hymn to Tourach',tb_shardless:'Shardless Agent',tb_miracles:'Terminus',tb_elves:'Glimpse of Nature',tb_ant:'Ad Nauseam',goblins:'Goblin Lackey',pox:'Smallpox',stiflenought:'Phyrexian Dreadnought',landstill:'Standstill',ninjas:'Yuriko, the Tiger\'s Shadow',sns:'Emrakul, the Aeons Torn',eldrazi:'Thought-Knot Seer',doomsday:'Doomsday',hogaak:'Hogaak, Arisen Necropolis',reanimator:'Archon of Cruelty',dimir:'Murktide Regent',beans:'Up the Beanstalk',uwc:'Teferi, Time Raveler',elves:'Craterhoof Behemoth',cephalid:'Cephalid Illusionist',hogaak19:'Vengevine',boros:'Ocelot Pride',stompy:'Fable of the Mirror-Breaker',dnt:'Stoneforge Mystic',urtempo:'Dragon\'s Rage Channeler',lands:'Dark Depths',aluren:'Aluren',welder:'Goblin Welder',forge:'Mystic Forge',storm:'Tendrils of Agony',post:'Karn, the Great Creator',affinity:'Deep Space 9',mardu:'Ajani, Nacatl Pariah',initiative:'Seasoned Dungeoneer',oops:'Balustrade Spy',painter:'Painter\'s Servant',cradle:'Gaea\'s Cradle',dragon:'Broadside Bombardiers',vmud:'Mishra\'s Workshop',vhate:'Archon of Emeria',vbazaar:'Bazaar of Baghdad',vbug:'Psychic Frog',vblack:'Dark Ritual',veldrazi:'Thought-Knot Seer',vesper:'Ancestral Recall',vgrixis:'Time Walk',voath:'Oath of Druids',voutcome:'Paradoxical Outcome',vjewel:'Coveted Jewel',vbreach:'Underworld Breach',vdredge:'Ichorid',vdoom:'Doomsday',vstorm:'Black Lotus',vspy:'Balustrade Spy'};
+const SIG={foodchain:'Food Chain',tb_dnt:'Thalia, Guardian of Thraben',tb_canadian:'Nimble Mongoose',tb_merfolk:'Lord of Atlantis',tb_maverick:'Knight of the Reliquary',tb_sns:'Griselbrand',tb_teamamerica:'Hymn to Tourach',tb_shardless:'Shardless Agent',tb_miracles:'Terminus',tb_elves:'Glimpse of Nature',tb_ant:'Ad Nauseam',goblins:'Goblin Lackey',pox:'Smallpox',stiflenought:'Phyrexian Dreadnought',landstill:'Standstill',ninjas:'Yuriko, the Tiger\'s Shadow',sns:'Emrakul, the Aeons Torn',eldrazi:'Thought-Knot Seer',doomsday:'Doomsday',hogaak:'Hogaak, Arisen Necropolis',reanimator:'Archon of Cruelty',dimir:'Murktide Regent',beans:'Up the Beanstalk',uwc:'Teferi, Time Raveler',elves:'Craterhoof Behemoth',cephalid:'Cephalid Illusionist',hogaak19:'Vengevine',boros:'Ocelot Pride',stompy:'Fable of the Mirror-Breaker',dnt:'Stoneforge Mystic',urtempo:'Dragon\'s Rage Channeler',lands:'Dark Depths',aluren:'Aluren',welder:'Goblin Welder',forge:'Mystic Forge',storm:'Tendrils of Agony',post:'Karn, the Great Creator',affinity:'Deep Space 9',mardu:'Ajani, Nacatl Pariah',initiative:'Seasoned Dungeoneer',oops:'Balustrade Spy',painter:'Painter\'s Servant',cradle:'Gaea\'s Cradle',dragon:'Broadside Bombardiers',vmud:'Mishra\'s Workshop',vhate:'Archon of Emeria',vbazaar:'Bazaar of Baghdad',vbug:'Psychic Frog',vblack:'Dark Ritual',veldrazi:'Thought-Knot Seer',vesper:'Ancestral Recall',vgrixis:'Time Walk',voath:'Oath of Druids',voutcome:'Paradoxical Outcome',vjewel:'Coveted Jewel',vbreach:'Underworld Breach',vdredge:'Ichorid',vdoom:'Doomsday',vstorm:'Black Lotus',vspy:'Balustrade Spy'};
 function sigOf(d){if(SIG[d.id])return SIG[d.id];const nl=d.cards.map(c=>c[0]).filter(n=>DB[n]&&!DB[n].types.includes('Land'));
   const score=n=>{const x=DB[n];return(x.supers.includes('Legendary')?20:0)+(x.types.includes('Creature')||x.types.includes('Planeswalker')?10:0)+((x.cost||'').match(/\{/g)||[]).length;};
   return nl.sort((a,b)=>score(b)-score(a))[0]||'Force of Will';}
@@ -6338,6 +6405,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('#fmtBtn');const 
 // ---- main page ----
 const ARCH={sns:['Combo','Show and Tell or Sneak Attack an Emrakul or Atraxa onto the table on turn two.'],eldrazi:['Aggro','Fast colorless threats off Ancient Tomb and Eldrazi Temple, backed by Chalice.'],
  doomsday:['Combo','Stack a five-card pile with Doomsday, then dig to Thassa\'s Oracle.'],hogaak:['Graveyard','Fill the graveyard and convoke out a turn-two Hogaak.'],reanimator:['Combo','Entomb or discard a fatty, then Reanimate it on turn one or two.'],
+ foodchain:['Combo','Food Chain plus a creature you can cast from exile (Eternal Scourge, Misthollow Griffin, Khan) makes endless creature mana for a huge Walking Ballista or Emrakul.'],
  dimir:['Tempo','Cheap threats, Force of Will and Daze; Murktide Regent closes it out.'],goblins:['Aggro','Goblin Lackey and Aether Vial cheat Goblins in; Matron and Ringleader keep the horde coming.'],pox:['Prison','Smallpox and Rumble wreck both boards while Life from the Loam rebuilds yours.'],stiflenought:['Tempo','Doorkeeper Thrull stops Phyrexian Dreadnought\'s trigger: a 12/12 trampler for one mana.'],landstill:['Control','Standstill locks the board; Wasteland, Swords and counters hold it while Timeless Dragon and Jace win.'],ninjas:['Tempo','Evasive one-drops sneak in, then ninjutsu swaps them for Yuriko, Infiltrator or Kaito.'],beans:['Midrange','Four-color value: Up the Beanstalk, Uro and free spells.'],uwc:['Control','Counter everything, sweep the board, win with planeswalkers.'],
  elves:['Combo','Mana elves into Natural Order or Craterhoof Behemoth for a single huge turn.'],cephalid:['Combo','Cephalid Illusionist plus Nomads en-Kor mills the whole library, then Thassa\'s Oracle.'],hogaak19:['Graveyard','The 2019 Bridgevine list that got Hogaak banned.'],
  boros:['Aggro','Hasty red-white creatures and burn; races everything.'],stompy:['Prison','Blood Moon, Chalice and big red threats off fast mana.'],dnt:['Aggro','Thalia, Stoneforge and Wasteland: taxing creatures with Yorion.'],
@@ -7341,6 +7409,10 @@ pox:{plan:'Prison: Smallpox and Malevolent Rumble make both players discard, sac
   mull:'A land-heavy hand with Smallpox or Thoughtseize is fine. Mox Diamond plus extra lands gives you fast Smallpox.',
   lines:['Turn 1–2: Thoughtseize, then Smallpox when your board is empty and theirs isn\'t.','Life from the Loam brings back Wastelands and fetchlands you lost; dredge it instead of drawing.','Urza\'s Saga makes constructs and finds Skateboard, Nihil Spellbomb or Pithing Needle.'],
   tips:['Plan your Smallpox so you sacrifice something you want in the graveyard (Hatchery, a fetchland).','Hogaak delves your graveyard — cast it once your Loam engine is running.']},
+foodchain:{plan:'Combo-control: Bowmasters, Strix, Uro and Force of Will keep you alive until Food Chain lands next to Eternal Scourge, Misthollow Griffin or Khan. Each loop nets one creature mana; loop as long as you like, then cast Walking Ballista for a huge X (or Emrakul) and ping them out.',
+  mull:'Keep cantrips with Force of Will and either Food Chain or an exile-castable creature. Manipulate Fate finds and exiles your loop creatures so you can cast them from exile.',
+  lines:['Food Chain on the battlefield: exile Eternal Scourge for 4 creature mana, cast it again from exile for 3. You are up 1. Repeat.','Misthollow Griffin and Khan work the same way (5 mana in, 4 to recast). Khan also lets you sacrifice another creature to draw two each time.','Finish: Walking Ballista with X equal to their life, then remove counters to ping them. Emrakul works too, for an extra turn.','Manipulate Fate: exile Eternal Scourge, Griffin and Khan; they can be cast from exile later.'],
+  tips:['Food Chain mana only casts creature spells — Ballista\'s ping is free, so that\'s fine.','Eternal Scourge gets exiled if the opponent targets it, which just sends it to your castable pile.','Side in Toxic Deluge against creature decks, Surgical Extraction and Mindbreak Trap against combo, Hydroblast and Flusterstorm against blue and red.']},
 stiflenought:{plan:'Tempo with a combo threat: Phyrexian Dreadnought is a 12/12 trampler for one mana, and Doorkeeper Thrull stops its "sacrifice it" trigger. Tamiyo, Murktide and counterspells hold the fort.',
   mull:'Keep cantrips with Force of Will and a threat. Dreadnought plus Doorkeeper Thrull is a two-card win; Tamiyo alone is fine too.',
   lines:['Cast Doorkeeper Thrull first (flash — at the end of their turn), then Dreadnought for {1}: no sacrifice trigger, just a 12/12.','Without Thrull, never cast Dreadnought on its own — it dies to its own trigger.','Nulldrifter evokes for {2}{U} to draw two cards.'],
